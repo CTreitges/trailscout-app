@@ -5,7 +5,9 @@ import android.app.Application
 import android.content.Intent
 import android.location.Location
 import android.location.LocationManager
+import android.media.AudioManager
 import android.os.Looper
+import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ctreitges.locuscraft.navigation.GuidanceRules
@@ -17,6 +19,7 @@ import de.ctreitges.locuscraft.settings.AppSettings
 import de.ctreitges.locuscraft.settings.SettingsStore
 import de.ctreitges.locuscraft.track.GeoPoint
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -28,6 +31,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
+import org.robolectric.shadows.ShadowToneGenerator
 import java.time.Duration
 
 /**
@@ -60,6 +64,8 @@ class NavigationServiceTest {
 
     @After
     fun clear() {
+        app.getSystemService(AudioManager::class.java).mode = AudioManager.MODE_NORMAL
+        ShadowToneGenerator.reset()
         SettingsStore.save(app, AppSettings())
         NavigationHub.pending = null
         NavigationHub.publish(null)
@@ -78,6 +84,7 @@ class NavigationServiceTest {
             longitude = p.lon
             accuracy = 5f
             time = System.currentTimeMillis()
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
         }
         shadowOf(app.getSystemService(LocationManager::class.java)).simulateLocation(location)
         shadowOf(Looper.getMainLooper()).idle()
@@ -114,6 +121,31 @@ class NavigationServiceTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(15))
         assertTrue(shadowOf(service.get()).isStoppedBySelf)
         assertTrue("„Ziel erreicht“ bleibt bis zum Schließen", NavigationHub.state.value?.view?.finished == true)
+    }
+
+    /** Track verlassen: 300 m daneben, so oft gemessen, dass die Führung es meldet. */
+    private fun leaveTheTrack() {
+        begin(track)
+        fix(start)
+        repeat(5) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+            fix(GeoPoint(50.3434 + it * 1e-5, 6.9566))
+        }
+        assertTrue("Hinweis steht da", NavigationHub.state.value!!.view.off)
+    }
+
+    @Test
+    fun leavingTheTrackBeepsWithoutACall() {
+        leaveTheTrack()
+        assertEquals(1, ShadowToneGenerator.getPlayedTones().size)
+    }
+
+    /** Im Anruf schweigt auch der Warnton; der Hinweis auf dem Bildschirm bleibt. */
+    @Test
+    fun leavingTheTrackDuringACallOnlyShowsTheWarning() {
+        app.getSystemService(AudioManager::class.java).mode = AudioManager.MODE_IN_CALL
+        leaveTheTrack()
+        assertEquals(0, ShadowToneGenerator.getPlayedTones().size)
     }
 
     private fun navLog(): List<String> = ShadowLog.getLogsForTag("LcNav").map { it.msg }

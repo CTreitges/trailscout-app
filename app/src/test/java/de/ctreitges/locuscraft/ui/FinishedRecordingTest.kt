@@ -1,11 +1,13 @@
 package de.ctreitges.locuscraft.ui
 
+import android.content.Context
 import android.os.Bundle
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ctreitges.locuscraft.library.FolderEntity
 import de.ctreitges.locuscraft.library.TrackEntity
@@ -199,6 +201,36 @@ class FinishedRecordingTest {
         panel(finished.shown!!)
         rule.onNodeWithText("Aufzeichnung gespeichert", substring = true).assertIsDisplayed()
         listOf("Name ändern", "Weiter aufzeichnen", "Verwerfen").forEach { rule.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
+    }
+
+    /** In der Benachrichtigung gestoppt, danach beendet Android die App: Der gesicherte Zustand ist älter als „Stopp“. */
+    @Test
+    fun stoppedUnseenShowsTheFieldAfterTheProcessEnded() {
+        val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("test-finished", Context.MODE_PRIVATE)
+        var visible = true
+        fun opened(state: Bundle?) = FinishedRecordingController(
+            CoroutineScope(Dispatchers.Unconfined), store, onContinue = {}, unseen = UnseenFinish(prefs), visible = { visible },
+        ).apply {
+            restoreState(state)
+            start()
+        }
+        val first = opened(null)
+        val beforeStop = Bundle().also(first::saveState)
+        visible = false
+        stop()
+        val second = opened(beforeStop)
+        assertEquals("Aufzeichnung 22.12.", second.shown?.track?.name)
+        second.onSeen()
+        assertNull("einmal gesehen, kommt es nach einem Neustart nicht wieder", opened(null).shown)
+    }
+
+    @Test
+    fun stoppedInTheVisibleAppIsNotRemembered() {
+        val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("test-finished", Context.MODE_PRIVATE)
+        val memory = UnseenFinish(prefs)
+        FinishedRecordingController(CoroutineScope(Dispatchers.Unconfined), store, onContinue = {}, unseen = memory).start()
+        stop()
+        assertNull(memory.trackId)
     }
 
     private val taps = mutableListOf<String>()

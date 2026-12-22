@@ -43,6 +43,16 @@ class RestoreRunner internal constructor(
     private var opened: OpenedBackup? = null
     private var checking: Job? = null
     private var cancelling = false
+    private var leftovers: Job? = null
+
+    /**
+     * Beim Start der App: Endete der vorige Prozess mitten im Einspielen, liegt seine ausgepackte Kopie noch im Cache. Nur
+     * einmal je Prozess und vor der ersten Prüfung ([check] wartet), denn danach gehört der Ordner einer laufenden Arbeit;
+     * nach dem Drehen passiert deshalb nichts.
+     */
+    fun removeLeftovers() {
+        if (leftovers == null) leftovers = scope.launch { discard() }
+    }
 
     /** Gewählte Datei prüfen; null = Auswahl abgebrochen. Läuft schon etwas, passiert nichts. */
     fun check(uri: Uri?) {
@@ -54,6 +64,7 @@ class RestoreRunner internal constructor(
         message = null
         step = RestoreStep.Checking
         checking = scope.launch {
+            leftovers?.join()
             // Bei Abbruch bleibt der Schritt stehen, bis [cancel] aufgeräumt hat.
             when (val result = open(uri)) {
                 is RestoreOpen.Ready -> {

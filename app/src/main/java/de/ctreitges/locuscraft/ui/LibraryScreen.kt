@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.io.ExportTarget
 import de.ctreitges.locuscraft.library.FolderEntity
 import de.ctreitges.locuscraft.library.FolderGroup
@@ -70,9 +71,7 @@ fun LibraryScreen(
     undo: Undoable? = null,
 ) {
     var share by remember { mutableStateOf<ExportTarget?>(null) }
-    // Als Id gemerkt, damit Formular und Eingabe das Drehen überstehen.
-    var renaming by rememberSaveable { mutableStateOf<Long?>(null) }
-    val renamed = groups?.firstNotNullOfOrNull { group -> group.folder?.takeIf { it.id == renaming } }
+    val renamed = groups?.firstNotNullOfOrNull { group -> group.folder?.takeIf { it.id == ui.renaming } }
     val message: @Composable () -> Unit = { StatusBar(statusText, undo, actions, ui) }
     val openTrack = groups?.firstNotNullOfOrNull { group -> group.tracks.firstOrNull { it.id == ui.openTrack } }
 
@@ -86,7 +85,9 @@ fun LibraryScreen(
     }
     when (page) {
         LibraryPage.RENAME_FOLDER -> renamed?.let { folder ->
-            RenameFolderForm(folder.name, { actions.onRenameFolder(folder, it) }, onClose = { renaming = null }, modifier.fillMaxSize())
+            RenameFolderForm(
+                ui.renameText, { ui.renameText = it }, { actions.onRenameFolder(folder, it) }, onClose = ui::endRename, modifier.fillMaxSize(),
+            )
         }
         LibraryPage.TRACK -> openTrack?.let { track ->
             TrackPage(
@@ -100,7 +101,7 @@ fun LibraryScreen(
             )
         }
         LibraryPage.LIST -> Column(modifier = modifier.fillMaxSize()) {
-            TsTopBar(stringResource(R.string.library_title), onBack = actions.onBack)
+            TsTopBar(stringResource(R.string.library_title), onBack = actions.onBack, help = HelpPlace.LIBRARY)
             message()
             // Zeitmessung: erst nach dem nächsten gezeichneten Bild gilt die geänderte Liste als gezeigt.
             // Context7: Compose „Side-effects“ — LaunchedEffect mit Schlüssel, withFrameNanos wartet auf das nächste Bild.
@@ -112,7 +113,7 @@ fun LibraryScreen(
             }
             // Erst mit geladenen Ordnern: Eine leere Liste würde die gemerkte Stelle verwerfen.
             if (groups != null) {
-                FolderList(groups, summaries, actions, query, ui, { renaming = it.id }, { share = it }, Modifier.weight(1f))
+                FolderList(groups, summaries, actions, query, ui, { ui.startRename(it.id, it.name) }, { share = it }, Modifier.weight(1f))
             }
         }
     }

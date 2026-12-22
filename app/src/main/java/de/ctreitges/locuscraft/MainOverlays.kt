@@ -37,7 +37,6 @@ import de.ctreitges.locuscraft.routing.files.RoutingTiles
 import de.ctreitges.locuscraft.track.GeoPoint
 import de.ctreitges.locuscraft.ui.BackupUiState
 import de.ctreitges.locuscraft.ui.CoordinateEntryScreen
-import de.ctreitges.locuscraft.ui.HelpScreen
 import de.ctreitges.locuscraft.ui.LibraryMessageTouch
 import de.ctreitges.locuscraft.ui.LibraryScreen
 import de.ctreitges.locuscraft.ui.LiveCompassScreen
@@ -71,7 +70,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Deckende Bildschirme über der Karte (je einer: Punkt, Speichern, Planer-Speichern, Koordinaten, Mein Standort, Wetter,
- * Suche, Bibliothek, Einstellungen), darüber der Kompass und zuoberst die Hilfe.
+ * Suche, Bibliothek, Einstellungen), darüber der Kompass; die Hilfe ([HelpOverlay]) liegt über allem.
  * Aus MainActivity herausgelöst (Todo 01a23197-02b7).
  */
 @Composable
@@ -207,7 +206,7 @@ internal fun MainActivity.MainOverlays(
         } else if (weather.isOpen) {
             ScreenOverlay { WeatherScreen(weather, here = ::weatherSpot, visible = appVisible, modifier = Modifier.padding(padding)) }
         } else if (search.open || nearby.isOpen) {
-            FindOverlay(padding, requestLocation)
+            FindOverlay(padding, saved = recent?.takeIf { it.undo == null }, requestLocation)
         } else if (library.screen == Screen.LIBRARY && library.trackImage != null) {
             ScreenOverlay {
                 library.trackImage?.let { state ->
@@ -328,9 +327,6 @@ internal fun MainActivity.MainOverlays(
                 )
             }
         }
-    }
-    if (help.isOpen) {
-        ScreenOverlay { HelpScreen(help, navigating = navigation != null, modifier = Modifier.padding(padding)) }
     }
 }
 

@@ -14,8 +14,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.map.ImportProgress
 import de.ctreitges.locuscraft.ui.components.TsConfirmDialog
+import de.ctreitges.locuscraft.ui.components.TsHelpButton
 import de.ctreitges.locuscraft.ui.components.TsPrimaryButton
 import de.ctreitges.locuscraft.ui.components.TsSecondaryButton
 import de.ctreitges.locuscraft.ui.settings.ImportProgressRow
@@ -51,6 +53,7 @@ fun FirstRunMap(
                 Text(stringResource(R.string.first_map_text), style = MaterialTheme.typography.bodyLarge)
                 TsPrimaryButton(stringResource(R.string.first_map_get), onGetMap, Modifier.fillMaxWidth(), icon = R.drawable.ic_download)
                 TsSecondaryButton(stringResource(R.string.first_map_pick), onPickMap, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder)
+                TsHelpButton(HelpPlace.EMPTY_MAP, Modifier.fillMaxWidth())
             }
         }
     }
@@ -71,5 +74,6 @@ fun FirstRunDialog(steps: FirstRunSteps) {
         onConfirm = steps::confirm,
         onDismiss = steps::skip,
         dismissLabel = stringResource(if (steps.step == FirstRunStep.POWER_SAVING) R.string.first_power_ignore else R.string.first_not_now),
+        help = HelpPlace.FIRST_RUN,
     )
 }

@@ -235,6 +235,26 @@ class TrackPageTest {
         rule.onNodeWithText("Der Track ist wieder da.").assertDoesNotExist()
     }
 
+    /** „Zur Karte“ nach einem Import schließt die Bibliothek; Getipptes geht dabei nicht verloren, auch nicht beim Drehen. */
+    @Test
+    fun typedFolderNameSurvivesShowMapAndRotation() {
+        folder("Ahr")
+        library.screen = de.ctreitges.locuscraft.ui.Screen.LIBRARY
+        rule.show(1f) { if (library.screen == de.ctreitges.locuscraft.ui.Screen.LIBRARY) Screen() }
+        openRename("Ahr")
+        renameField.performTextReplacement("Ahr und Rhein")
+        rule.runOnIdle { library.showMap() }
+        rule.onNodeWithText("Ordner umbenennen").assertDoesNotExist()
+        rule.runOnIdle { library.screen = de.ctreitges.locuscraft.ui.Screen.LIBRARY }
+        rule.onNode(hasSetTextAction() and hasText("Ahr und Rhein")).assertIsDisplayed()
+
+        val saved = android.os.Bundle().also(library.ui::save)
+        ui = LibraryUiState().apply { restore(saved) }
+        rule.onNode(hasSetTextAction() and hasText("Ahr und Rhein")).assertIsDisplayed()
+        rule.runOnIdle { back.onBackPressed() }
+        rule.onNodeWithText("Ordner umbenennen").assertDoesNotExist()
+    }
+
     @Test
     fun renamingToAnExistingNameIsRefusedAndKeepsTheInput() {
         folder("Eifel")

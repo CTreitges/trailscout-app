@@ -318,6 +318,20 @@ class PanelsTest {
         rule.onNodeWithText("Stopp").assertIsDisplayed()
     }
 
+    /** „Stopp“ in der Benachrichtigung, danach „Weiter aufzeichnen“. */
+    @Test
+    fun stoppedElsewhereTheNextRecordingStartsFolded() {
+        state = state.copy(recording = recording)
+        show()
+        openRecording()
+        rule.onNodeWithText("Stopp").assertIsDisplayed()
+        state = state.copy(recording = RecordingUi.Idle)
+        assertAbsent("Stopp")
+        state = state.copy(recording = recording)
+        rule.onNode(hasText("0:12:34") and hasAnyAncestor(hasTestTag(MAP_BAR_TAG))).assertIsDisplayed()
+        assertAbsent("Stopp")
+    }
+
     @Test
     fun backFoldsOnlyWhileTheMapIsOnTop() {
         state = state.copy(recording = recording)

@@ -44,18 +44,16 @@ class ParkingSpot(context: Context) {
 enum class ParkingBlock { NOT_ALLOWED, APPROXIMATE, LOCATION_OFF, NO_FIX, TOO_INEXACT }
 
 object ParkingRules {
-    /** Eine Netz-Position (ohne GPS, Tiefgarage) ist oft Hunderte Meter daneben: Dort fände niemand das Auto. */
-    private const val MAX_ACCURACY_M = 50f
-
     /** Dieselbe Prüfung wie beim Schnellpunkt; dazu eigene Gründe für ausgeschaltet und zu ungenau. null = es geht. */
     fun block(access: LocationAccess, locationOn: Boolean, fix: FixState, accuracyM: Float?): ParkingBlock? = when (LocationState.pointHere(access, fix, locationOn)) {
         PointHere.ASK_PERMISSION -> ParkingBlock.NOT_ALLOWED
         PointHere.NEEDS_PRECISE -> ParkingBlock.APPROXIMATE
         PointHere.SWITCHED_OFF -> ParkingBlock.LOCATION_OFF
         PointHere.NO_FIX -> if (locationOn) ParkingBlock.NO_FIX else ParkingBlock.LOCATION_OFF
+        PointHere.TOO_INEXACT -> ParkingBlock.TOO_INEXACT
         PointHere.SAVE -> when {
             !locationOn -> ParkingBlock.LOCATION_OFF
-            accuracyM != null && accuracyM > MAX_ACCURACY_M -> ParkingBlock.TOO_INEXACT
+            accuracyM != null && accuracyM > LocationState.MAX_POINT_ACCURACY_M -> ParkingBlock.TOO_INEXACT
             else -> null
         }
     }

@@ -8,18 +8,29 @@ import android.provider.OpenableColumns
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import de.ctreitges.locuscraft.guide.NavigationHub
+import de.ctreitges.locuscraft.guide.Speaker
+import de.ctreitges.locuscraft.help.HelpController
+import de.ctreitges.locuscraft.help.HelpReader
+import de.ctreitges.locuscraft.ui.HelpScreen
+import de.ctreitges.locuscraft.ui.ScreenOverlay
+import de.ctreitges.locuscraft.ui.components.LocalHelp
 import de.ctreitges.locuscraft.ui.theme.TrailScoutTheme
 import de.ctreitges.locuscraft.ui.components.tsImePadding
 import de.ctreitges.locuscraft.ui.theme.enableDarkEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.lifecycleScope
 import de.ctreitges.locuscraft.AppIntents
 import de.ctreitges.locuscraft.MainActivity
@@ -50,10 +61,16 @@ class ImportActivity : ComponentActivity() {
     internal var state by mutableStateOf<ImportState>(ImportState.Reading)
         private set
     private val lib by lazy { AppDatabase.get(this).libraryDao() }
+    private val help = HelpController(
+        HelpReader(lifecycle) { onStatus, onIdle ->
+            Speaker(this, onIdle = { runOnUiThread(onIdle) }) { status -> runOnUiThread { onStatus(status) } }
+        },
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashLog(this).install()
+        help.restoreState(savedInstanceState)
         val restored = savedInstanceState?.let(::restoredState)
         if (restored != null) {
             state = restored // schon übernommen: nicht wieder die Vorschau zeigen (kein Doppel-Import)
@@ -64,28 +81,33 @@ class ImportActivity : ComponentActivity() {
         enableDarkEdgeToEdge()
         setContent {
             TrailScoutTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
-                    val folders by remember { lib.observeFolders() }.collectAsState(initial = emptyList())
-                    ImportScreen(
-                        state = state,
-                        folders = folders.map { it.name },
-                        actions = ImportActions(
-                            onImport = ::startImport,
-                            onImportMap = ::confirmMapImport,
-                            onCancel = ::finish,
-                            onShowMap = {
-                                // Vorhandene Karte nach vorn holen statt eine zweite zu öffnen.
-                                startActivity(
-                                    Intent(this, MainActivity::class.java)
-                                        .putExtra(AppIntents.EXTRA_SHOW_MAP, true)
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                                )
-                                finish()
-                            },
-                        ),
-                        modifier = Modifier.padding(padding).tsImePadding(),
-                        isHiddenFolder = { Library.isHiddenFolder(it, folders) },
-                    )
+                CompositionLocalProvider(LocalHelp provides help) {
+                    Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
+                        Box(if (help.isOpen) Modifier.clearAndSetSemantics {} else Modifier) {
+                            val folders by remember { lib.observeFolders() }.collectAsState(initial = emptyList())
+                            ImportScreen(
+                                state = state,
+                                folders = folders.map { it.name },
+                                actions = ImportActions(
+                                    onImport = ::startImport,
+                                    onImportMap = ::confirmMapImport,
+                                    onCancel = ::finish,
+                                    onShowMap = {
+                                        // Vorhandene Karte nach vorn holen statt eine zweite zu öffnen.
+                                        startActivity(
+                                            Intent(this@ImportActivity, MainActivity::class.java)
+                                                .putExtra(AppIntents.EXTRA_SHOW_MAP, true)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                                        )
+                                        finish()
+                                    },
+                                ),
+                                modifier = Modifier.padding(padding).tsImePadding(),
+                                isHiddenFolder = { Library.isHiddenFolder(it, folders) },
+                            )
+                        }
+                        ImportHelp(help, Modifier.padding(padding))
+                    }
                 }
             }
         }
@@ -166,6 +188,7 @@ class ImportActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         saveState(state, outState)
+        help.saveState(outState)
     }
 
     /** Vorschlag für den Ordner: Dateiname ohne Endung, sonst Name im Dokument, sonst „Übernommen <Datum>“. */
@@ -231,4 +254,11 @@ class ImportActivity : ComponentActivity() {
             else -> intent.data
         }
     }
+}
+
+/** Hilfe über dem Import, mit demselben Stand der Navigation wie in der App: Läuft sie, wird nicht vorgelesen. */
+@Composable
+internal fun ImportHelp(help: HelpController, modifier: Modifier = Modifier) {
+    val navigation by NavigationHub.state.collectAsState()
+    if (help.isOpen) ScreenOverlay { HelpScreen(help, navigating = navigation != null, modifier = modifier) }
 }

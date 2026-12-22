@@ -9,22 +9,30 @@ import de.ctreitges.locuscraft.navigation.GuidanceTarget
  * „Laufende Navigation ersetzen?“: Ein neues Ziel beendet die laufende Führung erst nach einem Ja. Bis dahin und bei
  * Nein führt die alte weiter. Nach „Ziel erreicht“ läuft nichts mehr, dann startet das neue sofort.
  */
-class NavigationReplace(private val running: () -> Boolean, private val begin: (GuidanceTarget) -> Unit) {
+class NavigationReplace(
+    private val running: () -> Boolean,
+    /** Offene Rückfrage; in der App liegt sie im ViewModel und übersteht so das Drehen. */
+    private val question: Question = Question(),
+    private val begin: (GuidanceTarget) -> Unit,
+) {
+    class Question {
+        internal var target by mutableStateOf<GuidanceTarget?>(null)
+    }
+
     /** Ziel, das auf die Antwort wartet; nicht null = Rückfrage zeigen. */
-    var asking by mutableStateOf<GuidanceTarget?>(null)
-        private set
+    val asking: GuidanceTarget? get() = question.target
 
     fun start(target: GuidanceTarget) {
-        if (running()) asking = target else begin(target)
+        if (running()) question.target = target else begin(target)
     }
 
     fun confirm() {
         val target = asking ?: return
-        asking = null
+        question.target = null
         begin(target)
     }
 
     fun keep() {
-        asking = null
+        question.target = null
     }
 }

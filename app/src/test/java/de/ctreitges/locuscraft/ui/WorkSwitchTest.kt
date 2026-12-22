@@ -349,19 +349,35 @@ class WorkSwitchTest {
         }
     }
 
+    /** „Route hierher“ in der Ziel-Leiste ohne Standort: Hinweis, und die offene Arbeit bleibt, wie sie ist (wie am Treffer). */
+    @Test
+    fun targetAsGoalWithoutLocationEndsNothing() {
+        show()
+        for (before in Before.entries) {
+            start(before)
+            val work = active()
+            val marks = bench.drawn.marks
+            bench.here = null
+            targetAsGoal.go()
+            rule.waitForIdle()
+            assertEquals("$before", work, active())
+            assertEquals("$before", marks, bench.drawn.marks)
+            assertEquals("$before: Ziel bleibt", place, bench.coords.target)
+            assertTrue("$before: Hinweis", bench.coords.notice == CoordinateNotice.NO_START)
+        }
+    }
+
     /** Ohne Standort über Ziel-Leiste und Menü: nie zwei zugleich; „Als Start“ braucht keinen Standort. */
     @Test
     fun targetAndMenuWithoutLocationNeverRunTwoAtOnce() {
         show()
-        for (way in listOf(targetAsStart, targetAsGoal, menu, menuWithTarget)) for (before in Before.entries) {
+        for (way in listOf(targetAsStart, menu, menuWithTarget)) for (before in Before.entries) {
             start(before)
             bench.here = null
             way.go()
             if (before == Before.TWO_PLACES) tapDialog("Messen beenden")
             bench.finish()
-            val goal = way === targetAsGoal
-            assertEquals("$before", if (goal) emptyList() else listOf("Planer"), active())
-            if (goal) assertTrue("$before: Hinweis", bench.coords.notice == CoordinateNotice.NO_START)
+            assertEquals("$before", listOf("Planer"), active())
             if (way === menuWithTarget) assertEquals("$before: das Ziel wartet auf einen Start", place, bench.coords.held)
             assertEquals("$before", if (way === targetAsStart) way.plan else emptyList(), bench.drawn.marks)
         }

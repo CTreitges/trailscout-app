@@ -37,6 +37,7 @@ import de.ctreitges.locuscraft.location.FixState
 import de.ctreitges.locuscraft.location.LocationAccess
 import de.ctreitges.locuscraft.location.LocationBanner
 import de.ctreitges.locuscraft.location.LocationState
+import de.ctreitges.locuscraft.location.PointHere
 import de.ctreitges.locuscraft.location.LocationStatus
 import de.ctreitges.locuscraft.recording.LiveValues
 import de.ctreitges.locuscraft.recording.RecordingGap
@@ -86,6 +87,7 @@ class MapMessagesTest {
         allowLocation = { called += "Erlaubnis" },
         openAppSettings = { called += "App-Einstellungen" },
         openLocationSettings = { called += "Standort-Schalter" },
+        savePointAnyway = { called += "Trotzdem speichern, genannt $it" },
         dismissBanner = { conditions = conditions.copy(banner = LocationBanner.NONE) },
         clearNotStarted = { conditions = conditions.copy(notStarted = null) },
         problem = { called += it.name },
@@ -239,6 +241,17 @@ class MapMessagesTest {
         rule.onNodeWithText(text(R.string.quick_point_no_fix)).assertDoesNotExist()
         tap("Standort einschalten")
         assertEquals(listOf("Standort-Schalter"), called)
+    }
+
+    /** Grobe Position: Die Meldung nennt den Grund, und der Nutzer entscheidet. */
+    @Test
+    fun anInexactPositionSaysWhyAndOffersToSaveAnyway() = inEveryState {
+        rule.runOnIdle { messages.sayPointHere(PointHere.TOO_INEXACT, 80f) }
+        waitSeconds(60)
+        assertShown(text(R.string.fix4_point_inexact, "± 80 m"))
+        tap("Trotzdem speichern")
+        assertEquals(listOf("Trotzdem speichern, genannt 80.0"), called)
+        assertNoMessage()
     }
 
     @Test

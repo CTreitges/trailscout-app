@@ -1152,4 +1152,15 @@
 
     <!-- Plan, Ziel und Meldungen (TF-FIXES2) -->
     <string name="fix2_point_location_off">Der Standort ist am Handy ausgeschaltet. Für „Punkt hier“ muss er an sein.</string>
+
+    <!-- Punkte bei grober Position (TF-FIXES4) -->
+    <string name="fix4_point_inexact">Dein Standort ist gerade nur auf %1$s genau. Warte kurz im Freien und tippe noch einmal auf „Punkt hier“, oder speichere ihn trotzdem.</string>
+    <string name="fix4_point_save_anyway">Trotzdem speichern</string>
+
+    <!-- Start einer Route (TF-FIXES3) -->
+    <string name="fix3_start_old">Dein Standort ist nicht aktuell. Die Route beginnt dort, wo du zuletzt warst (%1$s Uhr).</string>
+    <string name="fix3_start_inexact">Dein Standort ist gerade nur auf %1$s genau. Die Route zum Auto beginnt vielleicht etwas daneben.</string>
+
+    <!-- Verdrahtung: „?“ auf den Bildschirmen (TF-WIRE) -->
+    <string name="wire_help_online">Was geht dabei ins Internet?</string>
 </resources>

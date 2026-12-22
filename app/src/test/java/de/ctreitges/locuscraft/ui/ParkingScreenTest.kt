@@ -147,6 +147,20 @@ class ParkingScreenTest {
         assertEquals(listOf("Kompass 50.36"), called)
     }
 
+    /** Fürs Merken zu grob, für den Weg zurück nicht: „Zum Auto“ geht und sagt, wie ungenau der Start ist. */
+    @Test
+    fun anInexactPositionStillLeadsToTheCarAndSaysSo() {
+        show()
+        tap("Hier parke ich")
+        place = ParkingHere(LocationFix(GeoPoint(here.lat + 0.01, here.lon), 120f, 1_764_610_330_000L), ParkingBlock.TOO_INEXACT)
+        rule.waitForIdle()
+        sees("nur auf ± 120 m genau. Die Route zum Auto beginnt vielleicht etwas daneben")
+        missing("Das reicht hier nicht")
+        sees("1,1 km von dir aus Richtung Süd")
+        tap("Zum Auto")
+        assertEquals(listOf("Route 50.37 → 50.36"), called)
+    }
+
     /** Ohne Karte ist auch „Route planen“ gesperrt; merken und der Kompass gehen trotzdem. */
     @Test
     fun withoutAMapOnlyTheCompassLeadsToTheCar() {

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.io.GeoFormat
 import de.ctreitges.locuscraft.points.PointForm
 import de.ctreitges.locuscraft.points.PointSymbol
@@ -101,6 +102,7 @@ fun PointEditScreen(
         onSave = { onSave(form) },
         modifier = modifier,
         saveEnabled = saveEnabled,
+        help = HelpPlace.POINT,
     ) {
         Text(coordinates, style = MaterialTheme.typography.bodyLarge)
         OutlinedTextField(

@@ -2,6 +2,7 @@ package de.ctreitges.locuscraft.ui
 
 import android.os.Bundle
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,7 +19,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.track.GeoPoint
+import de.ctreitges.locuscraft.ui.components.TsHelpButton
 
 /**
  * „Punkt auf der Karte“ (map-screen.md §2.8): Die Karte wird unter das Fadenkreuz geschoben, „Hier setzen“ öffnet das
@@ -89,6 +92,7 @@ fun mapPointWork(controller: MapPointController, planning: Boolean, center: () -
         Text(stringResource(R.string.mappoint_about), style = MaterialTheme.typography.bodyLarge)
         // Beim Planen setzt langes Tippen keinen Punkt.
         if (!planning) Text(stringResource(R.string.map_point_hint), style = MaterialTheme.typography.bodyLarge)
+        TsHelpButton(HelpPlace.POINT_ON_MAP, Modifier.fillMaxWidth())
     },
 )
 

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.library.TrackPointEntity
 import de.ctreitges.locuscraft.location.FixState
 import de.ctreitges.locuscraft.location.LocationController
@@ -49,6 +50,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.lang.reflect.Proxy
 import java.nio.file.Files
+import java.time.Duration
 
 /**
  * Ohne Karte (Prüfer TF-SHELL): Der Kartenmotor liefert dann keine Position. „Punkt hier“, „Standort teilen“, „GPS &
@@ -84,17 +86,24 @@ class WithoutMapTest {
         location.setStarted(true)
     }
 
-    private fun gpsArrives() {
+    private fun gpsArrives(accuracyM: Float = 6f, ageMs: Long = 0) {
         shadowOf(manager).simulateLocation(
             Location(LocationManager.GPS_PROVIDER).apply {
                 latitude = here.lat
                 longitude = here.lon
-                accuracy = 6f
-                time = System.currentTimeMillis()
-                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+                accuracy = accuracyM
+                time = System.currentTimeMillis() - ageMs
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos() - ageMs * 1_000_000
             },
         )
         shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    /** Die nächste Messung; ohne Zeitsprung verwirft das Test-GPS sie (höchstens eine je Sekunde). */
+    private fun gpsChangesTo(accuracyM: Float) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        gpsArrives(accuracyM)
+        assertEquals("Position ist angekommen", accuracyM, location.lastFix()?.accuracyM)
     }
 
     /** Stand der Position nach der nächsten Prüfung, wie der Kartenbildschirm ihn liest. */
@@ -111,6 +120,87 @@ class WithoutMapTest {
         gpsArrives()
         assertEquals(PointHere.SAVE, LocationState.pointHere(location.access, fixNow(), locationOn = true))
         assertEquals(here, location.lastPosition())
+    }
+
+    private val saved = mutableListOf<GeoPoint>()
+    private val messages = MapMessages(app.resources)
+
+    private fun tapPointHere(saidM: Float? = null) {
+        fixNow()
+        pointHere(location, messages, askPermission = {}, saidM) { lat, lon -> saved += GeoPoint(lat, lon) }
+    }
+
+    /** „Trotzdem speichern“ in der Meldung, die gerade dasteht. */
+    private fun tapSaveAnyway() {
+        rule.waitForIdle()
+        val notice = shown!!
+        assertEquals(NoticeAction.SAVE_ANYWAY, notice.action)
+        notice.ready = true
+        messages.act(notice, NoticeConditions(), NoticeEffects(savePointAnyway = ::tapPointHere))
+    }
+
+    private var shown: ShownNotice? = null
+
+    private fun assertMessage(text: String?) {
+        rule.waitForIdle()
+        assertEquals(text, shown?.message?.text)
+    }
+
+    @Test
+    fun aPositionOf50MetresIsSavedAtOnce() {
+        rule.setContent { shown = messages.shown(NoticeConditions()) }
+        gpsArrives(accuracyM = 50f)
+        tapPointHere()
+        assertEquals(listOf(here), saved)
+        assertMessage(null)
+    }
+
+    @Test
+    fun aCoarserPositionIsSavedOnlyWhenTheUserSaysSo() {
+        rule.setContent { shown = messages.shown(NoticeConditions()) }
+        gpsArrives(accuracyM = 51f)
+        tapPointHere()
+        assertEquals("nicht still gespeichert", emptyList<GeoPoint>(), saved)
+        assertMessage(app.getString(R.string.fix4_point_inexact, "± 51 m"))
+        tapSaveAnyway()
+        assertEquals(listOf(here), saved)
+    }
+
+    /** GPS weg, das Netz übernimmt: Zugestimmt war 80 m, nicht 1500 m. */
+    @Test
+    fun saveAnywayAsksAgainWhenThePositionGotMuchCoarser() {
+        rule.setContent { shown = messages.shown(NoticeConditions()) }
+        gpsArrives(accuracyM = 80f)
+        tapPointHere()
+        assertMessage(app.getString(R.string.fix4_point_inexact, "± 80 m"))
+        gpsChangesTo(1500f)
+        tapSaveAnyway()
+        assertEquals("nicht still gespeichert", emptyList<GeoPoint>(), saved)
+        assertMessage(app.getString(R.string.fix4_point_inexact, "± 1500 m"))
+        tapSaveAnyway()
+        assertEquals("zweites Tippen", listOf(here), saved)
+        assertMessage(null)
+    }
+
+    @Test
+    fun saveAnywayIgnoresSmallChanges() {
+        rule.setContent { shown = messages.shown(NoticeConditions()) }
+        gpsArrives(accuracyM = 80f)
+        tapPointHere()
+        gpsChangesTo(90f)
+        tapSaveAnyway()
+        assertEquals(listOf(here), saved)
+        assertMessage(null)
+    }
+
+    /** Zwischen Meldung und „Trotzdem speichern“ kam nichts Neues mehr: Die Stelle ist alt, gespeichert wird nichts. */
+    @Test
+    fun saveAnywayRefusesAnOldPosition() {
+        rule.setContent { shown = messages.shown(NoticeConditions()) }
+        gpsArrives(accuracyM = 80f, ageMs = 31_000)
+        tapPointHere(saidM = 80f)
+        assertEquals(emptyList<GeoPoint>(), saved)
+        assertMessage(app.getString(R.string.quick_point_no_fix))
     }
 
     @Test
@@ -175,7 +265,7 @@ class WithoutMapTest {
             onMessage = {},
         )
         planner.open()
-        planner.actions({ location.lastPosition() }).onUseLocation()
+        planner.actions({ location.lastPosition() }, noHint()).onUseLocation()
         assertEquals(listOf(here), planner.plan.points)
         assertNull("keine Meldung „Standort noch nicht bekannt“", planner.notice)
     }

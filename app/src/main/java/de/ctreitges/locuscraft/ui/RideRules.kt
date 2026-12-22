@@ -46,6 +46,8 @@ data class RideInput(
     val navigation: NavState?,
     val access: LocationAccess = LocationAccess.PRECISE,
     val locationOn: Boolean = true,
+    /** Erlaubnis schon abgelehnt, siehe [permissionHelp]. */
+    val denied: Boolean = false,
 )
 
 /** Was auf der großen Anzeige steht; ohne Android. */

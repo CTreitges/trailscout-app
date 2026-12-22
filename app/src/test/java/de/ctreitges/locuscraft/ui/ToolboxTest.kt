@@ -46,6 +46,7 @@ class ToolboxTest {
         onRoundTrip = { called += "Rundtour" },
         onMeasure = { called += "Strecke messen" },
         onWeather = { called += "Wetter" },
+        onRide = { called += "Große Anzeige" },
         onParking = { called += "Parkplatz" },
         onMapPoint = { called += "Punkt auf der Karte" },
         onCompass = { called += "GPS & Kompass" },
@@ -64,7 +65,7 @@ class ToolboxTest {
     private val places = listOf(
         "Finden" to listOf("Ort suchen", "In der Nähe", "Koordinaten"),
         "Planen" to listOf("Route planen", "Rundtour", "Strecke messen", "Wetter"),
-        "Unterwegs" to listOf("Parkplatz", "Zurück zum Start", "Punkt auf der Karte", "GPS & Kompass"),
+        "Unterwegs" to listOf("Parkplatz", "Zurück zum Start", "Punkt auf der Karte", "Große Anzeige", "GPS & Kompass"),
         "Karte" to listOf("Karte wählen", "Wandern oder Rad", "Berge schattieren", "Kartendrehung"),
         "Touren" to listOf("Bibliothek", "Datei übernehmen"),
         "Hilfe" to listOf("Standort teilen", "Hilfe", "Einstellungen"),

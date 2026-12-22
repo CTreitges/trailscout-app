@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import de.ctreitges.locuscraft.backup.BackupRunner
+import de.ctreitges.locuscraft.backup.RestoreRunner
 import de.ctreitges.locuscraft.diagnostics.CrashLog
 import de.ctreitges.locuscraft.elevation.files.ElevationData
 import de.ctreitges.locuscraft.guide.GuidanceStarter
@@ -82,10 +84,14 @@ import de.ctreitges.locuscraft.ui.NearbyController
 import de.ctreitges.locuscraft.ui.ParkingController
 import de.ctreitges.locuscraft.ui.RouteFromHere
 import de.ctreitges.locuscraft.ui.SearchController
-import de.ctreitges.locuscraft.ui.SpotSource
+import de.ctreitges.locuscraft.ui.StartHint
+import de.ctreitges.locuscraft.ui.UnseenFinish
 import de.ctreitges.locuscraft.ui.VoiceTestController
+import de.ctreitges.locuscraft.ui.mapCovers
+import de.ctreitges.locuscraft.ui.MapCovers
 import de.ctreitges.locuscraft.ui.settings.SettingsPage
 import de.ctreitges.locuscraft.ui.WeatherController
+import de.ctreitges.locuscraft.ui.WeatherSpot
 import de.ctreitges.locuscraft.ui.shareLocationIntent
 import de.ctreitges.locuscraft.ui.theme.TrailScoutTheme
 import de.ctreitges.locuscraft.ui.theme.enableDarkEdgeToEdge
@@ -130,6 +136,8 @@ class MainActivity : ComponentActivity() {
     internal lateinit var round: RoundTripController
     internal lateinit var measure: MeasureController
     internal lateinit var works: WorkSwitch
+    /** „Dein Standort ist nicht aktuell …“ für jede Route, die am Standort beginnt. */
+    internal val startHint by lazy { StartHint(resources, location::lastFix, location::lastFixNanos, ::positionIsOld, messages::sayStart) }
     internal lateinit var routeFromHere: RouteFromHere
     internal val coords = CoordinatesController(onMarked = { mapPoint.close() })
     internal val mapPoint = MapPointController(onPlace = { library.startNewPoint(it.lat, it.lon) })
@@ -157,6 +165,9 @@ class MainActivity : ComponentActivity() {
     )
 
     internal val parking: ParkingController by lazy { newParking() }
+
+    /** Bildschirme, die die Karte verdecken; [MapCovers.showMap] schließt sie für „Zur Karte“. */
+    internal val covers by lazy { mapCovers(library, planner, coords, search, nearby, compass, ride, help, weather, parking) }
 
     /** Zwischen onStart und onStop: nur dann misst der Kompass-Bildschirm (Sensor, Position). */
     internal var appVisible by mutableStateOf(false)
@@ -214,9 +225,12 @@ class MainActivity : ComponentActivity() {
                 if (!appVisible) Toast.makeText(this, R.string.form_recording_saved, Toast.LENGTH_LONG).show()
             },
             canRecord = { checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED },
+            unseen = UnseenFinish(getSharedPreferences(UnseenFinish.PREFS, MODE_PRIVATE)),
+            visible = { appVisible },
         )
         finished.restoreState(savedInstanceState)
         finished.start()
+        RestoreRunner.get(this).removeLeftovers()
         library.sweepPhotos() // verwaiste Fotos (App beim offenen Punkt weggewischt) aufräumen
         listenForPointTaps()
         location = LocationController(this, mapEngine, savedInstanceState) { camera.bounds }
@@ -233,12 +247,12 @@ class MainActivity : ComponentActivity() {
         routing = RoutingData.get(this).apply { load() }
         planner = PlannerController(this, lifecycleScope, routing, lib::saveRoute, mapEngine.layers::showPlan, library::share) { messages.say(it) }
         planner.restoreState(savedInstanceState)
-        round = RoundTripController(this, lifecycleScope, planner, routing, location::lastPosition, mapEngine.layers::showPlan)
+        round = RoundTripController(this, lifecycleScope, planner, routing, location::lastPosition, startHint, mapEngine.layers::showPlan)
         round.restoreState(savedInstanceState)
         measure = MeasureController(mapEngine.layers::showPlan)
         measure.restoreState(savedInstanceState)
         works = WorkSwitch(planner, round, measure, mapPoint, coords)
-        routeFromHere = RouteFromHere(planner, works)
+        routeFromHere = RouteFromHere(planner, works, startHint)
         guidance = GuidanceStarter(
             this, location, lib::trackPoints,
             onMessage = { messages.say(it) },
@@ -261,7 +275,7 @@ class MainActivity : ComponentActivity() {
         search.restoreState(savedInstanceState)
         nearby = NearbyController(
             lifecycleScope, NearbyReader()::read, ::mapFiles, here = location::lastPosition,
-            isOld = { weatherSpot()?.source == SpotSource.OLD_LOCATION }, // „alt“ heißt dort und hier dasselbe
+            isOld = { location.lastPosition() != null && positionIsOld(location.lastFixNanos()) },
         )
         nearby.restoreState(savedInstanceState)
         weather.restoreState(savedInstanceState)
@@ -288,6 +302,12 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Ist die Position von [fixNanos] jetzt alt? Heißt beim Wetter, bei „In der Nähe“ und am Start einer Route dasselbe. */
+    private fun positionIsOld(fixNanos: Long?) = WeatherSpot.isOld(
+        fixNanos?.let { (SystemClock.elapsedRealtimeNanos() - it) / 1_000_000 },
+        approximate = location.access == LocationAccess.APPROXIMATE,
+    )
 
     private fun permissionsReady(purpose: FirstRunPurpose) {
         when (purpose) {
@@ -415,11 +435,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(AppIntents.EXTRA_SHOW_MAP, false)) {
-            library.showMap()
-            ride.close()
-            parking.close()
-            closeFind() // „Zur Karte“ zeigt die Karte, nicht die noch offene Suche (/code-review PR #24)
-            weather.close()
+            covers.showMap() // auch Suche, Hilfe, Kompass …; offene Formulare bleiben
         }
         importSharedMap(intent)
         loadPlanFromIntent(intent)
@@ -435,7 +451,7 @@ class MainActivity : ComponentActivity() {
     /** Geteilte Kartendatei (vom Import-Bildschirm weitergereicht): wie „Karte hinzufügen“, nur `content://`. */
     private fun importSharedMap(intent: Intent) {
         val uri = AppIntents.sharedMapUri(intent) ?: return
-        library.showMap()
+        covers.showMap()
         if (maps.importing) {
             messages.say(getString(R.string.map_import_busy))
             return
@@ -448,6 +464,7 @@ class MainActivity : ComponentActivity() {
         mapEngine.onStart()
         location.setStarted(true)
         appVisible = true
+        finished.onSeen()
         resumeRecordingService()
     }
 

@@ -91,10 +91,6 @@ abstract class LibraryDao {
     @Query("DELETE FROM point WHERE id = :pointId")
     abstract suspend fun deletePoint(pointId: Long)
 
-    /** Zuletzt angelegter Punkt (Ordner-Vorbelegung beim Schnellpunkt), null = noch keiner. */
-    @Query("SELECT * FROM point ORDER BY id DESC LIMIT 1")
-    abstract suspend fun lastPoint(): PointEntity?
-
     /** Fotos der Punkte eines Ordners: vor dem Löschen des Ordners lesen, danach die Dateien löschen. */
     @Query("SELECT photo FROM point WHERE folderId = :folderId AND photo IS NOT NULL")
     abstract suspend fun photosIn(folderId: Long): List<String>

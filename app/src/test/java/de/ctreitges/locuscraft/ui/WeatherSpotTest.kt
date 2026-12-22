@@ -36,6 +36,16 @@ class WeatherSpotTest {
         assertEquals(SpotSource.OLD_LOCATION, source(-1))
     }
 
+    /** Dieselbe Regel für „In der Nähe“ und den Start einer Route. */
+    @Test
+    fun theSharedRuleHasTheSameLimits() {
+        assertEquals(false, WeatherSpot.isOld(120_000, approximate = false))
+        assertEquals(true, WeatherSpot.isOld(120_001, approximate = false))
+        assertEquals(false, WeatherSpot.isOld(15 * 60_000L, approximate = true))
+        assertEquals(true, WeatherSpot.isOld(null, approximate = false))
+        assertEquals(true, WeatherSpot.isOld(-1, approximate = false))
+    }
+
     @Test
     fun mapCenterOnlyWithoutLocationAndNamedAsSuch() {
         assertEquals(WeatherSpot(map, SpotSource.MAP), WeatherSpot.of(null, null, false, map))

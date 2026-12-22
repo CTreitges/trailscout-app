@@ -76,11 +76,12 @@ class QuickPointController(
     private suspend fun insert(spot: UnsavedQuickPoint) {
         val (lat, lon, now) = spot
         val point = PointRules.newPoint(lat, lon, context.getString(R.string.quick_point_name, LiveFormat.time(now)), now)
+        val folders = lib.observeFolders().first()
         val folderName = PointRules.defaultFolder(
             point = point,
             isNew = true,
-            lastPoint = lib.lastPoint(),
-            folders = lib.observeFolders().first(),
+            lastPoint = PointRules.lastOwnPoint(lib.allPoints(), folders, context.getString(R.string.parking_folder)),
+            folders = folders,
             fallback = context.getString(R.string.point_folder_default),
         )
         val folderId = lib.folderFor(folderName)

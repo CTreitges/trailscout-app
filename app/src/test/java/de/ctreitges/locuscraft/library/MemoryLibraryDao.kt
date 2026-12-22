@@ -54,7 +54,6 @@ class MemoryLibraryDao : LibraryDao() {
     override suspend fun point(pointId: Long) = data.value.points.firstOrNull { it.id == pointId }
     override suspend fun folder(folderId: Long) = data.value.folders.firstOrNull { it.id == folderId }
     override suspend fun track(trackId: Long) = data.value.tracks.firstOrNull { it.id == trackId }
-    override suspend fun lastPoint() = data.value.points.maxByOrNull { it.id }
     override suspend fun photosIn(folderId: Long) = data.value.points.filter { it.folderId == folderId }.mapNotNull { it.photo }
     override suspend fun allPhotos() = data.value.points.mapNotNull { it.photo }
     override suspend fun folderId(name: String) = data.value.folders.firstOrNull { it.name.equals(name, ignoreCase = true) }?.id

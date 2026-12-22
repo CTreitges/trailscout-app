@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.recording.LiveFormat
 import de.ctreitges.locuscraft.recording.LiveValues
 import de.ctreitges.locuscraft.recording.ProblemAction
@@ -46,6 +47,7 @@ import de.ctreitges.locuscraft.recording.RecordingGap
 import de.ctreitges.locuscraft.recording.RecordingProblem
 import de.ctreitges.locuscraft.recording.RecordingProfile
 import de.ctreitges.locuscraft.recording.RecordingTexts
+import de.ctreitges.locuscraft.ui.components.TsHelpButton
 import de.ctreitges.locuscraft.ui.theme.TsDimens
 import de.ctreitges.locuscraft.ui.theme.ts
 
@@ -85,7 +87,10 @@ fun RecordingPanel(
     var asking by rememberSaveable { mutableStateOf(false) }
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = TsDimens.screenPadding, vertical = 12.dp)) {
-            Column(if (scrolls) Modifier.weight(1f, fill = false).panelScroll() else Modifier) { RecordingValues(state, onProblemAction) }
+            Column(if (scrolls) Modifier.weight(1f, fill = false).panelScroll() else Modifier) {
+                RecordingValues(state, onProblemAction)
+                TsHelpButton(HelpPlace.RECORDING_PANEL, Modifier.fillMaxWidth().padding(top = 12.dp))
+            }
             Spacer(Modifier.height(12.dp))
             ButtonPair(gap = 24, first = { PauseButton(state, onPauseResume, it) }, second = { StopButton({ asking = true }, it) })
         }
@@ -240,6 +245,7 @@ fun ProfileDialog(onPick: (RecordingProfile) -> Unit, onDismiss: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ProfileButton(R.drawable.ic_hiking, stringResource(R.string.activity_walk)) { onPick(RecordingProfile.WALK) }
                 ProfileButton(R.drawable.ic_directions_bike, stringResource(R.string.activity_bike)) { onPick(RecordingProfile.BIKE) }
+                TsHelpButton(HelpPlace.RECORDING_PROFILE, Modifier.fillMaxWidth())
             }
         },
         confirmButton = {},

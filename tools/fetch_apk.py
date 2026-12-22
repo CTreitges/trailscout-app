@@ -23,7 +23,8 @@ from pathlib import Path
 
 from apk_check import CheckFailed, check_apk
 
-REPO = "CTreitges/trailscout"
+# Die einzige Quelle: Der Laufzähler dieses Repos ist der versionCode (docs/setup.md §5).
+REPO = "CTreitges/trailscout-app"
 WORKFLOW = "Build"
 BRANCH = "main"
 RELEASE_ARTIFACT = "app-release"

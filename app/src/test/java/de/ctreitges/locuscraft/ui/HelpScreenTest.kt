@@ -46,6 +46,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import de.ctreitges.locuscraft.navigation.GuidanceView
+import de.ctreitges.locuscraft.guide.NavState
+import de.ctreitges.locuscraft.guide.NavigationHub
+import de.ctreitges.locuscraft.io.ImportHelp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -264,6 +268,25 @@ class HelpScreenTest {
         rule.onNodeWithText("Vorlesen geht erst wieder nach der Navigation, damit du keine Ansage verpasst.").assertIsDisplayed()
         rule.onNodeWithText("Vorlesen").assertIsNotEnabled()
         assertTrue(voices.single().shutDown)
+    }
+
+    /** Der Import ist eine eigene Activity; die Navigation läuft dabei weiter. */
+    @Test
+    fun helpInTheImportDoesNotReadWhileNavigating() {
+        val view = GuidanceView(
+            isTrack = false, title = null, line = emptyList(), lineVersion = 0, nextTurn = null, remainingM = 2300.0, remainingS = 2100.0,
+            off = false, offsetM = 3.0, rerouting = false, beeline = null, finished = false, waitingForFix = false,
+        )
+        help.open(HelpPlace.IMPORT)
+        try {
+            rule.show(1f) { ImportHelp(help) }
+            rule.onNodeWithText("Vorlesen").performClick()
+            NavigationHub.publish(NavState(view))
+            rule.onNodeWithText("Vorlesen").assertIsNotEnabled()
+            assertTrue(voices.single().shutDown)
+        } finally {
+            NavigationHub.publish(null)
+        }
     }
 
     @Test

@@ -38,6 +38,13 @@ class HelpController(val reader: HelpReader) {
         this.topic = topic
     }
 
+    /** Ganz schließen, gleich auf welcher Seite. */
+    fun close() {
+        reader.stop()
+        isOpen = false
+        topic = null
+    }
+
     fun back() {
         reader.stop()
         if (topic == null || !fromOverview) isOpen = false

@@ -1,6 +1,5 @@
 package de.ctreitges.locuscraft.ui.library
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,11 +16,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.library.TrackEntity
 import de.ctreitges.locuscraft.library.TrackKind
 import de.ctreitges.locuscraft.library.TrackSummary
 import de.ctreitges.locuscraft.ui.ElevationSection
 import de.ctreitges.locuscraft.ui.LibraryActions
+import de.ctreitges.locuscraft.ui.components.ScreenBackHandler
 import de.ctreitges.locuscraft.ui.components.TsMenuItem
 import de.ctreitges.locuscraft.ui.components.TsMoreMenu
 import de.ctreitges.locuscraft.ui.components.TsPrimaryButton
@@ -44,9 +45,9 @@ internal fun TrackPage(
     modifier: Modifier = Modifier,
     message: @Composable () -> Unit = {},
 ) {
-    BackHandler(onBack = onBack)
+    ScreenBackHandler(onBack = onBack)
     Column(modifier) {
-        TsTopBar(stringResource(R.string.lib_track_page), onBack) {
+        TsTopBar(stringResource(R.string.lib_track_page), onBack, help = HelpPlace.TRACK) {
             TsMoreMenu(
                 listOf(
                     TsMenuItem(stringResource(R.string.library_edit), R.drawable.ic_edit) { actions.onEditTrack(track) },

@@ -7,13 +7,16 @@ import android.speech.tts.TextToSpeech
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ctreitges.locuscraft.navigation.Announcement
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowTextToSpeech
+import org.robolectric.shadows.ShadowToneGenerator
 import org.robolectric.util.ReflectionHelpers
 import java.util.Locale
 
@@ -30,6 +33,9 @@ class SpeakerFocusTest {
         ShadowTextToSpeech.addLanguageAvailability(Locale.GERMANY)
         audio.mode = AudioManager.MODE_NORMAL
     }
+
+    @After
+    fun forgetTones() = ShadowToneGenerator.reset()
 
     /** [ready] = false: die Stimme startet noch, Ansagen warten. */
     private fun speaker(ready: Boolean = true): Speaker {
@@ -78,6 +84,32 @@ class SpeakerFocusTest {
         audio.mode = AudioManager.MODE_NORMAL
         speaker.say("Jetzt rechts abbiegen.")
         assertEquals(listOf("Jetzt rechts abbiegen."), spoken())
+    }
+
+    private fun tones() = ShadowToneGenerator.getPlayedTones().size
+
+    @Test
+    fun theWarningToneFollowsTheVoice() {
+        val speaker = speaker()
+        speaker.beep()
+        assertEquals("ohne Anruf wie bisher", 1, tones())
+        for (mode in listOf(AudioManager.MODE_RINGTONE, AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION)) {
+            audio.mode = mode
+            speaker.beep()
+            assertEquals("Anruf $mode", 1, tones())
+        }
+        audio.mode = AudioManager.MODE_NORMAL
+        shadowOf(audio).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        speaker.beep()
+        assertEquals("Fokus verweigert", 1, tones())
+    }
+
+    /** Ohne deutsche Stimme folgt auf den Ton keine Ansage, die den Fokus zurückgäbe: Musik bliebe für immer leise. */
+    @Test
+    fun theWarningToneAloneGivesTheFocusBack() {
+        speaker(ready = false).beep()
+        assertEquals(1, tones())
+        assertNotNull("Musik wird wieder laut", shadowOf(audio).lastAbandonedAudioFocusRequest)
     }
 
     @Test

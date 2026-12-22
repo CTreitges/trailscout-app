@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.location.LocationAccess
 import de.ctreitges.locuscraft.location.LocationController
 import de.ctreitges.locuscraft.map.MapRotation
@@ -175,6 +176,7 @@ internal fun RotationSheet(location: LocationController, requestLocation: () -> 
         }
     },
     onDismiss,
+    HelpPlace.MAP_ROTATION,
 )
 
 /** Blickfeld: 70° breit, Mitte oben (0° = rechts, im Uhrzeigersinn). */

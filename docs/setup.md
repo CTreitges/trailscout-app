@@ -48,6 +48,9 @@ SSH-Tunnel auf den eigenen Rechner holen, nie offen ins Netz stellen.
 - Fassung: `versionCode` = Laufnummer von `build.yml`, steigt also mit jedem Lauf; `versionName` = `1.0.0-<Commit-Kürzel>`.
   `build.yml` nicht umbenennen: die Laufnummer finge bei 1 an, und das Handy lehnt niedrigere Nummern ab. Ein lokaler Bau heißt
   `1.0.0-lokal` mit Nummer 1; `TS_VERSION_CODE` und `TS_COMMIT` setzen beides.
+- Die einzige Quelle fürs Handy ist das öffentliche Repo `CTreitges/trailscout-app`, nie ein zweites. Der Laufzähler des Repos ist
+  der `versionCode`, und eine einmal installierte höhere Nummer sperrt alle niedrigeren: Käme eine APK aus einem Repo mit höherem
+  Zähler aufs Handy, ließe sich danach keine aus dem anderen mehr als Update einspielen.
 - APK holen: `python3 tools/fetch_apk.py` lädt `app-release` nur aus dem neuesten grünen push-Lauf auf main und legt sie erst ab,
   wenn Signatur, Paket, Laufnummer und Commit stimmen und sie nicht auslesbar ist (braucht das Android-SDK: `apksigner`,
   `apkanalyzer`). `--debug` holt die Fassung für den Container. Nie `gh run download` ohne Lauf-Id: das

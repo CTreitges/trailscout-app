@@ -56,7 +56,7 @@ internal fun routeToCar(
     then: (GeoPoint) -> Unit,
 ) {
     val at = GeoPoint(car.lat, car.lon)
-    route.start(at, here) {
+    route.start(at, here, inexactToo = true) {
         parking.close()
         coords.routed()
         then(at)

@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -52,6 +53,94 @@ class RestoreRunnerTest {
         assertEquals(listOf("prüfen", "schreiben", "aufräumen"), calls)
         assertNull(runner.step)
         assertEquals("Eingespielt. Neu dazu: 3 Tracks, 5 Punkte, 1 Ordner.", runner.message)
+    }
+
+    // --- Reste einer ausgepackten Sicherung nach einem Prozessende ---
+
+    private val cache = File(context.cacheDir, BackupRestore.WORK_DIR)
+
+    /** Kopie einer Sicherung, wie sie ein beendeter Prozess liegen lässt. */
+    private fun leftOver() = File(cache, "photos").apply { mkdirs() }.resolve("a.jpg").apply { writeText("jpeg") }
+
+    /** Aufgeräumt wird wie in der App: mit [BackupRestore.clear] im echten Ordner. */
+    private fun appRunner(restore: suspend () -> RestoreResult = { RestoreResult.Done(preview) }) = RestoreRunner(
+        context, scope,
+        open = {
+            calls += "prüfen"
+            leftOver()
+            RestoreOpen.Ready(backup)
+        },
+        restore = { restore() },
+        discard = {
+            calls += "aufräumen"
+            BackupRestore.clear(cache)
+        },
+    )
+
+    private fun waitFor(what: String, check: () -> Boolean) {
+        val end = System.currentTimeMillis() + 5_000
+        while (!check() && System.currentTimeMillis() < end) {
+            idle()
+            Thread.sleep(10)
+        }
+        assertTrue(what, check())
+    }
+
+    @Test
+    fun theNextStartRemovesWhatAKilledRestoreLeft() {
+        leftOver()
+        val beside = listOf(
+            File(context.cacheDir, "TrailScout-Sicherung.zip"), File(context.cacheDir, "backup/TrailScout-Sicherung.zip"),
+            File(context.filesDir, "TrailScout-Sicherung.zip"),
+        ).onEach { it.parentFile!!.mkdirs() }.onEach { it.writeText("Sicherung") }
+
+        appRunner().removeLeftovers()
+        assertTrue("nicht auf dem Haupt-Thread, sondern danach", cache.exists())
+
+        waitFor("Zwischenspeicher weg") { !cache.exists() }
+        assertEquals("Sicherungen daneben bleiben", listOf("Sicherung", "Sicherung", "Sicherung"), beside.map { it.readText() })
+    }
+
+    /** Drehen baut die Activity neu, und die ruft wieder auf: Die laufende Arbeit behält ihren Ordner. */
+    @Test
+    fun turningThePhoneNeverClearsARunningRestore() {
+        val writing = CompletableDeferred<RestoreResult>()
+        val runner = appRunner(restore = { writing.await() })
+        runner.removeLeftovers()
+        runner.check(uri)
+        waitFor("Vorschau") { runner.step is RestoreStep.Preview }
+        runner.removeLeftovers()
+        idle()
+        assertTrue("Vorschau", cache.exists())
+
+        runner.confirm()
+        idle()
+        runner.removeLeftovers()
+        idle()
+        Thread.sleep(50)
+        assertTrue("beim Einspielen", cache.exists())
+        writing.complete(RestoreResult.Done(preview))
+        waitFor("danach aufgeräumt") { !cache.exists() && runner.step == null }
+    }
+
+    /** Wer sofort nach dem Start eine Datei wählt, verliert sie nicht an das Aufräumen. */
+    @Test
+    fun aRestoreRightAfterTheStartWaitsForTheCleaning() {
+        val cleaned = CompletableDeferred<Unit>()
+        val runner = RestoreRunner(
+            context, scope,
+            open = { calls += "prüfen"; RestoreOpen.Ready(backup) },
+            restore = { RestoreResult.Done(preview) },
+            discard = { cleaned.await(); calls += "aufräumen" },
+        )
+        runner.removeLeftovers()
+        runner.check(uri)
+        idle()
+        assertEquals(emptyList<String>(), calls)
+        cleaned.complete(Unit)
+        idle()
+        assertEquals(listOf("aufräumen", "prüfen"), calls)
+        assertEquals(RestoreStep.Preview(preview, "2026-12-02T06:15:12Z"), runner.step)
     }
 
     private fun messageFor(result: RestoreResult): String? {

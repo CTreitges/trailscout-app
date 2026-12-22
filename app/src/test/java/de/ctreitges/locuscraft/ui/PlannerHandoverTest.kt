@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ctreitges.locuscraft.guide.NavigationReplace
+import de.ctreitges.locuscraft.guide.WaitingTarget
 import de.ctreitges.locuscraft.navigation.GuidanceRules
 import de.ctreitges.locuscraft.navigation.GuidanceTarget
 import de.ctreitges.locuscraft.routing.RoutingProfile
@@ -120,6 +121,20 @@ class PlannerHandoverTest {
         assertEquals(RoutingProfile.BIKE, planner.plan.profile)
         planner.undo()
         assertEquals(route, planner.plan.points)
+    }
+
+    /** Nach dem Drehen baut die App alles neu; das ViewModel mit der Frage bleibt. */
+    @Test
+    fun questionToReplaceTheNavigationSurvivesRotation() {
+        val track = GuidanceTarget.FollowTrack("Ahrsteig", listOf(start, end), GuidanceRules.FOOT)
+        val kept = WaitingTarget()
+        val begun = mutableListOf<GuidanceTarget>()
+        NavigationReplace({ true }, kept.question) { error("die alte Activity ist weg") }.start(track)
+        val rotated = NavigationReplace({ true }, kept.question) { begun += it }
+        assertEquals(track, rotated.asking)
+        rotated.confirm()
+        assertEquals(listOf<GuidanceTarget>(track), begun)
+        assertNull(rotated.asking)
     }
 
     @Test

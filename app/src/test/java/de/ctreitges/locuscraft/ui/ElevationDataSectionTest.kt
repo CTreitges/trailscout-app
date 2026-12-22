@@ -1,5 +1,6 @@
 package de.ctreitges.locuscraft.ui
 
+import android.content.Context
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -12,7 +13,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasContentDescription
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.routing.files.DownloadProgress
 import de.ctreitges.locuscraft.track.GeoPoint
 import de.ctreitges.locuscraft.ui.components.show
@@ -35,8 +38,8 @@ class ElevationDataSectionTest {
     private val log = mutableListOf<String>()
     private val actions = ElevationDataActions({ log += "laden $it" }, { log += "abbrechen" }, { log += "gelöscht $it" })
 
-    private fun show(state: ElevationDataState) = rule.show(1f) {
-        LazyColumn { elevationDataSection(state, shade = false, { log += "Schatten $it" }, actions, onAskDelete = { log += "fragt $it" }) }
+    private fun show(state: ElevationDataState, canShade: Boolean = true) = rule.show(1f) {
+        LazyColumn { elevationDataSection(state, shade = false, canShade = canShade, onShade = { log += "Schatten $it" }, actions = actions, onAskDelete = { log += "fragt $it" }) }
     }
 
     private fun button(label: String) = rule.run {
@@ -69,5 +72,15 @@ class ElevationDataSectionTest {
         rule.onNodeWithText("Abbrechen").performClick()
         button("Höhendaten laden: Bonn, Koblenz, Westerwald").assertIsNotEnabled()
         assertEquals(listOf("abbrechen"), log)
+    }
+
+    /** Bergschatten kennt nur OpenAndroMaps: Der Schalter nennt den Grund, statt nichts zu bewirken. */
+    @Test
+    fun shadingSwitchIsLockedWithAReasonWithoutOpenAndroMaps() {
+        show(ElevationDataState(center = nuerburg), canShade = false)
+        val reason = ApplicationProvider.getApplicationContext<Context>().getString(R.string.view_needs_oam)
+        rule.onNodeWithText(reason).assertIsDisplayed()
+        rule.onNode(hasText("Berge schattieren") and isToggleable()).assertIsNotEnabled().performClick()
+        assertEquals(emptyList<String>(), log)
     }
 }

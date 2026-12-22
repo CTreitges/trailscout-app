@@ -84,6 +84,12 @@ def test_loads_exactly_the_newest_green_push_run_on_main(gh, tmp_path, capsys):
     assert SHA in out and "48097145012" in out
 
 
+def test_every_call_goes_to_the_one_source_repo(gh, tmp_path):
+    assert fetch_apk.main(["--dir", str(tmp_path / "apk")]) == 0
+    named = [re.findall(r"CTreitges/[\w.-]+", " ".join(c)) for c in calls(gh)]
+    assert named == [["CTreitges/trailscout-app"]] * 3
+
+
 def test_without_a_green_main_run_nothing_is_loaded(gh, tmp_path, capsys):
     (gh / "runs.json").write_text("[]", encoding="utf-8")
     assert fetch_apk.main(["--dir", str(tmp_path / "apk")]) == 1
@@ -114,7 +120,7 @@ def test_main_ahead_of_the_green_run_is_said_and_the_checked_state_is_loaded(gh,
     assert "Hinweis" in out and tip[:7] in out
 
 
-@pytest.mark.parametrize("failing", ["run list", "api repos/CTreitges/trailscout/commits/main", "run download"])
+@pytest.mark.parametrize("failing", ["run list", "api repos/CTreitges/trailscout-app/commits/main", "run download"])
 def test_a_gh_error_never_ends_as_ok(gh, tmp_path, capsys, failing):
     (gh / "fail").write_text(failing, encoding="utf-8")
     assert fetch_apk.main(["--dir", str(tmp_path / "apk")]) == 1
@@ -179,6 +185,17 @@ def test_the_debug_build_for_the_container_only_on_request(gh, tmp_path, capsys)
 
 
 # --- Die Anleitungen ---
+
+def test_script_and_guide_name_one_repo_as_the_source_and_say_why():
+    # Der versionCode ist der Laufzähler eines Repos. Eine APK aus einem zweiten Repo mit höherem Zähler sperrte auf dem
+    # Handy jedes spätere Update aus dem ersten.
+    guide = (REPO / "docs" / "setup.md").read_text(encoding="utf-8")
+    section = guide.split("\n## 5. ")[1].split("\n## ")[0]
+    for text in ((HERE / "fetch_apk.py").read_text(encoding="utf-8"), section):
+        assert set(re.findall(r"CTreitges/[\w-]+", text)) == {"CTreitges/trailscout-app"}
+    reason = next(line for line in section.split("\n- ") if "einzige Quelle" in line)
+    assert "versionCode" in reason and "höhere Nummer sperrt alle niedrigeren" in " ".join(reason.split())
+
 
 def test_docs_name_the_script_and_no_download_without_run_id():
     # `gh run download` ohne Lauf-Id holt das neueste Artefakt irgendeines Zweigs; am 09.12.2026 war das die APK aus

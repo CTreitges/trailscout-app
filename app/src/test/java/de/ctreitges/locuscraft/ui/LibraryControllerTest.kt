@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.io.PointPhotos
 import de.ctreitges.locuscraft.library.FolderEntity
 import de.ctreitges.locuscraft.library.FolderRename
@@ -14,6 +15,7 @@ import de.ctreitges.locuscraft.library.TrackEntity
 import de.ctreitges.locuscraft.library.TrackPointEntity
 import de.ctreitges.locuscraft.points.PhotoRules
 import de.ctreitges.locuscraft.points.PointForm
+import de.ctreitges.locuscraft.points.PointRules
 import de.ctreitges.locuscraft.points.PointSymbol
 import de.ctreitges.locuscraft.recording.SaveForm
 import de.ctreitges.locuscraft.track.GeoPoint
@@ -169,6 +171,60 @@ class LibraryControllerTest {
         controller.saveTrackEdit(track, form)
         assertNull(controller.trackEdit)
         assertEquals("Ahrtal", lib.track(track.id)!!.name)
+    }
+
+    // --- Ordner des nächsten Punkts nach „Hier parke ich“ ---
+
+    /** So legt „Hier parke ich“ das Auto ab. */
+    private suspend fun park() = RoomParkingPoints(lib).add(
+        PointRules.newPoint(50.4, 7.1, "Parkplatz 22.12.2026 09:00", 5).copy(symbol = PointSymbol.PARKING.name),
+        context.getString(R.string.parking_folder),
+    ).first
+
+    private suspend fun folderOfNewest() = lib.allPoints().maxBy { it.id }.folderId?.let { lib.folder(it)!!.name }
+
+    private suspend fun folderInForm(): String {
+        val edit = PointEdit(PointRules.newPoint(50.3, 6.9, "Neu", 9), isNew = true)
+        return controller.folderNameFor(edit, lib.allFolders(), lib.allPoints())
+    }
+
+    @Test
+    fun parkingDoesNotMoveTheNextPoint() = runBlocking {
+        val ahr = lib.insertFolder(FolderEntity(name = "Ahr"))
+        lib.insertPoint(point("Quelle", folderId = ahr))
+        park()
+        assertEquals("Formular", "Ahr", folderInForm())
+        controller.quickPoints.add(50.3, 6.9)
+        assertEquals("Punkt hier", "Ahr", folderOfNewest())
+    }
+
+    @Test
+    fun theFirstPointAfterParkingGoesToTheUsualFolder() = runBlocking {
+        park()
+        assertEquals("Formular", "Meine Punkte", folderInForm())
+        controller.quickPoints.add(50.3, 6.9)
+        assertEquals("Punkt hier", "Meine Punkte", folderOfNewest())
+    }
+
+    /** Vor dem Fix landeten eigene Punkte im Ordner „Parkplatz“; sie ziehen die nächsten nicht weiter dorthin. */
+    @Test
+    fun anOwnPointInTheParkingFolderDoesNotKeepTheNextOnesThere() = runBlocking {
+        val car = park()
+        lib.insertPoint(point("Bank", folderId = car.folderId))
+        assertEquals("Formular", "Meine Punkte", folderInForm())
+        controller.quickPoints.add(50.3, 6.9)
+        assertEquals("Punkt hier", "Meine Punkte", folderOfNewest())
+    }
+
+    /** Ordner umbenannt: Das Auto erkennt man noch am Zeichen. Bewusst „ohne Ordner“ bleibt ohne Ordner. */
+    @Test
+    fun aRenamedParkingFolderDoesNotCountEither() = runBlocking {
+        lib.insertPoint(point("Quelle"))
+        val car = park()
+        lib.setFolderName(car.folderId!!, "Auto")
+        assertEquals("Formular", "", folderInForm())
+        controller.quickPoints.add(50.3, 6.9)
+        assertNull("Punkt hier", folderOfNewest())
     }
 
     @Test

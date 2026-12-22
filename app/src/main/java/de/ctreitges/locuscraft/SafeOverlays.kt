@@ -12,6 +12,7 @@ import de.ctreitges.locuscraft.compass.TargetKind
 import de.ctreitges.locuscraft.points.ParkingRules
 import de.ctreitges.locuscraft.points.ParkingSpot
 import de.ctreitges.locuscraft.track.GeoPoint
+import de.ctreitges.locuscraft.ui.HelpScreen
 import de.ctreitges.locuscraft.ui.ParkingActions
 import de.ctreitges.locuscraft.ui.ParkingController
 import de.ctreitges.locuscraft.ui.ParkingHere
@@ -27,7 +28,7 @@ internal fun MainActivity.ParkingOverlay(padding: PaddingValues, requestLocation
     if (!parking.isOpen) return
     currentMillis() // zeichnet jede Sekunde neu und liest dabei die nächste Messung
     val fix = location.lastFix()
-    Box(if (compass.isOpen) Modifier.clearAndSetSemantics {} else Modifier) {
+    Box(if (compass.isOpen || help.isOpen) Modifier.clearAndSetSemantics {} else Modifier) {
         ScreenOverlay {
             ParkingScreen(
                 parking = parking,
@@ -53,6 +54,13 @@ internal fun MainActivity.ParkingOverlay(padding: PaddingValues, requestLocation
             )
         }
     }
+}
+
+/** Hilfe zuoberst: Ein „?“ gibt es auf jedem Bildschirm, auch auf der großen Anzeige. */
+@Composable
+internal fun MainActivity.HelpOverlay(padding: PaddingValues, navigating: Boolean) {
+    if (!help.isOpen) return
+    ScreenOverlay { HelpScreen(help, navigating = navigating, modifier = Modifier.padding(padding)) }
 }
 
 internal fun MainActivity.newParking() = ParkingController(resources, lifecycleScope, ParkingSpot(this), RoomParkingPoints(lib))

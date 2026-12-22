@@ -1,5 +1,6 @@
 package de.ctreitges.locuscraft.ui
 
+import android.content.Context
 import android.os.Bundle
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -13,7 +14,9 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.coordinates.PositionTexts
 import de.ctreitges.locuscraft.offline.IndexedPlaces
 import de.ctreitges.locuscraft.offline.MapPlace
@@ -395,5 +398,26 @@ class FindScreenTest {
     } catch (e: InterruptedException) {
         interrupted.countDown()
         throw e
+    }
+
+    /** Prüfer TF-FIND: Nach „Als Punkt speichern“ steht man wieder in der Trefferliste, die Karte ist verdeckt. */
+    @Test
+    fun savedPointIsConfirmedAboveTheHits() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val messages = MapMessages(context.resources)
+        val search = controller()
+        rule.show(1f) {
+            FindFrame(messages.recent()) { SearchScreen(search, { here }, recorded.actions, onNearby = {}, onEnterCoordinates = {}) }
+        }
+        type("adenau")
+        tap("Suchen")
+        val saved = context.getString(R.string.point_saved, "Adenau")
+        repeat(2) { // zweimal derselbe Name: jede Meldung kommt neu
+            rule.runOnIdle { messages.say(saved) }
+            rule.onNodeWithText(saved).assertIsDisplayed()
+            sees("1 Treffer auf deiner Karte")
+            rule.onNodeWithText("Schließen").performClick()
+            rule.onNodeWithText(saved).assertDoesNotExist()
+        }
     }
 }

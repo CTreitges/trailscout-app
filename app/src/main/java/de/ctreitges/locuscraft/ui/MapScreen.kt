@@ -132,6 +132,13 @@ fun MapScreen(
         }
     }
     LaunchedEffect(guiding) { if (!guiding && opened == OPEN_NAVIGATION) opened = null }
+    // „Stopp“ in der Benachrichtigung: „Weiter aufzeichnen“ beginnt danach zugeklappt. Nur wer sie hier schon gesehen hat,
+    // schließt: Nach dem Drehen fehlt sie im ersten Bild noch.
+    var recorded by remember { mutableStateOf(false) }
+    LaunchedEffect(active != null) {
+        if (recorded && active == null && (opened == OPEN_RECORDING || opened == OPEN_RUNNING && !guiding)) opened = null
+        recorded = active != null
+    }
     // Jede Arbeit beginnt zugeklappt. Gemerkt wird die vorige, damit das Drehen den offenen Bereich nicht schließt.
     var lastWork by rememberSaveable { mutableStateOf(work?.id) }
     LaunchedEffect(work?.id) {

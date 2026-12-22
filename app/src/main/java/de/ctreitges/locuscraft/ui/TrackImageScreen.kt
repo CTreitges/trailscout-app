@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.io.TrackImageFile
 import de.ctreitges.locuscraft.ui.components.TsPrimaryButton
 import de.ctreitges.locuscraft.ui.components.TsSecondaryButton
@@ -66,7 +67,7 @@ fun TrackImageScreen(
     val failed = state == TrackImageState.Failed || loaded?.isFailure == true
     val status = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     Column(modifier.fillMaxSize()) {
-        TsTopBar(stringResource(R.string.share_image_title), onBack = onClose)
+        TsTopBar(stringResource(R.string.share_image_title), onBack = onClose, help = HelpPlace.LIBRARY)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             FillAbove(
                 viewport = maxHeight,

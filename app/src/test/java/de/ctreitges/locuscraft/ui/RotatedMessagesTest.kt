@@ -55,6 +55,7 @@ class RotatedMessagesTest {
     private lateinit var library: LibraryController
     private val messages get() = KeptMessages.of(rule.activity).messages
     private var opened = 0
+    private var saidM: Float? = null
 
     private fun start(map: Boolean = true) {
         rule.runOnUiThread {
@@ -72,7 +73,7 @@ class RotatedMessagesTest {
                     if (map) {
                         val conditions = conditions
                         LaunchedEffect(locationOn) { messages.onLocationChanged(conditions.follow, FixState.NONE, LocationAccess.PRECISE, locationOn) }
-                        val effects = NoticeEffects(undo = library::undo, forgetUndo = library::forgetUndo, openLocationSettings = { opened++ })
+                        val effects = NoticeEffects(undo = library::undo, forgetUndo = library::forgetUndo, openLocationSettings = { opened++ }, savePointAnyway = { saidM = it })
                         val notice = messages.shown(conditions)
                         MessageTouch(notice, place, uncovered = true) {}
                         TsMessageBar(
@@ -169,6 +170,17 @@ class RotatedMessagesTest {
         rule.runOnUiThread { locationOn = true }
         rule.waitForIdle()
         assertGone(off)
+    }
+
+    /** „Trotzdem speichern“ gilt auch nach dem Drehen nur für die Genauigkeit, die in der Meldung steht. */
+    @Test
+    fun theNamedAccuracyComesAlong() {
+        start()
+        rule.runOnUiThread { messages.sayPointHere(PointHere.TOO_INEXACT, 80f) }
+        rotate()
+        rule.onNodeWithText(text(R.string.fix4_point_inexact, "± 80 m")).assertIsDisplayed()
+        tap("Trotzdem speichern")
+        assertEquals(80f, saidM)
     }
 
     @Test

@@ -155,7 +155,7 @@ class LibraryController(
         PointRules.defaultFolder(
             point = edit.point,
             isNew = edit.isNew,
-            lastPoint = points.maxByOrNull { it.id },
+            lastPoint = PointRules.lastOwnPoint(points, folders, context.getString(R.string.parking_folder)),
             folders = folders,
             fallback = context.getString(R.string.point_folder_default),
         )

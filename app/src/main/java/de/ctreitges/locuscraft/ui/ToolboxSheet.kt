@@ -55,6 +55,8 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
+import de.ctreitges.locuscraft.ui.components.TsHelpButton
 import de.ctreitges.locuscraft.ui.theme.TsDimens
 
 /** Ab dieser Schriftgröße gelten die Maße für große Schrift (map-screen.md §1 und §4). */
@@ -78,8 +80,8 @@ fun ToolboxSheet(blocked: Map<MenuEntry, Int>, onPick: (MenuEntry) -> Unit, onDi
 
 /** Blatt mit wenigen Optionen, die gewählte ist markiert (Kartendrehung, Karte wählen). */
 @Composable
-fun ChoiceSheet(title: String, options: List<ChoiceOption>, onDismiss: () -> Unit) {
-    MenuSheet(onDismiss) { ChoiceContent(title, options, onDismiss) }
+fun ChoiceSheet(title: String, options: List<ChoiceOption>, onDismiss: () -> Unit, help: HelpPlace? = null) {
+    MenuSheet(onDismiss) { ChoiceContent(title, options, onDismiss, help) }
 }
 
 /** [selected] = null: kein Zustand, sondern ein Weg woandershin („Karte hinzufügen …“). [hint] steht klein unter dem Namen. */
@@ -186,7 +188,7 @@ private fun EntryRow(entry: MenuEntry, blockedReason: Int?, large: Boolean, onCl
 }
 
 @Composable
-internal fun ChoiceContent(title: String, options: List<ChoiceOption>, onClose: () -> Unit) {
+internal fun ChoiceContent(title: String, options: List<ChoiceOption>, onClose: () -> Unit, help: HelpPlace? = null) {
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         SheetHeader(title, onClose)
@@ -214,6 +216,9 @@ internal fun ChoiceContent(title: String, options: List<ChoiceOption>, onClose: 
                         }
                     }
                 }
+            }
+            help?.let {
+                TsHelpButton(it, Modifier.fillMaxWidth().padding(horizontal = TsDimens.screenPadding, vertical = 8.dp), onLeave = onClose)
             }
         }
     }

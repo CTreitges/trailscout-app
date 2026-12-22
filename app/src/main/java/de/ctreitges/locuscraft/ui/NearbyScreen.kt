@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.offline.NearbyAccess
 import de.ctreitges.locuscraft.offline.NearbyCoverage
 import de.ctreitges.locuscraft.offline.NearbyKind
@@ -110,7 +111,7 @@ fun NearbyScreen(
 ) {
     val kind = nearby.kind
     Column(modifier.fillMaxSize()) {
-        TsTopBar(stringResource(kind?.label() ?: R.string.find_nearby), onBack = nearby::back)
+        TsTopBar(stringResource(kind?.label() ?: R.string.find_nearby), onBack = nearby::back, help = HelpPlace.NEARBY)
         if (kind == null) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = TsDimens.screenPadding, vertical = 12.dp),

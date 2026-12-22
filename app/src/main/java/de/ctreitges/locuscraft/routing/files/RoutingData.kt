@@ -19,6 +19,9 @@ import java.io.File
 /** Laufender Download: [expectedBytes] ist `null`, bis der Server die Größe genannt hat. */
 data class DownloadProgress(val name: String, val receivedBytes: Long, val expectedBytes: Long?)
 
+/** Wer einen Download gestartet hat: Verlässt der Nutzer Planer oder Rundtour, endet nur ihr eigener ([RoutingData.cancelOwn]). */
+enum class DownloadOwner { SETTINGS, PLANNER, ROUND }
+
 /**
  * Verwaltung der Routing-Daten für die Einstellungen: geladene Kacheln, ein Download zur Zeit mit Fortschritt und
  * Abbrechen, Löschen. Lebt so lange wie der App-Prozess ([get]), damit ein Download das Drehen des Handys übersteht
@@ -47,6 +50,7 @@ class RoutingData(
     /** Downloader des laufenden Downloads; je Download ein neuer, damit ein frühes Abbrechen nicht verloren geht. */
     @Volatile
     private var running: TileDownloader? = null
+    private var startedBy = DownloadOwner.SETTINGS
 
     /** Beim Start der Activity: Reste abgebrochener Downloads löschen (nicht während eines Downloads), Liste lesen. */
     fun load() {
@@ -62,10 +66,11 @@ class RoutingData(
      * Kachel laden; während ein Download läuft, wird ein zweiter ignoriert (Knöpfe sind dann gesperrt). [onDone] bekommt
      * das Ergebnis nach dem Aktualisieren der Liste (der Planer lädt so mehrere Kacheln nacheinander).
      */
-    fun download(name: String, onDone: (TileDownload) -> Unit = {}) {
+    fun download(name: String, owner: DownloadOwner = DownloadOwner.SETTINGS, onDone: (TileDownload) -> Unit = {}) {
         if (progress != null) return
         progress = DownloadProgress(name, 0, null)
         message = null
+        startedBy = owner
         val downloader = newDownloader().also { running = it }
         scope.launch {
             val result = try {
@@ -91,7 +96,12 @@ class RoutingData(
         if (progress == null) message = null
     }
 
-    /** Laufenden Download abbrechen; die halbe Datei verwirft der Downloader. */
+    /** Nur abbrechen, was [owner] selbst gestartet hat, auch vor dem Drehen; der Download eines anderen läuft weiter. */
+    fun cancelOwn(owner: DownloadOwner) {
+        if (startedBy == owner) cancel()
+    }
+
+    /** Laufenden Download abbrechen, gleich von wem (Knopf „Abbrechen“ neben dem Fortschritt); die halbe Datei verwirft der Downloader. */
     fun cancel() {
         running?.cancel()
     }

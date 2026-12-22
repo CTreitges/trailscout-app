@@ -24,6 +24,7 @@ import de.ctreitges.locuscraft.routing.OtherRoute
 import de.ctreitges.locuscraft.routing.Route
 import de.ctreitges.locuscraft.routing.RouteResult
 import de.ctreitges.locuscraft.routing.RoutingProfile
+import de.ctreitges.locuscraft.routing.files.DownloadOwner
 import de.ctreitges.locuscraft.routing.files.RoutingData
 import de.ctreitges.locuscraft.routing.files.TileDownload
 import de.ctreitges.locuscraft.track.GeoPoint
@@ -62,6 +63,9 @@ class PlannerController(
     /** Plan mit seinen früheren Ständen; jede Änderung läuft über `change`, sonst fehlt sie in „Rückgängig“. */
     private var history by mutableStateOf(PlanHistory())
     val plan: RoutePlan get() = history.plan
+
+    /** Wo die geplante Route beginnt, auch für eine Navigation weggelegt; null = kein Plan. */
+    val routeStart: GeoPoint? get() = plan.points.firstOrNull()
     val canUndo: Boolean get() = history.canUndo
     val undoSteps: Int get() = history.steps
     var state by mutableStateOf<PlanState>(PlanState.Idle)
@@ -126,12 +130,17 @@ class PlannerController(
     /** Stand für die Planer-Leiste; Fortschritt und Meldung des Ladens kommen aus [routing]. */
     fun view(routing: RoutingData) = PlannerView(plan, state, canUndo, routing.progress, routing.message, notice, storing, searchingRoute)
 
-    /** Aktionen der Planer-Leiste; [location] = letzte bekannte Position für „Mein Standort als Start“. */
-    fun actions(location: () -> GeoPoint?, onNavigate: (Route) -> Unit = {}) = PlannerActions(
+    /** Aktionen der Planer-Leiste; [location] = letzte bekannte Position für „Mein Standort als Start“, [hint] sagt, wenn sie alt ist. */
+    fun actions(location: () -> GeoPoint?, hint: StartHint, onNavigate: (Route) -> Unit = {}) = PlannerActions(
         onProfile = ::setProfile,
         onUseLocation = {
             val here = location()
-            if (here != null) startAt(here) else notice = context.getString(R.string.planner_no_location)
+            if (here != null) {
+                startAt(here)
+                hint.show(here)
+            } else {
+                notice = context.getString(R.string.planner_no_location)
+            }
         },
         onDeleteSelected = ::deleteSelected,
         onDeselect = ::deselect,
@@ -376,7 +385,7 @@ class PlannerController(
 
     private fun loadNext(need: PlanState.NeedTiles) {
         val name = loadQueue.removeFirstOrNull() ?: return compute()
-        routing.download(name) { result ->
+        routing.download(name, DownloadOwner.PLANNER) { result ->
             if (result !is TileDownload.Done || !active || state !is PlanState.NeedTiles) {
                 loadQueue.clear()
                 return@download
@@ -390,6 +399,7 @@ class PlannerController(
         }
     }
 
+    /** „Abbrechen“ neben dem Fortschritt. */
     fun cancelLoad() {
         loadQueue.clear()
         routing.cancel()
@@ -446,7 +456,8 @@ class PlannerController(
     fun suspendForNavigation() {
         if (!active) return
         if (plan.points.isEmpty()) return close()
-        cancelLoad()
+        loadQueue.clear()
+        routing.cancelOwn(DownloadOwner.PLANNER)
         if (searchingRoute) cancelSearch()
         active = false
         keepPlan()

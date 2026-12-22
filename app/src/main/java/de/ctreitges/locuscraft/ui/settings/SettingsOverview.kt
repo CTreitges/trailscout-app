@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.map.MapInfo
 import de.ctreitges.locuscraft.map.MapSource
 import de.ctreitges.locuscraft.ui.SettingsState
@@ -38,6 +39,16 @@ enum class SettingsPage(@param:StringRes val title: Int, @param:DrawableRes val 
     DISPLAY(R.string.set_page_display, R.drawable.ic_ts_coords),
     BACKUP(R.string.backup_title, R.drawable.ic_save),
     ABOUT(R.string.set_page_about, R.drawable.ic_info),
+}
+
+/** Hilfeseite zum „?“ der Unterseite; in der Übersicht (null) die mit den häufigsten Fragen. */
+internal fun SettingsPage?.help(): HelpPlace = when (this) {
+    SettingsPage.MAPS -> HelpPlace.MAPS_AND_DATA
+    SettingsPage.NAVIGATION -> HelpPlace.NAVIGATION
+    SettingsPage.RECORDING -> HelpPlace.RECORDING_PANEL
+    SettingsPage.DISPLAY -> HelpPlace.COORDINATES
+    SettingsPage.BACKUP -> HelpPlace.BACKUP
+    SettingsPage.ABOUT, null -> HelpPlace.PROBLEM
 }
 
 /** Übersicht: je Unterseite eine große Zeile mit Zeichen, Name und dem, was gerade eingestellt ist. */

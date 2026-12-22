@@ -31,6 +31,7 @@ import de.ctreitges.locuscraft.recording.ProblemAction
 import de.ctreitges.locuscraft.recording.RecordingGap
 import de.ctreitges.locuscraft.recording.RecordingProblem
 import de.ctreitges.locuscraft.recording.RecordingTexts
+import de.ctreitges.locuscraft.share.LocationShare
 import de.ctreitges.locuscraft.ui.components.SUCCESS_MESSAGE_MS
 import de.ctreitges.locuscraft.ui.components.TsMessage
 import de.ctreitges.locuscraft.ui.components.TsMessageKind
@@ -54,6 +55,7 @@ enum class NoticeAction(@param:StringRes val label: Int) {
     ALLOW_LOCATION(R.string.location_continue),
     APP_SETTINGS(R.string.location_open_settings),
     LOCATION_SETTINGS(R.string.rec_action_location_on),
+    SAVE_ANYWAY(R.string.fix4_point_save_anyway),
 }
 
 /** Zustände, aus denen sich Hinweise ergeben; sie stehen, solange ihr Grund besteht. */
@@ -113,6 +115,8 @@ class NoticeEffects(
     val allowLocation: () -> Unit = {},
     val openAppSettings: () -> Unit = {},
     val openLocationSettings: () -> Unit = {},
+    /** „Punkt hier“ trotz grober Position; dazu die Genauigkeit in Metern, die in der Meldung stand. */
+    val savePointAnyway: (saidM: Float?) -> Unit = {},
     val dismissBanner: () -> Unit = {},
     val clearNotStarted: () -> Unit = {},
     val problem: (ProblemAction) -> Unit = {},
@@ -127,9 +131,9 @@ class NoticeEffects(
  * Ereignis davor steht. Eine andere Meldung verdrängt es also nur vorübergehend.
  */
 class MapMessages(private val resources: Resources, private val deletions: UndoDelete = UndoDelete()) {
-    private enum class Topic { FOLLOWS, SEARCHES, SWITCHED_OFF, OTHER }
+    private enum class Topic { FOLLOWS, SEARCHES, SWITCHED_OFF, START, OTHER }
 
-    private class Event(val message: TsMessage, val action: NoticeAction?, val topic: Topic, val undo: Undoable? = null) {
+    private class Event(val message: TsMessage, val action: NoticeAction?, val topic: Topic, val undo: Undoable? = null, val accuracyM: Float? = null) {
         /** Stand in der Bibliothek lange genug da ([recent]); auch nach dem Drehen nicht noch einmal. */
         var over by mutableStateOf(false)
     }
@@ -170,7 +174,8 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
             event = null
             return
         }
-        val before = event?.message?.text?.takeIf { keepStanding }
+        // Der Start-Hinweis geht mit seiner Route, nicht mit dieser Meldung.
+        val before = event?.message?.text?.takeIf { keepStanding && event?.topic != Topic.START }
         event = event(MessageKinds.of(resources, text), listOfNotNull(before, text).joinToString("\n"), action)
     }
 
@@ -187,8 +192,13 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
         }
     }
 
+    /** Hinweis zum Start einer Route ([StartHint]); null räumt nur einen früheren Hinweis dieser Art weg. */
+    fun sayStart(hint: String?) {
+        if (hint != null) event = event(TsMessageKind.INFO, hint, topic = Topic.START) else if (event?.topic == Topic.START) event = null
+    }
+
     /** Warum „Punkt hier“ gerade keinen Punkt speichert. */
-    fun sayPointHere(answer: PointHere) {
+    fun sayPointHere(answer: PointHere, accuracyM: Float? = null) {
         when (answer) {
             PointHere.ASK_PERMISSION, PointHere.SAVE -> Unit // Android fragt; der gespeicherte Punkt meldet sich selbst
             PointHere.SWITCHED_OFF -> event = event(
@@ -196,11 +206,15 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
             )
             PointHere.NEEDS_PRECISE -> say(resources.getString(R.string.quick_point_needs_precise), action = NoticeAction.APP_SETTINGS)
             PointHere.NO_FIX -> say(resources.getString(R.string.quick_point_no_fix))
+            PointHere.TOO_INEXACT -> event = event(
+                TsMessageKind.INFO, resources.getString(R.string.fix4_point_inexact, LocationShare.accuracy(accuracyM, "?")), NoticeAction.SAVE_ANYWAY,
+                accuracyM = accuracyM,
+            )
         }
     }
 
-    private fun event(kind: TsMessageKind, text: String, action: NoticeAction? = null, topic: Topic = Topic.OTHER) =
-        Event(TsMessage(kind, text, action?.let { resources.getString(it.label) }), action, topic)
+    private fun event(kind: TsMessageKind, text: String, action: NoticeAction? = null, topic: Topic = Topic.OTHER, accuracyM: Float? = null) =
+        Event(TsMessage(kind, text, action?.let { resources.getString(it.label) }), action, topic, accuracyM = accuracyM)
 
     /** Folgen, Position oder Erlaubnis haben gewechselt: Was dadurch nicht mehr stimmt, geht weg. */
     fun onLocationChanged(follow: FollowState, fix: FixState, access: LocationAccess, locationOn: Boolean = true) {
@@ -319,6 +333,7 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
             NoticeAction.ALLOW_LOCATION -> effects.allowLocation()
             NoticeAction.APP_SETTINGS -> effects.openAppSettings()
             NoticeAction.LOCATION_SETTINGS -> effects.openLocationSettings()
+            NoticeAction.SAVE_ANYWAY -> effects.savePointAnyway((shown.source as? Event)?.accuracyM)
             NoticeAction.UNDO, null -> Unit
         }
     }

@@ -1,6 +1,5 @@
 package de.ctreitges.locuscraft.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -27,17 +26,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.guide.VoiceStatus
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.map.ImportProgress
 import de.ctreitges.locuscraft.map.MapFormat
 import de.ctreitges.locuscraft.map.MapInfo
 import de.ctreitges.locuscraft.map.MapSource
 import de.ctreitges.locuscraft.routing.files.TileEntry
 import de.ctreitges.locuscraft.settings.AppSettings
+import de.ctreitges.locuscraft.ui.components.ScreenBackHandler
 import de.ctreitges.locuscraft.ui.components.TsTopBar
 import de.ctreitges.locuscraft.ui.settings.RestoreUiActions
 import de.ctreitges.locuscraft.ui.settings.RestoreUiState
 import de.ctreitges.locuscraft.ui.settings.SettingsPage
 import de.ctreitges.locuscraft.ui.settings.aboutSection
+import de.ctreitges.locuscraft.ui.settings.help
 import de.ctreitges.locuscraft.ui.settings.mapsSection
 import de.ctreitges.locuscraft.ui.settings.restoreSection
 import de.ctreitges.locuscraft.ui.settings.settingsOverview
@@ -106,9 +108,13 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions, modifier: Mod
     var deleteTile by remember { mutableStateOf<TileEntry?>(null) }
     var deleteElevation by remember { mutableStateOf<String?>(null) }
     var deleteMap by remember { mutableStateOf<MapInfo?>(null) }
-    BackHandler(enabled = page != null) { page = null }
+    ScreenBackHandler(enabled = page != null) { page = null }
     Column(modifier = modifier.fillMaxSize()) {
-        TsTopBar(stringResource(page?.title ?: R.string.settings_title), onBack = { if (page == null) actions.onBack() else page = null })
+        TsTopBar(
+            stringResource(page?.title ?: R.string.settings_title),
+            onBack = { if (page == null) actions.onBack() else page = null },
+            help = page.help(),
+        )
         state.statusText?.let {
             Text(
                 it,
@@ -130,6 +136,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions, modifier: Mod
                         elevationDataSection(
                             state.elevation,
                             shade = state.app.shadeHills,
+                            canShade = state.active is MapSource.OpenAndroMaps,
                             onShade = { actions.onSettings(state.app.copy(shadeHills = it)) },
                             actions = actions.elevation,
                             onAskDelete = { deleteElevation = it },

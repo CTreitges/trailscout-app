@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -15,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -26,8 +28,10 @@ import androidx.compose.ui.unit.sp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.coordinates.CoordinateFormat
 import de.ctreitges.locuscraft.coordinates.CoordinateStyle
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.share.LocationFix
 import de.ctreitges.locuscraft.share.LocationShare
+import de.ctreitges.locuscraft.ui.components.TsHelpIcon
 import de.ctreitges.locuscraft.ui.components.TsPrimaryButton
 import de.ctreitges.locuscraft.ui.components.TsSecondaryButton
 import kotlinx.coroutines.delay
@@ -109,7 +113,10 @@ fun LocationShareScreen(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = TsDimens.screenPadding, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.share_location_title), style = MaterialTheme.typography.headlineMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.share_location_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            TsHelpIcon(HelpPlace.PROBLEM)
+        }
         if (hasPermission && !locationOn) LocationOffBox(onLocationSettings)
         if (shown != null) {
             LocationValues(shown, nowMillis)

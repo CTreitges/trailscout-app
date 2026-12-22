@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.library.TrackEntity
 import de.ctreitges.locuscraft.map.MapSource
 import de.ctreitges.locuscraft.ui.ChoiceOption
@@ -12,7 +13,7 @@ import de.ctreitges.locuscraft.ui.HillShadeSheet
 import de.ctreitges.locuscraft.ui.MapModeSheet
 import de.ctreitges.locuscraft.ui.MapViewActions
 import de.ctreitges.locuscraft.ui.MapViewState
-import de.ctreitges.locuscraft.ui.MenuActions
+import de.ctreitges.locuscraft.ui.MenuTargets
 import de.ctreitges.locuscraft.ui.RotationSheet
 import de.ctreitges.locuscraft.ui.Screen
 import de.ctreitges.locuscraft.ui.ToolboxSheet
@@ -40,43 +41,21 @@ internal fun MainActivity.MainMenus(
     when (open) {
         null -> Unit
         OpenMenu.TOOLBOX -> {
-            val actions = MenuActions(
-                onSearch = search::openSearch,
-                onNearby = nearby::openTiles,
-                onCoordinates = coords::openEntry,
+            val targets = MenuTargets(
+                search, nearby, coords, works, mapPoint, weather, parking, compass, ride, library, help,
+                weatherSpot = ::weatherSpot,
+                clearMessage = { messages.say(null) },
+                onSheet = onOpen,
                 onPlanRoute = {
                     messages.say(null)
-                    works.toPlanner { planFromMenu(coords, planner, location.lastPosition()) }
+                    works.toPlanner { planFromMenu(coords, planner, location.lastPosition(), startHint) }
                 },
-                onRoundTrip = {
-                    messages.say(null)
-                    works.toRound()
-                },
-                onMeasure = {
-                    messages.say(null)
-                    works.toMeasure()
-                },
-                onParking = parking::open,
-                onMapPoint = {
-                    messages.say(null)
-                    mapPoint.open()
-                },
-                onWeather = { weather.open(weatherSpot()) },
-                onCompass = { compass.open() },
-                onChooseMap = { onOpen(OpenMenu.MAPS) },
-                onMode = { onOpen(OpenMenu.MODE) },
-                onShade = { onOpen(OpenMenu.SHADE) },
-                onRotation = { onOpen(OpenMenu.ROTATION) },
-                onLibrary = { library.screen = Screen.LIBRARY },
                 onImportFile = { pickGeoFile.launch(arrayOf("*/*")) },
-                onShareLocation = coords::openShare,
-                onHelp = help::openOverview,
-                onSettings = { library.screen = Screen.SETTINGS },
                 onBackToStart = { recording?.let { guidance.followTrack(it, reversed = true) } },
             )
             ToolboxSheet(
                 blockedEntries(planner.active, navigating, hasMap = camera.shown != null, recording = recording != null),
-                onPick = { it.run(actions) },
+                onPick = { it.run(targets.actions()) },
                 onDismiss = close,
             )
         }
@@ -92,7 +71,7 @@ internal fun MainActivity.MainMenus(
                 listOf(ChoiceOption(MapSource.OAM_TITLE, active is MapSource.OpenAndroMaps) { maps.selectOam() })
             }
             val add = ChoiceOption(stringResource(R.string.shell_add_map), null) { library.screen = Screen.SETTINGS }
-            ChoiceSheet(stringResource(R.string.shell_choose_map), own + oam + add, close)
+            ChoiceSheet(stringResource(R.string.shell_choose_map), own + oam + add, close, HelpPlace.MAPS_AND_DATA)
         }
     }
 }

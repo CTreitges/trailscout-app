@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.planner.NextTap
 import de.ctreitges.locuscraft.planner.PlanError
 import de.ctreitges.locuscraft.planner.PlanFormat
@@ -36,6 +37,7 @@ import de.ctreitges.locuscraft.routing.RoutingProfile
 import de.ctreitges.locuscraft.routing.TileName
 import de.ctreitges.locuscraft.routing.files.DownloadProgress
 import de.ctreitges.locuscraft.track.ProfilePoint
+import de.ctreitges.locuscraft.ui.components.TsHelpButton
 import de.ctreitges.locuscraft.ui.components.TsSecondaryButton
 import de.ctreitges.locuscraft.ui.theme.TsDimens
 import de.ctreitges.locuscraft.ui.theme.TsOutlinedButton
@@ -254,6 +256,7 @@ private fun PlannerDetails(view: PlannerView, actions: PlannerActions, close: ()
     )
     TsSecondaryButton(stringResource(R.string.search_open), actions.onSearch, Modifier.fillMaxWidth(), R.drawable.ic_search)
     TsSecondaryButton(stringResource(R.string.coordinates_open), actions.onCoordinates, Modifier.fillMaxWidth(), R.drawable.ic_pin_drop)
+    TsHelpButton(HelpPlace.PLANNER, Modifier.fillMaxWidth())
 }
 
 /** Höhenprofil der geplanten Route; der Anstieg steht schon in der Planzeile. Gerechnet wird im Hintergrund. */

@@ -25,6 +25,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.library.TrackActivity
 import de.ctreitges.locuscraft.recording.RecordingRules
 import de.ctreitges.locuscraft.recording.SaveForm
@@ -46,6 +47,7 @@ fun SaveTrackScreen(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     discardText: String = stringResource(R.string.form_unsaved_text),
+    help: HelpPlace = HelpPlace.LIBRARY,
 ) {
     var name by rememberSaveable { mutableStateOf(initial.name) }
     var description by rememberSaveable { mutableStateOf(initial.description) }
@@ -64,7 +66,7 @@ fun SaveTrackScreen(
         text = discardText,
     )
 
-    TsFormScaffold(title = title, onCancel = close, onSave = { onSave(form) }, modifier = modifier) {
+    TsFormScaffold(title = title, onCancel = close, onSave = { onSave(form) }, modifier = modifier, help = help) {
         Text(summary, style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = name,

@@ -49,8 +49,18 @@ object PointRules {
     )
 
     /**
+     * Der Punkt, dessen Ordner ein neuer übernimmt: der zuletzt angelegte eigene. Was „Hier parke ich“ anlegt, zählt nicht,
+     * erkannt am Zeichen (auch nach dem Umbenennen des Ordners) oder am Ordner [parkingFolder]. Wer alte Parkplätze samt
+     * Ordner löscht, verlöre sonst eigene Punkte mit.
+     */
+    fun lastOwnPoint(points: List<PointEntity>, folders: List<FolderEntity>, parkingFolder: String): PointEntity? {
+        val parking = folders.filter { it.name.equals(parkingFolder, ignoreCase = true) }.map { it.id }
+        return points.filter { it.symbol != PointSymbol.PARKING.name && it.folderId !in parking }.maxByOrNull { it.id }
+    }
+
+    /**
      * Ordner-Vorbelegung im Punkt-Bildschirm: beim Bearbeiten der eigene Ordner; bei einem neuen Punkt der Ordner des
-     * zuletzt angelegten Punkts (auch „ohne Ordner“ = leer), außer er ist ausgeblendet; gibt es noch keinen Punkt
+     * zuletzt angelegten eigenen Punkts ([lastOwnPoint]; auch „ohne Ordner“ = leer), außer er ist ausgeblendet; gibt es noch keinen Punkt
      * oder ist der Ordner ausgeblendet, [fallback] („Meine Punkte“).
      */
     fun defaultFolder(

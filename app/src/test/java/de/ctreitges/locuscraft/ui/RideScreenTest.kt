@@ -131,6 +131,25 @@ class RideScreenTest {
         assertEquals(ProblemAction.RESUME, solved)
     }
 
+    /** Nach einer Ablehnung zeigt Android oft keinen Dialog mehr; „Standort erlauben“ wäre dann eine Sackgasse. */
+    @Test
+    fun deniedLocationLeadsToTheAppSettings() {
+        var denied by mutableStateOf(false)
+        val called = mutableListOf<String>()
+        rule.show(1f) {
+            RideScreen(
+                RideInput(0L, RecordingUi.Idle, null, null, null, null, access = LocationAccess.NONE, denied = denied),
+                RideActions({}, onAllowLocation = { called += "Dialog" }, onOpenAppSettings = { called += "Einstellungen" }),
+            )
+        }
+        rule.onNodeWithText("Standort erlauben").performClick()
+        rule.runOnIdle { denied = true }
+        rule.onNodeWithText("Der Standort ist nicht erlaubt.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Standort erlauben").assertDoesNotExist()
+        rule.onNodeWithText("Einstellungen öffnen").performClick()
+        assertEquals(listOf("Dialog", "Einstellungen"), called)
+    }
+
     @Test
     fun approximateLocationOffersThePreciseOneWithoutRecording() {
         showRide(2f, RecordingUi.Idle, fix = null, access = LocationAccess.APPROXIMATE)

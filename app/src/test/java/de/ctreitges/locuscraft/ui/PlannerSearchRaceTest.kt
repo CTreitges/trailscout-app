@@ -67,7 +67,7 @@ class PlannerSearchRaceTest {
     @Test
     fun savingKeepsTheRouteThatWasShown() {
         val bench = searchingOtherRoute()
-        bench.planner.actions({ start }).onSave()
+        bench.planner.actions({ start }, noHint()).onSave()
         bench.finish()
         assertSaved("2,0", bench.save())
     }
@@ -75,7 +75,7 @@ class PlannerSearchRaceTest {
     @Test
     fun savingKeepsTheRoundThatWasShown() {
         val bench = searchingAnotherRound()
-        bench.planner.actions({ start }).onSave()
+        bench.planner.actions({ start }, noHint()).onSave()
         bench.finish()
         assertSaved("9,4", bench.save())
     }
@@ -94,7 +94,7 @@ class PlannerSearchRaceTest {
     @Test
     fun sharingSendsWhatWasShown() {
         for ((bench, meters) in listOf(searchingOtherRoute() to 2_000.0, searchingAnotherRound() to 9_400.0)) {
-            bench.planner.actions({ start }).onShare()
+            bench.planner.actions({ start }, noHint()).onShare()
             bench.finish()
             bench.planner.share(GeoFormat.GPX)
             val draft = bench.shared.single() as ExportTarget.Draft
@@ -166,7 +166,7 @@ class PlannerSearchRaceTest {
             context, scope, routing, saveRoute = { _, _, _ -> 1L }, showPlan = { _, _, _ -> }, shareFile = { _, _ -> },
             calculator = engine, background = Dispatchers.IO, onMessage = {},
         )
-        val round = RoundTripController(context, scope, planner, routing, { start }, { _, _, _ -> })
+        val round = RoundTripController(context, scope, planner, routing, { start }, noHint(), { _, _, _ -> })
         planner.restoreState(saved)
         round.restoreState(saved)
         assertTrue(engine.started.await(10, TimeUnit.SECONDS))

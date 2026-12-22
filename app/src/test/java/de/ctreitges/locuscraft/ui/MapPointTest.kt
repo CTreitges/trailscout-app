@@ -78,12 +78,12 @@ class MapPointTest {
         context, scope, routing,
         saveRoute = { _, _, _ -> error("hier wird nichts gespeichert") }, showPlan = { _, _, _ -> }, shareFile = { _, _ -> }, onMessage = {},
     )
-    private val round = RoundTripController(context, scope, planner, routing, { null }, { _, _, _ -> })
-    private val route = RouteFromHere(planner, WorkSwitch(planner, round, MeasureController { _, _, _ -> }, mapPoint, coords))
+    private val round = RoundTripController(context, scope, planner, routing, { null }, noHint(), { _, _, _ -> })
+    private val route = RouteFromHere(planner, WorkSwitch(planner, round, MeasureController { _, _, _ -> }, mapPoint, coords), noHint())
 
     private fun routeToFound(here: GeoPoint?, routed: Boolean) {
         var result: Boolean? = null
-        routeToPlace(b, "Nürburg", coords, planner, route, here) { result = it }
+        routeToPlace(b, "Nürburg", coords, route, here) { result = it }
         assertEquals(routed, result)
     }
     private var recording by mutableStateOf<RecordingUi>(RecordingUi.Idle)
@@ -109,7 +109,7 @@ class MapPointTest {
         mapPointWork(mapPoint, planning = planner.active) { center }
     } else {
         targetWork(
-            coords, planner, navigating = false, here = { null }, onUsed = {},
+            coords, planner, route, navigating = false, here = { null }, onUsed = {},
             onSavePoint = { point, _ -> placed += point }, onDirection = { _, _ -> },
         )
     }
@@ -133,7 +133,7 @@ class MapPointTest {
     }
 
     private val menuActions = MenuActions(
-        {}, {}, {}, onPlanRoute = { planFromMenu(coords, planner, here = null) }, onRoundTrip = {}, onMeasure = {}, onWeather = {}, onParking = {}, onMapPoint = mapPoint::open, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+        {}, {}, {}, onPlanRoute = { planFromMenu(coords, planner, here = null, noHint()) }, onRoundTrip = {}, onMeasure = {}, onWeather = {}, onRide = {}, onParking = {}, onMapPoint = mapPoint::open, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
     )
 
     private fun place(name: String) =
@@ -347,7 +347,7 @@ class MapPointTest {
     fun planningWithoutALocationKeepsTheTargetUntilTheStartIsSet() {
         coords.showFound(b, "Nürburg")
         show()
-        rule.runOnIdle { planFromMenu(coords, planner, here = null) }
+        rule.runOnIdle { planFromMenu(coords, planner, here = null, noHint()) }
         rule.runOnIdle { settleHeldTarget(coords, planner) }
         assertTrue("der Planer ist offen", planner.active)
         assertNull("die Leiste gehört dem Planer", coords.target)
@@ -361,7 +361,7 @@ class MapPointTest {
     @Test
     fun endingThePlannerWithoutAStartBringsTheTargetBack() {
         coords.showFound(b, "Nürburg")
-        planFromMenu(coords, planner, here = null)
+        planFromMenu(coords, planner, here = null, noHint())
         val restored = CoordinatesController().apply { restoreState(Bundle().also(coords::saveState)) }
         assertEquals("übersteht das Drehen", b, restored.marked)
         planner.requestClose()
@@ -373,7 +373,7 @@ class MapPointTest {
     @Test
     fun aRouteToAnotherPlaceReplacesTheHeldTarget() {
         coords.showFound(b, "Nürburg")
-        planFromMenu(coords, planner, here = null)
+        planFromMenu(coords, planner, here = null, noHint())
         val other = GeoPoint(50.4, 7.0)
         coords.showFound(other, "Adenau")
         assertTrue(routeToTarget(coords, planner, here = a))
@@ -421,7 +421,7 @@ class MapPointTest {
 
     private fun holdTargetAndTapStart() {
         coords.showFound(b, "Nürburg")
-        planFromMenu(coords, planner, here = null)
+        planFromMenu(coords, planner, here = null, noHint())
         settleHeldTarget(coords, planner)
         planner.tap(a)
         settleHeldTarget(coords, planner)
@@ -468,7 +468,7 @@ class MapPointTest {
     @Test
     fun theCompassPointsToTheWaitingTargetByName() {
         coords.showFound(b, "Nürburg")
-        planFromMenu(coords, planner, here = null)
+        planFromMenu(coords, planner, here = null, noHint())
         assertEquals("Nürburg", coords.markedLabel)
         coords.showFound(a, "Adenau")
         assertEquals("ein neues Ziel geht vor", "Adenau", coords.markedLabel)
