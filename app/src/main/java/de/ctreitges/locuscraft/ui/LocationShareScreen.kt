@@ -38,6 +38,9 @@ private const val TICK_MS = 1_000L
 /** Ab so vielen Minuten seit der Messung warnen Bildschirm und Teilen-Text. */
 const val OLD_FIX_MINUTES = 2L
 
+/** Ungenauer als so viele Meter: Warnung im geteilten Text. */
+private const val EXACT_M = 200f
+
 internal fun isOld(fix: LocationFix, nowMillis: Long) = LocationShare.ageMinutes(fix, nowMillis) >= OLD_FIX_MINUTES
 
 /**
@@ -60,7 +63,7 @@ fun shareLocationIntent(context: Context, fix: LocationFix, style: CoordinateSty
 }
 
 /**
- * Der Standort als Text für andere Apps und die SMS: Koordinaten, Genauigkeit, Uhrzeit und Kartenlinks. Ein alter oder nur
+ * Der Standort als Text für andere Apps: Koordinaten, Genauigkeit, Uhrzeit und Kartenlinks. Ein alter oder nur
  * ungefährer Standort beginnt mit der Warnung, denn der Empfänger sieht den Bildschirm nicht.
  */
 internal fun locationText(
@@ -83,7 +86,7 @@ internal fun locationText(
 }
 
 /**
- * „Mein Standort“: Koordinaten groß zum Vorlesen (z. B. am Telefon für die Rettung), darunter Grad/Minuten,
+ * „Mein Standort“: Koordinaten groß zum Vorlesen (z. B. am Telefon), darunter Grad/Minuten,
  * Genauigkeit und Uhrzeit der Messung; alte Position rot markiert. Ohne Position: der Grund (Suche, nicht erlaubt, ausgeschaltet)
  * und der Weg zur Abhilfe.
  */
@@ -142,9 +145,9 @@ internal fun LocationSearching() {
     )
 }
 
-/** Die Position zum Vorlesen: Koordinaten groß, Genauigkeit und Uhrzeit; ab [OLD_FIX_MINUTES] mit Warnung ([warnOld]). */
+/** Die Position zum Vorlesen: Koordinaten groß, Genauigkeit und Uhrzeit; ab [OLD_FIX_MINUTES] mit Warnung. */
 @Composable
-internal fun LocationValues(fix: LocationFix, nowMillis: Long, warnOld: Boolean = true) {
+internal fun LocationValues(fix: LocationFix, nowMillis: Long) {
     val big = MaterialTheme.typography.displaySmall.copy(fontSize = 40.sp, fontWeight = FontWeight.Bold)
     val style = LocalAppSettings.current.coordinates
     Text(CoordinateFormat.latitude(fix.point, style), style = big)
@@ -154,7 +157,7 @@ internal fun LocationValues(fix: LocationFix, nowMillis: Long, warnOld: Boolean 
     Text(stringResource(R.string.share_location_accuracy, LocationShare.accuracy(fix.accuracyM, unknown)), fontSize = 20.sp)
     Text(stringResource(R.string.share_location_time, LocationShare.time(fix.timeMillis)), fontSize = 20.sp)
     val age = LocationShare.ageMinutes(fix, nowMillis)
-    if (warnOld && isOld(fix, nowMillis)) {
+    if (isOld(fix, nowMillis)) {
         Text(
             stringResource(R.string.share_location_old, age),
             fontSize = 20.sp,

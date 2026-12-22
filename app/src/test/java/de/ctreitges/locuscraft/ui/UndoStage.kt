@@ -8,6 +8,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -32,7 +33,8 @@ class UndoStage(val lib: MemoryLibraryDao) {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val undo = UndoDelete()
     private var activity = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-    private var messages by mutableStateOf(MapMessages(context.resources, undo))
+    private val messages = MapMessages(context.resources, undo)
+    private val quickUndo = QuickUndo()
     var library by mutableStateOf(newLibrary())
         private set
 
@@ -56,10 +58,8 @@ class UndoStage(val lib: MemoryLibraryDao) {
     val waiting: List<String> get() = undo.waiting.map { it.name }
     val failed: List<String> get() = undo.failed.map { it.name }
 
-    private fun newLibrary(): LibraryController {
-        val messages = messages
-        return LibraryController(context, activity, lib, undoDelete = undo, onUndoable = messages::say) { messages.say(it) }
-    }
+    private fun newLibrary() =
+        LibraryController(context, activity, lib, undoDelete = undo, quickUndo = quickUndo, onUndoable = messages::say) { messages.say(it) }
 
     fun say(text: String?) = messages.say(text)
 
@@ -85,11 +85,10 @@ class UndoStage(val lib: MemoryLibraryDao) {
         messages.recordNeedsPrecise = false
     }
 
-    /** Neue Activity, etwa beim Wechsel der Kartenart. */
+    /** Neue Activity, etwa beim Drehen: Meldungen und Schnellpunkt bleiben wie in KeptMessages. */
     fun recreate() {
         activity.cancel()
         activity = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        messages = MapMessages(context.resources, undo)
         library = newLibrary()
         library.sweepPhotos()
     }
@@ -114,9 +113,10 @@ class UndoStage(val lib: MemoryLibraryDao) {
     @Composable
     private fun Library() {
         val recent = messages.recent()
-        UndoDeadline(recent, visible = !covered && !library.showsNotice, onOver = ::over)
+        val place = rememberMessagePlace()
+        MessageTouch(recent, place, uncovered = !covered && !library.showsNotice, onUndoOver = ::over)
         val actions = library.actions({}, {}, onUndo = { messages.undo(recent, library::undo) })
-        LibraryScreen(emptyList(), emptyMap(), recent?.text, actions, ui = library.ui, undo = recent?.undo)
+        LibraryScreen(emptyList(), emptyMap(), recent?.text, actions, Modifier.messagePlace(place), ui = library.ui, undo = recent?.undo)
     }
 
     @Composable
@@ -134,11 +134,14 @@ class UndoStage(val lib: MemoryLibraryDao) {
         )
         val notice = messages.shown(conditions)
         SideEffect { if (seen.isEmpty() || seen.last() !== notice?.message) seen += notice?.message }
-        UndoDeadline(notice, visible = !covered && !library.showsNotice, onOver = ::over)
+        val place = rememberMessagePlace()
+        MessageTouch(notice, place, uncovered = !covered && !library.showsNotice, onUndoOver = ::over)
         TsMessageBar(
             notice?.message,
             onDismiss = { notice?.let { messages.close(it, conditions, effects) } },
             onAction = { notice?.let { messages.act(it, conditions, effects) } },
+            onTimeout = { notice?.let(messages::expire) },
+            modifier = Modifier.messagePlace(place),
         )
     }
 }

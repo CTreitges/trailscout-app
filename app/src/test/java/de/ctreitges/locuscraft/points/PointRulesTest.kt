@@ -1,6 +1,7 @@
 package de.ctreitges.locuscraft.points
 
 import de.ctreitges.locuscraft.library.FolderEntity
+import de.ctreitges.locuscraft.recording.LiveFormat
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -14,6 +15,13 @@ class PointRulesTest {
         assertEquals(6.95, base.lon, 0.0)
         assertEquals(42L, base.createdAtMillis)
         assertEquals(true, base.visible)
+    }
+
+    /** Das Ziel aus dem Höhenprofil bringt seinen Anzeigetext als Namen mit; gespeichert und exportiert wird er wie getippt. */
+    @Test
+    fun nameFromTheDisplayIsStoredWithNormalSpaces() {
+        val name = "Höhenprofil: ${LiveFormat.distance(1_200.0)} ab Start"
+        assertEquals("Höhenprofil: 1,20 km ab Start", PointRules.newPoint(50.33, 6.95, name, nowMillis = 42).name)
     }
 
     @Test

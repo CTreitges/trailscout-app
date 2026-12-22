@@ -74,8 +74,13 @@ fun HelpTopic.page(): HelpPage = when (this) {
             plain(R.string.help_map_6),
         ),
         numbered = false,
-        notesTitle = R.string.help_map_follow,
+        notesTitle = R.string.help_map_signs,
         notes = listOf(
+            plain(R.string.help_map_needle1, R.string.shell_rotation_north),
+            plain(R.string.help_map_needle2, R.string.shell_rotation_course),
+            plain(R.string.help_map_needle3, R.string.shell_rotation_view),
+            plain(R.string.help_map_needle4),
+            plain(R.string.help_map_needle5),
             step(R.drawable.ic_ts_follow_off, R.string.help_map_n1),
             step(R.drawable.ic_ts_follow, R.string.help_map_n2),
             step(R.drawable.ic_ts_follow_wait, R.string.help_map_n3),
@@ -151,6 +156,7 @@ fun HelpTopic.page(): HelpPage = when (this) {
             step(
                 R.drawable.ic_ts_library, R.string.help_guide_2,
                 R.string.shell_menu, R.string.shell_group_tours, R.string.library_open, R.string.nav_follow_track,
+                R.string.lib_follow_start, R.string.lib_follow_end,
             ),
             plain(R.string.help_guide_3),
             material(R.drawable.ic_warning, R.string.help_guide_4),
@@ -208,7 +214,7 @@ fun HelpTopic.page(): HelpPage = when (this) {
             plain(R.string.help_tours_3, R.string.library_show_on_map),
             material(R.drawable.ic_share, R.string.help_tours_4, R.string.share),
             step(R.drawable.ic_ts_import, R.string.help_tours_5, R.string.shell_menu, R.string.shell_group_tours, R.string.shell_import_file),
-            material(R.drawable.ic_delete, R.string.help_tours_6, R.string.library_delete),
+            material(R.drawable.ic_delete, R.string.help_tours_6, R.string.library_delete, R.string.quick_point_undo),
         ),
         numbered = false,
         trouble = listOf(
@@ -231,23 +237,6 @@ fun HelpTopic.page(): HelpPage = when (this) {
             plain(R.string.help_backup_6, R.string.set_restore_confirm),
         ),
         trouble = listOf(plain(R.string.help_backup_t1), plain(R.string.help_backup_t2, R.string.help_maps_title), plain(R.string.help_backup_t3)),
-    )
-    HelpTopic.EMERGENCY -> HelpPage(
-        title = R.string.help_sos_title,
-        steps = listOf(
-            step(
-                R.drawable.ic_ts_emergency, R.string.help_sos_1,
-                R.string.shell_menu, R.string.safe_title, R.string.safe_call,
-            ),
-            plain(R.string.help_sos_2),
-            plain(R.string.help_sos_3),
-            plain(R.string.help_sos_4),
-            plain(R.string.help_sos_5),
-            step(R.drawable.ic_ts_sharepos, R.string.help_sos_6, R.string.safe_sms),
-        ),
-        notesTitle = R.string.safe_during_call_title,
-        notes = listOf(plain(R.string.safe_during_call)),
-        trouble = listOf(plain(R.string.help_sos_t1), plain(R.string.help_sos_t2), plain(R.string.help_sos_t3)),
     )
     HelpTopic.INTERNET -> HelpPage(
         title = R.string.help_net_title,
@@ -294,7 +283,6 @@ fun HelpTopic.icon(): Int = when (this) {
     HelpTopic.POINTS -> R.drawable.ic_ts_point
     HelpTopic.TOURS -> R.drawable.ic_ts_library
     HelpTopic.BACKUP -> R.drawable.ic_ts_import
-    HelpTopic.EMERGENCY -> R.drawable.ic_ts_emergency
     HelpTopic.INTERNET -> R.drawable.ic_ts_weather
     HelpTopic.TROUBLE -> R.drawable.ic_ts_help
 }

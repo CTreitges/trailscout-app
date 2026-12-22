@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.map
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -117,6 +118,7 @@ class ParkingSpotTest {
         assertEquals(3, library.stored.value.size)
     }
 
+    /** Gelöscht heißt: Die Seite bietet wieder „Hier parke ich“ an, auch nach einem Neustart. */
     @Test
     fun deletedPointIsForgotten() {
         val parking = start()
@@ -125,7 +127,10 @@ class ParkingSpotTest {
         library.stored.value = listOf(home)
         idle()
         assertNull(parking.car)
-        assertNull("Nummer vergessen", ParkingSpot(context).pointId)
+        assertTrue(parking.ready)
+        stop()
+        assertNull("auch nach dem Neustart", start().car)
+        assertEquals("kein anderer Punkt geändert", listOf(home), library.stored.value)
     }
 
     @Test
@@ -134,7 +139,51 @@ class ParkingSpotTest {
         val parking = start()
         assertTrue(parking.ready)
         assertNull(parking.car)
-        assertNull(ParkingSpot(context).pointId)
+        parking.park(here)
+        idle()
+        assertEquals("neu parken geht", here.lat, parking.car!!.lat, 0.0)
+    }
+
+    /** Löschen und „Rückgängig“ in der Bibliothek: Der Punkt kommt mit derselben Nummer zurück (`putBackPoint`). */
+    @Test
+    fun undoOfDeleteBringsTheCarBack() {
+        val parking = start()
+        parking.park(here)
+        idle()
+        val before = library.stored.value
+        val car = parking.car
+        library.stored.value = listOf(home)
+        idle()
+        assertNull(parking.car)
+        library.stored.value = before
+        idle()
+        assertNotNull("wieder der Parkplatz", parking.car)
+        assertEquals(car, parking.car)
+        assertEquals("kein anderer Punkt geändert", before, library.stored.value)
+    }
+
+    /** Dazwischen neu geparkt oder schon abgeholt: Der zurückgeholte Punkt ist dann nur noch ein Punkt. */
+    @Test
+    fun undoOfDeleteDoesNotReplaceANewerDecision() {
+        val parking = start()
+        parking.park(here)
+        idle()
+        val old = library.stored.value.last()
+        library.stored.value = listOf(home, home.copy(id = 50))
+        idle()
+        parking.park(GeoPoint(50.4, 7.0))
+        idle()
+        library.stored.value += old
+        idle()
+        assertEquals("neu geparkt", 50.4, parking.car!!.lat, 0.0)
+        parking.collected()
+        idle()
+        val all = library.stored.value
+        library.stored.value = listOf(home)
+        idle()
+        library.stored.value = all
+        idle()
+        assertNull("abgeholt", parking.car)
     }
 
     @Test

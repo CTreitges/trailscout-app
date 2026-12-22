@@ -126,9 +126,16 @@
     <string name="location_denied">Der Standort ist nicht erlaubt. Die Karte funktioniert trotzdem, nur ohne deinen Standort. Zum Einschalten: Einstellungen öffnen → Berechtigungen → Standort → „Bei Nutzung der App“.</string>
     <string name="location_open_settings">Einstellungen öffnen</string>
     <string name="location_close">Schließen</string>
-    <string name="rotation_needle">Kompassnadel, nach Norden ausrichten</string>
+    <string name="rotation_needle">Kompassnadel, Kartendrehung ändern</string>
+    <string name="rotation_needle_free">Von Hand gedreht</string>
+    <!-- %1$s = gewählter Modus, z. B. „Gehrichtung oben“ -->
+    <string name="rotation_needle_rests">%1$s, wartet, bis die Karte dir folgt</string>
+    <string name="rotation_needle_no_gps">%1$s, ohne GPS nach deiner Blickrichtung</string>
+    <!-- %1$s = Modus, %2$s = rotation_needle_north oder rotation_needle_turned -->
+    <string name="rotation_needle_state">%1$s. %2$s</string>
     <string name="rotation_needle_north">Norden ist oben</string>
     <string name="rotation_needle_turned">Karte um %1$d Grad gedreht</string>
+    <string name="rotation_no_course_hint">Ohne genauen Standort dreht die Karte gerade nach dem Kompass.</string>
     <string name="location_searching">Suche GPS-Signal …</string>
     <string name="location_approximate">Nur ungefährer Standort erlaubt</string>
     <string name="recording_start">Aufzeichnen</string>
@@ -165,7 +172,6 @@
     <string name="map_point_hint">Punkt setzen: lange auf die Karte tippen.</string>
     <string name="library_open">Bibliothek</string>
     <string name="library_title">Bibliothek</string>
-    <string name="library_back">Zur Karte</string>
     <string name="library_empty">Noch nichts gespeichert. Tracks: auf der Karte „Aufzeichnen“ tippen. Punkte: lange auf die Karte tippen.</string>
     <string name="library_no_folder">Ohne Ordner</string>
     <string name="library_counts">Tracks: %1$d · Punkte: %2$d</string>
@@ -219,7 +225,6 @@
     <string name="point_folder_default">Meine Punkte</string>
     <string name="point_cancel">Abbrechen</string>
     <string name="point_delete">Punkt löschen</string>
-    <string name="point_delete_question">Punkt „%1$s“ löschen?</string>
     <string name="point_default_name">Punkt %1$s</string>
     <string name="point_saved">Punkt gespeichert: %1$s</string>
     <string name="point_saved_hidden">Punkt gespeichert: %1$s. Der Ordner „%2$s“ ist ausgeblendet, darum fehlt der Punkt auf der Karte.</string>
@@ -288,7 +293,6 @@
     <string name="library_import">Datei übernehmen (GPX, KML, KMZ)</string>
     <string name="share">Teilen</string>
     <string name="share_folder">Ordner teilen</string>
-    <string name="share_track">Track teilen: %1$s</string>
     <string name="share_title">Als welche Datei teilen?</string>
     <string name="share_gpx">GPX – für Locus und die meisten Apps</string>
     <string name="share_kml">KML – für Google Earth</string>
@@ -347,7 +351,7 @@
     <string name="planner_hiking">Wandern</string>
     <string name="planner_bike">Rad</string>
     <string name="planner_computing">Route wird berechnet …</string>
-    <string name="planner_summary">%1$s · ca. %2$s · %3$d m bergauf</string>
+    <string name="planner_summary">%1$s · ca. %2$s · %3$d\u00A0m bergauf</string>
     <string name="planner_off_road">Gestrichelt: %1$s abseits von Wegen (Luftlinie).</string>
     <string name="planner_missing">Für dieses Gebiet fehlen die Routing-Daten: %1$s.</string>
     <string name="planner_broken">Die Routing-Daten für diese Route sind kaputt oder veraltet: %1$s. Bitte neu laden.</string>
@@ -460,7 +464,7 @@
     <string name="elevation_tap_hint">Ins Profil tippen: zeigt die Stelle auf der Karte.</string>
     <string name="elevation_description">Höhenprofil über %1$s, von %2$d bis %3$d Meter</string>
     <string name="elevation_show_highest">Höchsten Punkt auf der Karte zeigen</string>
-    <string name="elevation_spot">Höhenprofil: %1$s ab Start · %2$d m hoch</string>
+    <string name="elevation_spot">Höhenprofil: %1$s ab Start · %2$d\u00A0m hoch</string>
     <!-- GPS-/Kompass-Bildschirm (M3b Teil 2) -->
     <string name="compass_open">GPS &amp; Kompass</string>
     <string name="compass_title">GPS &amp; Kompass</string>
@@ -604,9 +608,9 @@
     <string name="panel_voice">Ansagen</string>
     <string name="panel_plan_empty">Start antippen oder „Ab hier“ für deinen Standort</string>
     <string name="panel_plan_destination">Jetzt das Ziel auf der Karte antippen</string>
-    <string name="panel_plan_summary">%1$s · %2$s · %3$d m bergauf</string>
-    <string name="panel_plan_missing">Routing-Daten fehlen (bis 450 MB je Gebiet)</string>
-    <string name="panel_plan_broken">Routing-Daten sind kaputt (bis 450 MB je Gebiet)</string>
+    <string name="panel_plan_summary">%1$s · %2$s · %3$d\u00A0m bergauf</string>
+    <string name="panel_plan_missing">Routing-Daten fehlen (bis 450\u00A0MB je Gebiet)</string>
+    <string name="panel_plan_broken">Routing-Daten sind kaputt (bis 450\u00A0MB je Gebiet)</string>
     <string name="panel_plan_same">Start und Ziel sind dieselbe Stelle. Setze einen Zwischenpunkt oder ein anderes Ziel.</string>
     <string name="panel_undo">Rückgängig</string>
     <string name="panel_from_here">Ab hier</string>
@@ -658,26 +662,31 @@
     <string name="help_start_title">Erste Schritte</string>
     <string name="help_start_1">Erlaube den Standort, wenn die App danach fragt. Nur dann zeigt die Karte, wo du bist.</string>
     <string name="help_start_2">Hole dir eine Karte. Wie das geht, steht in der Hilfe unter „%1$s“.</string>
-    <string name="help_start_3">Tippe auf die Pfeilspitze auf der Karte. Die Karte springt zu dir und geht mit dir mit.</string>
+    <string name="help_start_3">Tippe auf die Pfeilspitze unten rechts auf der Karte. Die Karte springt zu dir und geht mit dir mit.</string>
     <string name="help_start_4">Alles Weitere steht unten unter „%1$s“. Links wählst du die Gruppe, rechts die Aufgabe.</string>
     <string name="help_start_5">Du gehst los? Tippe auf „%1$s“. Die App merkt sich deinen Weg.</string>
     <string name="help_start_6">Du kommst nicht weiter? Tippe auf „%1$s“ und dort in der Gruppe „%2$s“ auf „%3$s“.</string>
     <string name="help_start_t1">Kein Standort? Geh ins Freie und warte eine Minute. In Häusern und engen Tälern klappt es oft nicht.</string>
-    <string name="help_start_t2">Keine Karte zu sehen? Dann ist noch keine geladen, oder du schaust auf eine Stelle außerhalb. Tippe auf die Pfeilspitze.</string>
+    <string name="help_start_t2">Keine Karte zu sehen? Dann ist noch keine geladen, oder du schaust auf eine Stelle außerhalb. Tippe auf die Pfeilspitze unten rechts.</string>
 
     <string name="help_map_title">Die Karte bedienen</string>
     <string name="help_map_1">Verschieben: Zieh die Karte mit einem Finger.</string>
     <string name="help_map_2">Größer und kleiner: Tippe auf Plus oder Minus. Oder zieh zwei Finger auseinander und zusammen.</string>
-    <string name="help_map_3">Zurück zu dir: Tippe auf die Pfeilspitze. Verschiebst du die Karte, geht sie nicht mehr mit.</string>
-    <string name="help_map_4">Norden nach oben: Tippe auf die Kompassnadel auf der Karte.</string>
+    <string name="help_map_3">Zurück zu dir: Tippe auf die Pfeilspitze unten rechts. Verschiebst du die Karte, geht sie nicht mehr mit.</string>
+    <string name="help_map_4">Kompassnadel oben links: Ihr Zeichen zeigt, wie die Karte gedreht ist. Tippe darauf, um das zu ändern. Was die Zeichen heißen, steht weiter unten.</string>
     <string name="help_map_5">Karte mitdrehen: „%1$s“, „%2$s“, „%3$s“. Bei „%4$s“ liegt der Weg vor dir immer oben.</string>
     <string name="help_map_6">Der Balken mit der Zahl ist der Maßstab. So lang ist diese Strecke auf der Karte.</string>
-    <string name="help_map_follow">Die drei Zeichen der Pfeilspitze</string>
-    <string name="help_map_n1">Hohl: Die Karte bleibt stehen. Ein Tipp holt sie zu dir, dann folgt sie dir.</string>
+    <string name="help_map_signs">Kompassnadel und Pfeilspitze: die Zeichen</string>
+    <string name="help_map_needle1">Kompassnadel oben links, großes „N“ mit Dreieck: „%1$s“. Die Karte liegt wie eine Karte aus Papier.</string>
+    <string name="help_map_needle2">Spitze nach oben, darunter zwei Punkte: „%1$s“. Die Karte dreht sich so, wie du gehst.</string>
+    <string name="help_map_needle3">Punkt mit Fächer: „%1$s“. Die Karte dreht sich so, wie du das Handy hältst.</string>
+    <string name="help_map_needle4">Nadel in Rot und Grau: Von Hand gedreht. Die Karte bleibt so, bis du etwas anderes wählst.</string>
+    <string name="help_map_needle5">Spitze oder Fächer nur als Umriss: Die Karte folgt dir gerade nicht. Tippe auf die Pfeilspitze unten rechts, dann dreht sie wieder mit.</string>
+    <string name="help_map_n1">Pfeilspitze unten rechts. Hohl: Die Karte bleibt stehen. Ein Tipp holt sie zu dir, dann folgt sie dir.</string>
     <string name="help_map_n2">Gefüllt: Die Karte folgt dir. Ein Tipp beendet das, die Karte bleibt stehen.</string>
     <string name="help_map_n3">Gestrichelt: Das Handy sucht dich noch. Sobald es dich findet, folgt die Karte. Ein Tipp beendet das.</string>
     <string name="help_map_t1">Die Karte dreht sich, und du willst das nicht? Wähle unter „%1$s“ den Punkt „%2$s“.</string>
-    <string name="help_map_t2">Die Karte geht nicht mit? Tippe auf die hohle Pfeilspitze.</string>
+    <string name="help_map_t2">Die Karte geht nicht mit? Tippe auf die hohle Pfeilspitze unten rechts.</string>
 
     <string name="help_legend_title">Was bedeutet das auf der Karte?</string>
     <string name="help_legend_1">Gelbe, grüne, rote und blaue Streifen an Wegen sind markierte Wanderwege. Ihre Zeichen findest du oft auch an Bäumen und Schildern.</string>
@@ -725,7 +734,7 @@
 
     <string name="help_guide_title">Sich führen lassen</string>
     <string name="help_guide_1">Geplante Route: Tippe im Planer auf „%1$s“. Die App sagt dir, wo du abbiegen musst.</string>
-    <string name="help_guide_2">Gespeicherte Tour: Öffne „%1$s“, „%2$s“, „%3$s“. Tippe auf die Tour und dann auf „%4$s“.</string>
+    <string name="help_guide_2">Gespeicherte Tour: Öffne „%1$s“, „%2$s“, „%3$s“. Tippe auf die Tour, dann bei „%4$s“ auf „%5$s“ oder „%6$s“.</string>
     <string name="help_guide_3">Bei einer Tour sagt die App das Abbiegen nur an, wenn sie den Weg nachrechnen kann. Sonst folgst du der Linie.</string>
     <string name="help_guide_4">Vom Weg abgekommen? Die App warnt dich und zeigt, wie du zurückkommst. Bei einer Route rechnet sie einen neuen Weg aus.</string>
     <string name="help_guide_5">Route von Christof: Öffne die Datei aus der Nachricht mit TrailScout. Tippe auf „%1$s“. Sie liegt dann in der „%2$s“.</string>
@@ -757,11 +766,11 @@
 
     <string name="help_tours_title">Meine Touren und Dateien</string>
     <string name="help_tours_1">Öffne „%1$s“, „%2$s“, „%3$s“. Dort liegen deine Touren und Punkte in Ordnern.</string>
-    <string name="help_tours_2">Der Schalter „%1$s“ blendet einen Ordner auf der Karte ein oder aus. Gelöscht wird dabei nichts.</string>
-    <string name="help_tours_3">Tippe auf eine Tour und dann auf „%1$s“. So siehst du den ganzen Weg.</string>
-    <string name="help_tours_4">Verschicken: Tippe bei der Tour auf „%1$s“. GPX (Datei mit dem Weg) passt für Karten-Apps, ein Bild für alle anderen.</string>
+    <string name="help_tours_2">Der Schalter „%1$s“ blendet einen Ordner auf der Karte ein oder aus, das Auge eine einzelne Tour. Gelöscht wird dabei nichts.</string>
+    <string name="help_tours_3">Tippe auf eine Tour. Dann geht eine Seite auf. Dort zeigt „%1$s“ den ganzen Weg.</string>
+    <string name="help_tours_4">Verschicken: Tippe auf die Tour, dann oben auf die drei Punkte und „%1$s“. GPX (Datei mit dem Weg) passt für Karten-Apps, ein Bild für alle anderen.</string>
     <string name="help_tours_5">Datei bekommen? Öffne sie aus der Nachricht mit TrailScout. Oder tippe auf „%1$s“, „%2$s“, „%3$s“.</string>
-    <string name="help_tours_6">Tour löschen: Tippe auf die Tour und dann auf „%1$s“.</string>
+    <string name="help_tours_6">Tour löschen: Tippe auf die Tour, dann oben auf die drei Punkte und „%1$s“. Aus Versehen? Tippe gleich danach auf „%2$s“.</string>
     <string name="help_tours_t1">Eine Tour fehlt in der Liste? Vielleicht ist ein Filter an. Tippe auf „%1$s“.</string>
     <string name="help_tours_t2">Die Tour fehlt auf der Karte? Schalte bei ihrem Ordner „%1$s“ ein.</string>
     <string name="help_tours_t3">Die Datei geht nicht auf? TrailScout liest GPX, KML und KMZ (Dateien mit Wegen und Punkten). Lass sie dir neu schicken.</string>
@@ -776,17 +785,6 @@
     <string name="help_backup_t1">Der Ordner geht nicht? Wähle einen anderen. Oder das Handy ist voll: Dann schaffe zuerst Platz.</string>
     <string name="help_backup_t2">Auf dem neuen Handy fehlt die Karte? Karten sind nicht in der Sicherung. Lade sie neu: „%1$s“.</string>
     <string name="help_backup_t3">Die Datei wird abgelehnt? Ihr Name beginnt mit „TrailScout-Sicherung“. Kopiere sie noch einmal.</string>
-
-    <string name="help_sos_title">Im Notfall</string>
-    <string name="help_sos_1">Ruf 112 an. Das kostet nichts. In der App: „%1$s“, dann oben „%2$s“ und „%3$s“.</string>
-    <string name="help_sos_2">Sag zuerst, wo du bist. Auf der Seite stehen deine Koordinaten (Zahlen für deinen Ort). Lies sie langsam vor.</string>
-    <string name="help_sos_3">Sag dann, was passiert ist, wie viele Menschen verletzt sind und was ihnen fehlt.</string>
-    <string name="help_sos_4">Bleib am Telefon und warte auf Fragen. Leg erst auf, wenn die Leitstelle das Gespräch beendet.</string>
-    <string name="help_sos_5">Kein Netz? Wähle trotzdem 112. Das Handy darf dafür auch ein anderes Netz nehmen. Ganz ohne Empfang oder ohne SIM-Karte geht es nicht.</string>
-    <string name="help_sos_6">Deine Familie soll wissen, wo du bist? Tippe auf „%1$s“. Den Anruf bei 112 ersetzt das nicht.</string>
-    <string name="help_sos_t1">Kein Standort? Nenne, was du siehst: Ort, Wegweiser, Straße oder die Nummer auf einem grünen Rettungsschild im Wald.</string>
-    <string name="help_sos_t2">Es klingelt nicht? Die App öffnet nur das Telefon. Tippe dort selbst auf den grünen Hörer.</string>
-    <string name="help_sos_t3">Der Akku ist fast leer? Ruf zuerst an. Schalte danach den Bildschirm aus und bleib erreichbar.</string>
 
     <string name="help_net_title">Wetter und Internet</string>
     <string name="help_net_1">Ohne Internet gehen: Karte, Standort, Aufzeichnen, Planen, Führung und deine Touren.</string>
@@ -804,7 +802,7 @@
     <string name="help_fix_2">Keine Stimme: Stell das Handy lauter. Tippe unter „%1$s“, „%2$s“ auf „%3$s“.</string>
     <string name="help_fix_3">Kompass ungenau: Bewege das Handy ein paarmal in Form einer 8. Eine Hülle mit Magnet stört den Kompass.</string>
     <string name="help_fix_4">Akku schnell leer: Mach den Bildschirm aus. Schalte unter „%1$s“, „%2$s“ den Punkt „%3$s“ ab.</string>
-    <string name="help_fix_5">Karte grau oder leer: Tippe auf die Pfeilspitze. Oder nimm eine andere Karte: „%1$s“, „%2$s“, „%3$s“.</string>
+    <string name="help_fix_5">Karte grau oder leer: Tippe auf die Pfeilspitze unten rechts. Oder nimm eine andere Karte: „%1$s“, „%2$s“, „%3$s“.</string>
     <string name="help_fix_6">Standort nicht erlaubt: Öffne die Android-Einstellungen, dann TrailScout, Berechtigungen, Standort.</string>
     <string name="help_fix_t1">Die App reagiert nicht? Schließe sie ganz und öffne sie neu. Gespeicherte Touren bleiben erhalten.</string>
     <string name="help_fix_t2">Es geht immer noch nicht? Ruf Christof an und lies ihm vor, was auf dem Bildschirm steht.</string>
@@ -815,49 +813,9 @@
     <!-- Kein altes Tempo (TF-RIDEFIX) -->
     <string name="ridefix_no_speed">Kein aktuelles Tempo. Es erscheint mit dem nächsten genauen GPS-Signal.</string>
 
-    <!-- Notfall-Seite (TF-SAFE) -->
-    <string name="safe_title">Notfall</string>
-    <string name="safe_call">112 anrufen</string>
-    <string name="safe_call_hint">Der Knopf öffnet das Telefon mit der Nummer. Tippe dort auf den grünen Hörer.</string>
-    <string name="safe_no_phone_app">Das Telefon lässt sich von hier nicht öffnen. Öffne es selbst und wähle 112.</string>
-    <string name="safe_say_place_first">Wenn du sprechen kannst, sag zuerst den Ort:</string>
-    <string name="safe_approximate">Achtung: Nur ein ungefährer Standort ist erlaubt. Er kann mehrere Kilometer daneben liegen. In den Einstellungen: Berechtigungen → Standort → „Genauen Standort verwenden“.</string>
-    <string name="safe_place_title">Nächster Ort</string>
-    <string name="safe_place_from">Du bist %1$s %2$s der Ortsmitte von %3$s</string>
-    <string-array name="safe_sides">
-        <item>nördlich</item>
-        <item>nordöstlich</item>
-        <item>östlich</item>
-        <item>südöstlich</item>
-        <item>südlich</item>
-        <item>südwestlich</item>
-        <item>westlich</item>
-        <item>nordwestlich</item>
-    </string-array>
-    <string name="safe_place_about">In der Gegend von %1$s</string>
-    <string name="safe_place_unknown">In der Karte steht im Umkreis von 10 km kein Ort.</string>
-    <string name="safe_place_no_data">Dafür fehlen hier die Kartendaten.</string>
-    <string name="safe_place_partial">Eine Karte lässt sich nicht ganz lesen. Es kann einen näheren Ort geben.</string>
-    <string name="safe_old">Achtung: Das ist kein aktueller Standort. Er wurde am %1$s gemessen. Vielleicht bist du jetzt woanders.</string>
+    <!-- Warnung vor dem geteilten Standort (TF-SAFE) -->
     <string name="safe_text_old">Achtung, alter Standort vom %1$s.</string>
     <string name="safe_text_approximate">Achtung, nur ungefährer Standort. Er kann weit daneben liegen.</string>
-    <string name="safe_too_inexact">Der Standort ist gerade zu ungenau, um Rettungspunkt und Defibrillator zu nennen.</string>
-    <string name="safe_rescue_title">Nächster Rettungspunkt</string>
-    <string name="safe_rescue_number">Nummer %1$s</string>
-    <string name="safe_rescue_no_number">Ohne Nummer in der Karte. Sie steht auf dem Schild.</string>
-    <string name="safe_defibrillator_title">Nächster Defibrillator (Gerät bei Herzstillstand)</string>
-    <string name="safe_way">%1$s von dir aus Richtung %2$s</string>
-    <string name="safe_access_restricted">Zugang eingeschränkt</string>
-    <string name="safe_access_unknown">Ob man jederzeit herankommt, ist nicht bekannt.</string>
-    <string name="safe_reading">Wird in der Karte gesucht …</string>
-    <string name="safe_none_in_map">In der Karte steht im Umkreis von 5 km keiner. Es kann trotzdem einen geben: Achte auf Schilder.</string>
-    <string name="safe_partial">Die Karte ist hier nicht vollständig. Es kann einen näheren geben.</string>
-    <string name="safe_partial_empty">Die Karte ist hier nicht vollständig. Es kann einen in der Nähe geben: Achte auf Schilder.</string>
-    <string name="safe_no_data">Dafür fehlen hier die Kartendaten. Es kann einen in der Nähe geben: Achte auf Schilder.</string>
-    <string name="safe_sms">Standort per SMS teilen</string>
-    <string name="safe_sms_hint">Öffnet eine fertige SMS für deine Familie. Du wählst den Empfänger und sendest sie. Den Anruf bei 112 ersetzt das nicht.</string>
-    <string name="safe_during_call_title">Während des Anrufs</string>
-    <string name="safe_during_call">Schalte am Telefon den Lautsprecher ein. Geh dann zum Startbildschirm und tippe auf TrailScout. Der Anruf läuft weiter.</string>
 
     <!-- Finden: Suche auf der Karte und im Internet, „In der Nähe“ (TF-FIND) -->
     <string name="find_label">Ort, Adresse oder Koordinaten</string>
@@ -962,6 +920,18 @@
     <string name="lib_undo_failed_title">Noch nicht wieder da</string>
     <string name="lib_undo_failed">„%1$s“ ließ sich nicht zurückholen. Die App hat sich alles gemerkt, aber nur, solange sie offen bleibt. Beende sie nicht. Schaffe Platz auf dem Handy und versuche es noch einmal.</string>
     <string name="lib_undo_discard">Endgültig löschen</string>
+    <string name="lib_track_page">Track</string>
+    <string name="lib_follow_start">Vom Anfang</string>
+    <string name="lib_follow_end">Vom Ende</string>
+    <string name="lib_open_planner">Im Planer öffnen</string>
+    <string name="lib_folder_more">Mehr zum Ordner %1$s</string>
+    <string name="lib_rename">Umbenennen</string>
+    <string name="lib_rename_title">Ordner umbenennen</string>
+    <string name="lib_rename_label">Name des Ordners</string>
+    <string name="lib_rename_taken">Diesen Ordner gibt es schon. Wähle einen anderen Namen.</string>
+    <string name="lib_rename_empty">Gib einen Namen ein.</string>
+    <string name="lib_rename_gone">Den Ordner gibt es nicht mehr.</string>
+    <string name="lib_delete_folder_title">Ordner löschen?</string>
     <string name="lib_preparing_title">Führung wird vorbereitet</string>
     <string name="lib_preparing_text">Die App rechnet den Weg nach, damit sie das Abbiegen ansagen kann. Das kann etwas dauern.</string>
 
@@ -977,7 +947,7 @@
     <string name="rtui_search_spoken">Runde suchen</string>
     <string name="rtui_round_close_spoken">Rundtour beenden</string>
     <string name="rtui_wish">%1$s · %2$s · %3$s</string>
-    <string name="rtui_km">%1$d km</string>
+    <string name="rtui_km">%1$d\u00A0km</string>
     <string name="rtui_any">Egal</string>
     <string name="rtui_any_line">Richtung egal</string>
     <string name="rtui_direction_line">nach %1$s</string>
@@ -1179,4 +1149,7 @@
     <!-- Fehler aus den Prüfberichten (TF-FIXES) -->
     <string name="fix_nearby_access_unknown">Ob ein Ort für alle zugänglich ist, steht oft nicht in der Karte. Achte vor Ort auf Schilder.</string>
     <string name="fix_nearby_old_position">Dein Standort ist nicht aktuell. Die Entfernungen gelten für die Stelle, an der du zuletzt warst.</string>
+
+    <!-- Plan, Ziel und Meldungen (TF-FIXES2) -->
+    <string name="fix2_point_location_off">Der Standort ist am Handy ausgeschaltet. Für „Punkt hier“ muss er an sein.</string>
 </resources>

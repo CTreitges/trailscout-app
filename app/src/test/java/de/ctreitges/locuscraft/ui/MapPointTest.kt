@@ -79,7 +79,7 @@ class MapPointTest {
         saveRoute = { _, _, _ -> error("hier wird nichts gespeichert") }, showPlan = { _, _, _ -> }, shareFile = { _, _ -> }, onMessage = {},
     )
     private val round = RoundTripController(context, scope, planner, routing, { null }, { _, _, _ -> })
-    private val route = RouteFromHere(planner, WorkSwitch(planner, round, MeasureController { _, _, _ -> }, mapPoint))
+    private val route = RouteFromHere(planner, WorkSwitch(planner, round, MeasureController { _, _, _ -> }, mapPoint, coords))
 
     private fun routeToFound(here: GeoPoint?, routed: Boolean) {
         var result: Boolean? = null
@@ -128,7 +128,7 @@ class MapPointTest {
                 navigation = navigation?.let { NavigationUi(it, call("Navigation beenden"), {}, {}) },
                 onOpenPanel = { closePanel = it },
             )
-            if (menu) ToolboxContent(emptyMap(), onPick = { entry -> entry.run(menuActions); menu = false }, onEmergency = {}, onClose = { menu = false })
+            if (menu) ToolboxContent(emptyMap(), onPick = { entry -> entry.run(menuActions); menu = false }, onClose = { menu = false })
         }
     }
 
@@ -232,6 +232,30 @@ class MapPointTest {
         check("Navigieren + Aufzeichnen", 588f)
         recording = RecordingUi.Idle
         check("Navigieren", 588f)
+    }
+
+    /** Sollwerte gemessen in CI-Lauf 51068617242. Wie in [PlannerBarTest] zählt bei 200 % nur die Untergrenze: Ohne Umbruch bleibt mehr Karte. */
+    @Test
+    fun mapStaysLargeAtDoubleFont() {
+        mapPoint.open()
+        show(fontScale = 2f)
+        val paused = running.copy(paused = true)
+        val deviations = mutableListOf<String>()
+        fun check(name: String, record: RecordingUi, nav: NavState?, spec: Float) {
+            recording = record
+            navigation = nav
+            rule.waitForIdle()
+            val line = "Punkt auf der Karte 200 % $name: Soll $spec, Ist ${mapHeight().value} dp Karte"
+            println("MESSWERT $line (map-screen.md §2.5)")
+            if (mapHeight().value < spec * 0.95f) deviations += line
+        }
+        check("nichts", RecordingUi.Idle, null, 703f)
+        check("Aufzeichnen", running, null, 647f)
+        check("Pausiert", paused, null, 612f)
+        check("Navigieren", RecordingUi.Idle, guiding, 551f)
+        check("Navigieren+Aufzeichnen", running, guiding, 516f)
+        check("Navigieren+Pausiert", paused, guiding, 516f)
+        assertTrue("map-screen.md §2.5:\n" + deviations.joinToString("\n"), deviations.isEmpty())
     }
 
     @Test

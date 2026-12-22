@@ -19,6 +19,7 @@ import de.ctreitges.locuscraft.map.MapBounds
 import de.ctreitges.locuscraft.map.MapEngine
 import de.ctreitges.locuscraft.map.MapRotation
 import de.ctreitges.locuscraft.map.MapSwitch
+import de.ctreitges.locuscraft.map.NeedleState
 import de.ctreitges.locuscraft.map.RotationMode
 import de.ctreitges.locuscraft.map.StartFollow
 import de.ctreitges.locuscraft.share.LocationFix
@@ -45,7 +46,7 @@ class LocationController(
     var locationOn by mutableStateOf(true)
         private set
     private var askedBefore by mutableStateOf(prefs().getBoolean(PREF_ASKED, false))
-    var bannerDismissed by mutableStateOf(false)
+    var bannerDismissed by mutableStateOf(savedInstanceState?.getBoolean(KEY_BANNER_DISMISSED) ?: false)
     var following by mutableStateOf(false)
         private set
     var rotation by mutableStateOf(
@@ -54,6 +55,12 @@ class LocationController(
         private set
     var mapBearing by mutableFloatStateOf(0f)
         private set
+
+    /** Gerät mit GPS-Empfänger; ohne ihn melden sich beide Kartenmotoren nicht für den GPS-Kurs an. */
+    private val hasGps = LocationManager.GPS_PROVIDER in activity.getSystemService(LocationManager::class.java).allProviders
+
+    /** Was die Kompassnadel zeigt. Kurs gibt es wie in den Kartenmotoren nur mit genauer Erlaubnis und GPS-Empfänger. */
+    val needle: NeedleState get() = MapRotation.needle(rotation, following, courseFeed = access == LocationAccess.PRECISE && hasGps)
     var fix by mutableStateOf(FixState.NONE)
         private set
     val mapLocation: MapLocation = map.location.also { on -> on.connect(rotation, ::rotationChanged) { following = it } }
@@ -199,6 +206,7 @@ class LocationController(
         // Wartet das erste Folgen noch auf die erste Position, gilt das als Folgen: nach dem Drehen weiter warten (Review PR #31).
         outState.putBoolean(KEY_FOLLOWING, following || waitingForStartFix)
         outState.putString(KEY_ROTATION, rotation.name)
+        outState.putBoolean(KEY_BANNER_DISMISSED, bannerDismissed)
     }
 
     private fun granted(permission: String) = activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -211,6 +219,7 @@ class LocationController(
         const val PREF_ROTATION = "rotation_mode"
         const val KEY_FOLLOWING = "following"
         const val KEY_ROTATION = "rotation"
+        const val KEY_BANNER_DISMISSED = "bannerDismissed"
         const val FIX_CHECK_MS = 2_000L
         val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     }

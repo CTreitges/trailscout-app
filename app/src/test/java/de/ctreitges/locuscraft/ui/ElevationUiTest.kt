@@ -36,8 +36,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Höhenprofil im Track-Dialog (M3a Teil 3): Werte als Text, Antippen der Kurve zeigt die Stelle auf der Karte (Dialog
- * zu), ohne Höhen ein Hinweis, geplante Route ohne zweiten Aufstiegswert, Vorleser-Aktion „höchster Punkt“.
+ * Höhenprofil auf der Track-Seite (M3a Teil 3): Werte als Text, Antippen der Kurve zeigt die Stelle auf der Karte, ohne Höhen ein Hinweis, geplante Route ohne zweiten Aufstiegswert, Vorleser-Aktion „höchster Punkt“.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "w411dp-h914dp")
@@ -70,20 +69,19 @@ class ElevationUiTest {
     }
 
     @Test
-    fun dialogShowsValuesAndTapShowsSpotOnMap() {
+    fun pageShowsValuesAndTapShowsSpotOnMap() {
         showLibrary { profile }
         rule.onNodeWithText("Zollweg").performClick()
-        rule.onNodeWithText("Höhenprofil").assertIsDisplayed()
+        rule.onNodeWithText("Höhenprofil").performScrollTo().assertIsDisplayed()
         val up = Math.round(profile.ascentM)
         val down = Math.round(profile.descentM)
-        rule.onNodeWithText("$up m bergauf · $down m bergab").assertIsDisplayed()
-        rule.onNodeWithText(extremes).assertIsDisplayed()
-        rule.onNodeWithText("Ins Profil tippen: zeigt die Stelle auf der Karte.").assertIsDisplayed()
+        rule.onNodeWithText("$up m bergauf · $down m bergab").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(extremes).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Ins Profil tippen: zeigt die Stelle auf der Karte.").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag(CHART_TAG).performScrollTo().performTouchInput { click(center) }
         assertEquals(1, spots.size)
         assertEquals(walk.id, spots[0].first.id)
         assertEquals(500.0, spots[0].second.distanceM, 15.0) // Mitte der Kurve = Mitte des Wegs
-        rule.onNodeWithText("Höhenprofil").assertDoesNotExist() // Dialog zu, Karte zeigt die Stelle
     }
 
     @Test
@@ -98,7 +96,7 @@ class ElevationUiTest {
     fun trackWithoutHeightsShowsHint() {
         showLibrary { null }
         rule.onNodeWithText("Zollweg").performClick()
-        rule.onNodeWithText("Keine Höhenwerte in diesem Track – darum kein Höhenprofil.").assertIsDisplayed()
+        rule.onNodeWithText("Keine Höhenwerte in diesem Track – darum kein Höhenprofil.").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag(CHART_TAG).assertDoesNotExist()
     }
 
@@ -106,10 +104,10 @@ class ElevationUiTest {
     fun routeShowsExtremesButNotSecondClimbValue() {
         showLibrary { profile }
         rule.onNodeWithText("Ahrroute").performClick()
-        rule.onNodeWithText(extremes).assertIsDisplayed()
+        rule.onNodeWithText(extremes).performScrollTo().assertIsDisplayed()
         // Planer-„bergauf“ steht schon in der Zeile darüber; das Profil ergänzt nur den Abstieg (Review PR #27).
         rule.onNodeWithText("m bergauf ·", substring = true).assertDoesNotExist()
-        rule.onNodeWithText("${Math.round(profile.descentM)} m bergab").assertIsDisplayed()
+        rule.onNodeWithText("${Math.round(profile.descentM)} m bergab").performScrollTo().assertIsDisplayed()
     }
 
     @Test

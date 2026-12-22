@@ -68,7 +68,7 @@ class HelpController(val reader: HelpReader) {
 /**
  * Liest eine Hilfeseite vor. [create] baut je Seite eine Stimme (App: [de.ctreitges.locuscraft.guide.Speaker]) und
  * bekommt Rückrufe für ihren Zustand und das Ende des Textes. Die Stimme wird danach sofort freigegeben, ebenso wenn die
- * App verlassen wird ([lifecycle]): Sonst spräche sie in den Notruf.
+ * App verlassen wird ([lifecycle]): Sonst spräche sie in ein Telefonat.
  */
 class HelpReader(lifecycle: Lifecycle, private val create: (onStatus: (VoiceStatus) -> Unit, onIdle: () -> Unit) -> Announcer) {
     enum class State { IDLE, STARTING, READING, MISSING }

@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.library.FolderEntity
 import de.ctreitges.locuscraft.library.PointEntity
+import de.ctreitges.locuscraft.track.Measure
 
 /**
  * Eigene, einfache Symbolauswahl für Punkte: Material Symbols Rounded (res/drawable/ic_*.xml, Apache 2.0), dieselben
@@ -72,7 +73,7 @@ object PointRules {
     }
 
     fun newPoint(lat: Double, lon: Double, name: String, nowMillis: Long) = PointEntity(
-        name = name,
+        name = Measure.plain(name),
         lat = lat,
         lon = lon,
         symbol = PointSymbol.PIN.name,

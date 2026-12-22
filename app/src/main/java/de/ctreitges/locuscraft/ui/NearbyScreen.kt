@@ -56,7 +56,7 @@ import de.ctreitges.locuscraft.ui.components.TsSecondaryButton
 import de.ctreitges.locuscraft.ui.components.TsTopBar
 import de.ctreitges.locuscraft.ui.theme.TsDimens
 
-/** Die acht Kacheln, in dieser Reihenfolge. Rettungspunkt und Defibrillator gehören zur Notfall-Seite. */
+/** Die acht Kacheln, in dieser Reihenfolge. */
 enum class NearbyTile(val kind: NearbyKind, @param:DrawableRes val icon: Int, @param:StringRes val label: Int) {
     FOOD(NearbyKind.FOOD, R.drawable.ic_restaurant, R.string.find_kind_food),
     WATER(NearbyKind.WATER, R.drawable.ic_water_drop, R.string.find_kind_water),

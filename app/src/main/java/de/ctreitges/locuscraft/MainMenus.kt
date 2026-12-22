@@ -5,10 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import de.ctreitges.locuscraft.library.TrackEntity
-import de.ctreitges.locuscraft.location.LocationAccess
-import de.ctreitges.locuscraft.map.MapRotation
 import de.ctreitges.locuscraft.map.MapSource
-import de.ctreitges.locuscraft.map.RotationMode
 import de.ctreitges.locuscraft.ui.ChoiceOption
 import de.ctreitges.locuscraft.ui.ChoiceSheet
 import de.ctreitges.locuscraft.ui.HillShadeSheet
@@ -16,6 +13,7 @@ import de.ctreitges.locuscraft.ui.MapModeSheet
 import de.ctreitges.locuscraft.ui.MapViewActions
 import de.ctreitges.locuscraft.ui.MapViewState
 import de.ctreitges.locuscraft.ui.MenuActions
+import de.ctreitges.locuscraft.ui.RotationSheet
 import de.ctreitges.locuscraft.ui.Screen
 import de.ctreitges.locuscraft.ui.ToolboxSheet
 import de.ctreitges.locuscraft.ui.blockedEntries
@@ -79,26 +77,10 @@ internal fun MainActivity.MainMenus(
             ToolboxSheet(
                 blockedEntries(planner.active, navigating, hasMap = camera.shown != null, recording = recording != null),
                 onPick = { it.run(actions) },
-                onEmergency = emergency::open,
                 onDismiss = close,
             )
         }
-        OpenMenu.ROTATION -> ChoiceSheet(
-            stringResource(R.string.shell_rotation),
-            // Frei gedreht (mit zwei Fingern) ist keine Wahl: Dann ist nichts markiert.
-            listOf(
-                RotationMode.NORTH_UP to R.string.shell_rotation_north,
-                RotationMode.COURSE_UP to R.string.shell_rotation_course,
-                RotationMode.COMPASS to R.string.shell_rotation_view,
-            ).map { (mode, label) ->
-                ChoiceOption(stringResource(label), location.rotation == mode) {
-                    location.chooseRotation(mode)
-                    // Ohne Standort dreht nichts mit: wie beim Folgen nach der Erlaubnis fragen (Review PR #28).
-                    if (location.access == LocationAccess.NONE && MapRotation.isAuto(mode)) requestLocation()
-                }
-            },
-            close,
-        )
+        OpenMenu.ROTATION -> RotationSheet(location, requestLocation, close)
         OpenMenu.MODE -> MapModeSheet(mapViewState(), mapViewActions(close))
         OpenMenu.SHADE -> HillShadeSheet(mapViewState(), mapViewActions(close))
         OpenMenu.MAPS -> {

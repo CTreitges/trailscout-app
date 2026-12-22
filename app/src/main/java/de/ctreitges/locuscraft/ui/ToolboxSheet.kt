@@ -19,8 +19,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -68,13 +66,13 @@ internal fun TextStyle.hyphenated() =
 
 /**
  * Das Menü über der Karte. Ein Tipp auf einen Eintrag schließt es und ruft [onPick]; Zurück-Taste, Wischen und
- * „Schließen“ rufen nur [onDismiss]. „Notfall“ steht im Kopf, in jeder Gruppe zu sehen. [blocked]: Eintrag → Grund, warum er gerade nicht geht.
+ * „Schließen“ rufen nur [onDismiss]. [blocked]: Eintrag → Grund, warum er gerade nicht geht.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ToolboxSheet(blocked: Map<MenuEntry, Int>, onPick: (MenuEntry) -> Unit, onEmergency: () -> Unit, onDismiss: () -> Unit) {
+fun ToolboxSheet(blocked: Map<MenuEntry, Int>, onPick: (MenuEntry) -> Unit, onDismiss: () -> Unit) {
     MenuSheet(onDismiss) {
-        ToolboxContent(blocked, onPick = { onDismiss(); onPick(it) }, onEmergency = { onDismiss(); onEmergency() }, onClose = onDismiss)
+        ToolboxContent(blocked, onPick = { onDismiss(); onPick(it) }, onClose = onDismiss)
     }
 }
 
@@ -84,8 +82,8 @@ fun ChoiceSheet(title: String, options: List<ChoiceOption>, onDismiss: () -> Uni
     MenuSheet(onDismiss) { ChoiceContent(title, options, onDismiss) }
 }
 
-/** [selected] = null: kein Zustand, sondern ein Weg woandershin („Karte hinzufügen …“). */
-class ChoiceOption(val label: String, val selected: Boolean?, val onPick: () -> Unit)
+/** [selected] = null: kein Zustand, sondern ein Weg woandershin („Karte hinzufügen …“). [hint] steht klein unter dem Namen. */
+class ChoiceOption(val label: String, val selected: Boolean?, val hint: String? = null, val onPick: () -> Unit)
 
 // Material 3 ModalBottomSheet: skipPartiallyExpanded, damit das Blatt gleich ganz offen ist.
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,42 +100,26 @@ internal fun MenuSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun SheetHeader(title: String, onClose: () -> Unit, action: @Composable () -> Unit = {}) {
+internal fun SheetHeader(title: String, onClose: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().padding(start = TsDimens.screenPadding, end = 8.dp),
     ) {
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
-        action()
         TextButton(onClick = onClose, modifier = Modifier.heightIn(min = TsDimens.minTouch)) {
             Text(stringResource(R.string.base_message_close))
         }
     }
 }
 
-@Composable
-private fun EmergencyButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Button(
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = colors.errorContainer, contentColor = colors.onErrorContainer),
-        modifier = modifier.heightIn(min = TsDimens.minTouch),
-    ) {
-        Icon(painterResource(R.drawable.ic_ts_emergency), contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(24.dp))
-        Text(stringResource(R.string.safe_title), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
-    }
-}
-
 /** Inhalt des Menüs: links die Gruppen, rechts die Einträge der gewählten. Beginnt immer mit „Unterwegs“. */
 @Composable
-internal fun ToolboxContent(blocked: Map<MenuEntry, Int>, onPick: (MenuEntry) -> Unit, onEmergency: () -> Unit, onClose: () -> Unit) {
+internal fun ToolboxContent(blocked: Map<MenuEntry, Int>, onPick: (MenuEntry) -> Unit, onClose: () -> Unit) {
     var group by remember { mutableStateOf(MenuGroup.GO) }
     val large = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
     // Feste Höhe, damit beim Wechsel der Gruppe nichts springt; auf niedrigen Bildschirmen begrenzt das Blatt sie.
     Column(Modifier.fillMaxWidth().height(SHEET_HEIGHT)) {
-        SheetHeader(stringResource(R.string.shell_menu), onClose) { if (!large) EmergencyButton(onEmergency) }
-        // Bei großer Schrift passen drei Wörter nicht nebeneinander: eigene Zeile.
-        if (large) EmergencyButton(onEmergency, Modifier.fillMaxWidth().padding(horizontal = TsDimens.screenPadding).padding(bottom = 4.dp))
+        SheetHeader(stringResource(R.string.shell_menu), onClose)
         Row(Modifier.weight(1f)) {
             val groupScroll = rememberScrollState()
             Column(
@@ -225,7 +207,12 @@ internal fun ChoiceContent(title: String, options: List<ChoiceOption>, onClose: 
                     } else {
                         Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(24.dp))
                     }
-                    Text(option.label, style = MaterialTheme.typography.bodyLarge.hyphenated(), modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Text(option.label, style = MaterialTheme.typography.bodyLarge.hyphenated())
+                        if (option.hint != null) {
+                            Text(option.hint, style = MaterialTheme.typography.bodyMedium.hyphenated(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }

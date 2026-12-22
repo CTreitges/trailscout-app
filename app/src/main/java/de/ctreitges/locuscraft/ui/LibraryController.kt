@@ -58,6 +58,7 @@ class LibraryController(
     /** Kartenbild der aktiven Offline-Karte für das Bild beim Teilen (null = ohne Kartenbild). */
     mapImage: suspend (GeoBox) -> MapImage? = { null },
     private val undoDelete: UndoDelete = UndoDelete.app,
+    quickUndo: QuickUndo = QuickUndo(),
     /** null = Meldung ohne Knopf, nur ihr Text an [onMessage]. */
     private val onUndoable: ((Undoable) -> Unit)? = null,
     private val onMessage: (String) -> Unit,
@@ -99,7 +100,7 @@ class LibraryController(
     val photos: PointPhotos get() = photo.photos
 
     /** „Punkt hier“ mit Rückgängig (F25), eigener Baustein. */
-    val quickPoints = QuickPointController(context, scope, lib, onUndoable = ::announce, onMessage = onMessage)
+    val quickPoints = QuickPointController(context, scope, lib, onUndoable = ::announce, undo = quickUndo, onMessage = onMessage)
 
     fun startNewPoint(lat: Double, lon: Double, name: String? = null) {
         val now = System.currentTimeMillis()
@@ -332,6 +333,9 @@ class LibraryController(
     /** Ein Hinweis aus LibraryDialogs liegt über der Meldung. */
     val showsNotice: Boolean get() = saveFailed || undoFailed != null || quickPoints.failed != null
 
+    /** Die eine Angabe, ob die Meldung in der Bibliothek zu sehen ist: Die Seite zeigt sie, und kein Hinweis liegt davor. */
+    val messageStands: Boolean get() = ui.messageShown && !showsNotice
+
     fun retryUndo(item: DeletedItem) {
         if (undoDelete.retake(item)) putBack(item)
     }
@@ -445,6 +449,7 @@ class LibraryController(
         onShowSpot: (TrackEntity, ProfilePoint) -> Unit = { _, _ -> },
         onOpenInPlanner: (TrackEntity) -> Unit = {},
         onUndo: (Undoable) -> Unit = ::undo,
+        onDismissStatus: () -> Unit = {},
     ) = LibraryActions(
         onBack = { screen = Screen.MAP },
         onFolderVisible = { f, v -> change { lib.setFolderVisible(f.id, v) } },
@@ -464,13 +469,17 @@ class LibraryController(
         onDeleteFolder = { deleteFolder(it) },
         onRenameFolder = ::renameFolder,
         onUndo = onUndo,
+        onDismissStatus = onDismissStatus,
         onShare = ::share,
         onShareImage = ::shareImage,
         photoFile = photos::file,
         onImportFile = onImportFile,
         onQuery = ::updateQuery,
         onEditTrack = { trackEdit = it },
-        onCopyTrack = { copyTrack(it) },
+        onCopyTrack = {
+            ui.openTrack = null // zur Liste, dort steht die Kopie
+            copyTrack(it)
+        },
         onListShown = ::onListShown,
         loadElevation = ::elevation,
         onShowSpot = { t, spot ->

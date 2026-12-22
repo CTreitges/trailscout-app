@@ -17,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ctreitges.locuscraft.coordinates.CoordinateError
 import de.ctreitges.locuscraft.share.LocationFix
+import de.ctreitges.locuscraft.share.LocationShare
 import de.ctreitges.locuscraft.track.GeoPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -265,5 +266,26 @@ class CoordinatesUiTest {
         )) {
             assertTrue("„$part“ fehlt in:\n$text", text.contains(part))
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun sharedText(fix: LocationFix) =
+        shareLocationIntent(context, fix).getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!.getStringExtra(Intent.EXTRA_TEXT)!!
+
+    /** Der Empfänger sieht die Warnung auf dem Bildschirm nicht (Prüfer TF-SAFE). */
+    @Test
+    fun sharedTextSaysWhenThePositionIsOnlyApproximate() {
+        fun text(accuracyM: Float?) = sharedText(fix.copy(accuracyM = accuracyM, timeMillis = System.currentTimeMillis()))
+        val warning = "Achtung, nur ungefährer Standort. Er kann weit daneben liegen."
+        assertTrue(text(1_500f), text(1_500f).startsWith(warning))
+        for (exact in listOf(8f, 200f, null)) assertFalse(text(exact), warning in text(exact))
+    }
+
+    @Test
+    fun sharedTextOfAnOldPositionStartsWithTheWarning() {
+        val text = sharedText(fix) // gemessen 2025
+        assertTrue(text, text.startsWith("Achtung, alter Standort vom ${LocationShare.time(fix.timeMillis)}.\nMein Standort:"))
+        assertTrue(text, "50.38611, 7.01111" in text)
+        assertTrue(sharedText(fix.copy(timeMillis = System.currentTimeMillis())).startsWith("Mein Standort:"))
     }
 }

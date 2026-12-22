@@ -115,8 +115,6 @@ class NearbyReaderTest {
             NearbyKind.PARKING to listOf("amenity=parking", "amenity=parking;access=customers"),
             NearbyKind.VIEWPOINT to listOf("tourism=viewpoint"),
             NearbyKind.MEDICAL to listOf("amenity=doctors", "amenity=pharmacy", "amenity=hospital"),
-            NearbyKind.RESCUE_POINT to listOf("highway=emergency_access_point"),
-            NearbyKind.DEFIBRILLATOR to listOf("emergency=defibrillator"),
         )
         assertEquals("jede Art geprüft", all, expected.keys)
         val nothing = listOf(
@@ -134,12 +132,6 @@ class NearbyReaderTest {
     fun aHutWithAViewCountsForBothKinds() {
         val map = map(Poi("amenity=shelter;tourism=viewpoint", "Hütte", 50.361, 6.95))
         assertEquals(setOf(NearbyKind.SHELTER, NearbyKind.VIEWPOINT), near(map).places.map { it.kind }.toSet())
-    }
-
-    @Test
-    fun rescuePointCarriesItsNumber() {
-        val map = map(Poi("highway=emergency_access_point;addr:housenumber=5608-528", null, 50.361, 6.95))
-        assertEquals(listOf("5608-528"), names(near(map)))
     }
 
     @Test
@@ -191,41 +183,41 @@ class NearbyReaderTest {
 
     // Kreis über zwei Kartenblöcke: Die Grenze liegt bei 7,03125° O, 89 m östlich des Standorts.
     private val border = GeoPoint(50.36, 7.03)
-    private val rescue = Poi("highway=emergency_access_point;addr:housenumber=5608-528", null, 50.361, 7.02)
+    private val pharmacy = Poi("amenity=pharmacy", "Markt-Apotheke", 50.361, 7.02)
     private val west = 50.36 to 7.02
     private val east = 50.36 to 7.10
 
     @Test
     fun destroyedBlockHereOrAtTheEdgeMakesTheResultPartial() {
-        assertEquals(NearbyCoverage.COMPLETE, near(map(rescue), center = border).coverage)
-        val here = near(map(rescue, lostAt = west), center = border)
+        assertEquals(NearbyCoverage.COMPLETE, near(map(pharmacy), center = border).coverage)
+        val here = near(map(pharmacy, lostAt = west), center = border)
         assertEquals("nie „nichts in der Nähe“", NearbyResult(emptyList(), NearbyCoverage.PARTIAL, emptyList()), here)
-        val edge = near(map(rescue, lostAt = east), center = border)
-        assertEquals(listOf("5608-528"), names(edge))
+        val edge = near(map(pharmacy, lostAt = east), center = border)
+        assertEquals(listOf("Markt-Apotheke"), names(edge))
         assertEquals(NearbyCoverage.PARTIAL, edge.coverage)
-        val outsideTheCircle = near(map(rescue, lostAt = east), center = GeoPoint(50.36, 7.0), radiusM = 2_000.0)
+        val outsideTheCircle = near(map(pharmacy, lostAt = east), center = GeoPoint(50.36, 7.0), radiusM = 2_000.0)
         assertEquals("der Schaden liegt außerhalb", NearbyCoverage.COMPLETE, outsideTheCircle.coverage)
     }
 
     @Test
     fun blockTooLargeForMapsforgeMakesTheResultPartial() { // Mapsforge überspringt Blöcke ab 10 MB und meldet es nur im Log
         val huge = Poi("natural=tree", "x".repeat(17_000_000), 50.40, 6.8)
-        assertEquals(NearbyResult(emptyList(), NearbyCoverage.PARTIAL, emptyList()), near(map(rescue, huge), center = border))
+        assertEquals(NearbyResult(emptyList(), NearbyCoverage.PARTIAL, emptyList()), near(map(pharmacy, huge), center = border))
     }
 
     /** Ein genulltes Stück im Kartenblock: Mapsforge liefert Punkte ohne Merkmale und meldet nichts. In echten Karten gibt es sie nicht. */
     @Test
     fun pointWithoutTagsMeansTheMapIsDamagedThere() {
-        val damaged = map(rescue, Poi("", null, 50.36, 7.05))
+        val damaged = map(pharmacy, Poi("", null, 50.36, 7.05))
         val result = near(damaged, center = border)
-        assertEquals("nie „kein Rettungspunkt“ als sicher", NearbyCoverage.PARTIAL, result.coverage)
-        assertEquals("was lesbar ist, gilt weiter", listOf("5608-528"), names(result))
+        assertEquals("nie „nichts in der Nähe“ als sicher", NearbyCoverage.PARTIAL, result.coverage)
+        assertEquals("was lesbar ist, gilt weiter", listOf("Markt-Apotheke"), names(result))
         assertEquals(listOf(damaged), result.unreadable)
     }
 
     @Test
     fun destroyedMapNextToAGoodOneMakesTheResultPartial() {
-        val dead = PlaceMapFixture.write(File(tmp.root, "tot.map"), listOf(rescue), box = listOf(50.0, 6.5, 50.8, 7.04), damage = -1, filler = 60)
+        val dead = PlaceMapFixture.write(File(tmp.root, "tot.map"), listOf(pharmacy), box = listOf(50.0, 6.5, 50.8, 7.04), damage = -1, filler = 60)
         val neighbour = map(name = "Nachbar.map", box = listOf(50.0, 7.04, 50.8, 7.5))
         for (maps in listOf(arrayOf(dead, neighbour), arrayOf(neighbour, dead))) {
             assertEquals(NearbyResult(emptyList(), NearbyCoverage.PARTIAL, emptyList()), near(*maps, center = border))
@@ -241,11 +233,11 @@ class NearbyReaderTest {
         assertEquals("Seite an Seite", NearbyCoverage.COMPLETE, near(left, right).coverage)
         val gap = map(name = "Lücke.map", box = listOf(50.0, 6.96, 50.8, 7.5))
         assertEquals("700 m Lücke", NearbyCoverage.PARTIAL, near(left, gap).coverage)
-        val noWest = map(rescue, name = "ohneWest.map", lostAt = west)
-        val noEast = map(rescue, name = "ohneOst.map", lostAt = east)
+        val noWest = map(pharmacy, name = "ohneWest.map", lostAt = west)
+        val noEast = map(pharmacy, name = "ohneOst.map", lostAt = east)
         val both = near(noWest, noEast, center = border)
         assertEquals("jede ersetzt den Schaden der anderen", NearbyCoverage.COMPLETE, both.coverage)
-        assertEquals(listOf("5608-528"), names(both))
+        assertEquals(listOf("Markt-Apotheke"), names(both))
     }
 
     @Test
@@ -270,15 +262,11 @@ class NearbyReaderTest {
         assertEquals(NearbyCoverage.PARTIAL, single.coverage)
     }
 
-    private val emergency = mapOf(
-        NearbyKind.RESCUE_POINT to "highway=emergency_access_point", NearbyKind.DEFIBRILLATOR to "emergency=defibrillator", NearbyKind.MEDICAL to "amenity=pharmacy",
-    )
-
     @Test
-    fun emergencyKindsAreNeverHiddenBecauseOfAccess() {
-        for ((kind, tag) in emergency) for (access in listOf("private", "no", "acc_no", "permit")) {
+    fun medicalPlacesAreNeverHiddenBecauseOfAccess() {
+        for (tag in listOf("amenity=doctors", "amenity=pharmacy", "amenity=hospital")) for (access in listOf("private", "no", "acc_no", "permit")) {
             val places = near(map(Poi("$tag;access=$access", "Ziel", 50.361, 6.95))).places
-            assertEquals("$kind $access", listOf(kind to NearbyAccess.RESTRICTED), places.map { it.kind to it.access })
+            assertEquals("$tag $access", listOf(NearbyKind.MEDICAL to NearbyAccess.RESTRICTED), places.map { it.kind to it.access })
         }
     }
 
@@ -295,13 +283,13 @@ class NearbyReaderTest {
 
     @Test
     fun restrictedPlaceDoesNotHideAFreeOneNearby() {
-        val aed = "emergency=defibrillator"
+        val doctor = "amenity=doctors"
         fun access(first: String, second: String) = // 22 m auseinander, der erste ist näher
-            near(map(Poi(aed + first, null, 50.3610, 6.95), Poi(aed + second, null, 50.3612, 6.95))).places.map { it.access }
+            near(map(Poi(doctor + first, null, 50.3610, 6.95), Poi(doctor + second, null, 50.3612, 6.95))).places.map { it.access }
         assertEquals(listOf(NearbyAccess.RESTRICTED, NearbyAccess.FREE), access(";access=private", ";access=permissive"))
         assertEquals(listOf(NearbyAccess.RESTRICTED, NearbyAccess.UNKNOWN), access(";access=private", ""))
         assertEquals("das freie genügt", listOf(NearbyAccess.FREE), access(";access=permissive", ";access=private"))
-        assertEquals("dasselbe Gerät", listOf(NearbyAccess.RESTRICTED), access(";access=private", ";access=private"))
+        assertEquals("dasselbe Ziel", listOf(NearbyAccess.RESTRICTED), access(";access=private", ";access=private"))
     }
 
     @Test
@@ -385,9 +373,6 @@ class NearbyReaderTest {
                 val counts = result.places.groupingBy { it.kind }.eachCount()
                 assertEquals("jede Art kommt vor", all, counts.keys)
                 assertTrue("Einkehr ${counts[NearbyKind.FOOD]}", counts.getValue(NearbyKind.FOOD) in 60..400)
-                val rescue = result.places.filter { it.kind == NearbyKind.RESCUE_POINT }
-                println("Messung Rettungspunkte mit Nummer: ${rescue.count { it.name != null }} von ${rescue.size}")
-                assertTrue("fast alle mit Nummer", rescue.count { it.name != null } > rescue.size * 0.9)
             }
         }
         val koblenz = GeoPoint(50.3507, 7.5886)
@@ -398,9 +383,6 @@ class NearbyReaderTest {
         println("Nächster Bahnhof: ${station.name} ${station.distanceM.toInt()} m")
         assertTrue("Hauptbahnhof ${station.name} ${station.distanceM}", station.name!!.contains("Koblenz") && station.distanceM < 500)
         assertEquals(NearbyCoverage.COMPLETE, city.coverage)
-        val gate = near(map, kinds = setOf(NearbyKind.RESCUE_POINT), center = GeoPoint(49.27304, 8.49329)).places.first()
-        println("Messung Rettungspunkt hinter privater Schranke: ${gate.name} in ${gate.distanceM.toInt()} m, Zugang ${gate.access}")
-        assertEquals("KA-1098" to NearbyAccess.RESTRICTED, gate.name to gate.access)
         val beyond = mapOf("Aachen" to GeoPoint(50.776, 6.084), "Trier" to GeoPoint(49.757, 6.641), "leere Ecke" to GeoPoint(49.0, 6.1))
             .mapValues { (_, at) -> near(map, center = at).coverage }
         println("Messung Abdeckung 5 km: $beyond")

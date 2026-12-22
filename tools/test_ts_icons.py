@@ -10,7 +10,7 @@ from PIL import Image
 
 import ts_icons as ti
 
-NAMES = """menu record follow follow_off follow_wait emergency group_find group_plan group_go group_map group_tours group_help
+NAMES = """menu record follow follow_off follow_wait group_find group_plan group_go group_map group_tours group_help
 search nearby coords route round measure weather point parking backstart bigview gps maps mode shade rotate library import
 sharepos help settings""".split()
 ICONS = [f"ic_ts_{n}" for n in NAMES]
@@ -34,7 +34,7 @@ def drawable(name):
 
 
 def test_every_icon_of_the_table_exists_and_no_other():
-    assert len(ICONS) == 33
+    assert len(ICONS) == 32
     assert sorted(p.stem for p in ti.DRAWABLES.glob("ic_ts_*")) == sorted(ICONS)
     assert sorted(p.stem for p in (ti.REF / "svg").iterdir()) == sorted(ICONS)
 
@@ -126,7 +126,7 @@ def test_svg_features_a_drawable_loses_are_rejected(body, tmp_path):
     ("android:fillColor", "android:trimPathEnd"),
 ])
 def test_unsuitable_drawables_are_rejected(old, new, tmp_path):
-    text = (ti.DRAWABLES / "ic_ts_emergency.xml").read_text(encoding="utf-8")
+    text = (ti.DRAWABLES / "ic_ts_point.xml").read_text(encoding="utf-8")
     assert old in text
     f = tmp_path / "x.xml"
     f.write_text(text.replace(old, new), encoding="utf-8")

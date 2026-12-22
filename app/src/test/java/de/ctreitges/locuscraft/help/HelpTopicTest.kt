@@ -60,7 +60,7 @@ class HelpTopicTest {
     @Test
     fun everyTopicHasTitleStepsAndCauses() {
         assertEquals(HelpTopic.entries.map { it.name }, pages.keys.toList())
-        assertEquals("14 verschiedene Titel", 14, pages.values.map { it.title }.toSet().size)
+        assertEquals("13 verschiedene Titel", 13, pages.values.map { it.title }.toSet().size)
         pages.forEach { (topic, page) ->
             assertTrue("$topic: ${page.steps.size} Schritte", page.steps.size in 3..6)
             assertTrue("$topic: ${page.trouble.size} Ursachen", page.trouble.size in 2..3)
@@ -108,13 +108,29 @@ class HelpTopicTest {
             assertTrue("$topic nennt „$word“ nicht", pages.getValue(topic.name).all.any { word in it })
         }
         says(HelpTopic.MAP, "Hohl:", "Gefüllt:", "Gestrichelt:")
+        says(HelpTopic.MAP, "Dreieck: „Norden oben“", "zwei Punkte: „Gehrichtung oben“", "Fächer: „Blickrichtung oben“", "Von Hand gedreht", "nur als Umriss: Die Karte folgt dir gerade nicht")
         says(HelpTopic.POINTS, "„Punkt hier“", "„Punkt auf der Karte“", "Fadenkreuz", "„Hier setzen“")
         says(HelpTopic.RECORDING, "sofort gespeichert", "„Name ändern“", "„Weiter aufzeichnen“", "„Verwerfen“")
         says(HelpTopic.GUIDANCE, "„Track folgen“", "nur an, wenn")
         says(HelpTopic.INTERNET, "11 mal 7 Kilometer", "api.brightsky.dev", "photon.komoot.io")
-        says(HelpTopic.EMERGENCY, "Wähle trotzdem 112", "wenn die Leitstelle das Gespräch beendet", "ohne SIM-Karte geht es nicht", "„Notfall“ und „112 anrufen“", "Lautsprecher", "tippe auf TrailScout")
         says(HelpTopic.GUIDANCE, "„Einstellungen“, „Navigation“")
         says(HelpTopic.TROUBLE, "„Einstellungen“, „Navigation“")
+    }
+
+    /** Wunsch des Besitzers, 22.12.2026: keine Notfall-Seite. Kein Text der App nennt sie noch. */
+    @Test
+    fun noTextOffersAnAlarmPage() {
+        val found = strings.filterValues { Regex("""\b(Notfall|Notruf|112 anrufen)\b""").containsMatchIn(it) }.keys
+        assertTrue("$found", found.isEmpty())
+    }
+
+    /** Auch die Kompassnadel kann eine Pfeilspitze zeigen: Wer tippen soll, erfährt, welche gemeint ist. */
+    @Test
+    fun arrowToTapIsUnambiguous() {
+        val taps = pages.flatMap { (topic, page) -> page.all.filter { Regex("auf die (hohle )?Pfeilspitze").containsMatchIn(it) }.map { "$topic: $it" } }
+        assertTrue("Stellen: $taps", taps.size >= 5)
+        val unclear = taps.filter { Regex("auf die (hohle )?Pfeilspitze(?! unten rechts)").containsMatchIn(it) }
+        assertTrue("Welche Pfeilspitze?\n" + unclear.joinToString("\n"), unclear.isEmpty())
     }
 
     @Test

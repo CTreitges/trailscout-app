@@ -33,7 +33,6 @@ import de.ctreitges.locuscraft.location.LocationController
 import de.ctreitges.locuscraft.location.LocationState
 import de.ctreitges.locuscraft.location.PointHere
 import de.ctreitges.locuscraft.map.MapKind
-import de.ctreitges.locuscraft.map.MapRotation
 import de.ctreitges.locuscraft.navigation.GuidanceTarget
 import de.ctreitges.locuscraft.recording.LiveFormat
 import de.ctreitges.locuscraft.recording.ProblemAction
@@ -62,8 +61,10 @@ import de.ctreitges.locuscraft.ui.PlannerDialogs
 import de.ctreitges.locuscraft.ui.ProfileDialog
 import de.ctreitges.locuscraft.ui.RecordingUi
 import de.ctreitges.locuscraft.ui.RouteFromHereDialog
+import de.ctreitges.locuscraft.ui.messagePlace
+import de.ctreitges.locuscraft.ui.rememberMessagePlace
 import de.ctreitges.locuscraft.ui.Screen
-import de.ctreitges.locuscraft.ui.UndoDeadline
+import de.ctreitges.locuscraft.ui.MessageTouch
 import de.ctreitges.locuscraft.ui.WorkSwitchDialog
 import de.ctreitges.locuscraft.ui.actions
 import de.ctreitges.locuscraft.ui.backTarget
@@ -195,15 +196,18 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
     }
     LaunchedEffect(coords.marked) { mapEngine.layers.showTarget(coords.marked) }
     LaunchedEffect(coords.held, planner.active, planner.plan.points) { settleHeldTarget(coords, planner) }
+    LaunchedEffect(works.active) { if (!works.active) coords.comeBack() }
     val pickFirstMap = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { maps.import(it) } }
     val overlay = pointEdit != null || trackEdit != null || library.screen != Screen.MAP || planner.showsSaveScreen ||
         coords.entering || coords.sharing || search.open || nearby.isOpen || compass.isOpen || ride.isOpen || help.isOpen ||
-        weather.isOpen || emergency.isOpen || parking.isOpen
+        weather.isOpen || parking.isOpen
     // Die Karte bleibt immer eingehängt (sonst lädt sie nach jeder Rückkehr sichtbar neu). Punkt-,
     // Speichern-, Bibliotheks- und Einstellungen-Bildschirm liegen deckend darüber; Vorleser sehen nur die obere Ebene.
     val notStarted = if (track == null) RecordingRules.problem(null, recordingStatus.problem, precise = true, locationOn = true) else null
     val follow = followState(location.following, location.waitingForStartFix, location.fix, allowed = location.access != LocationAccess.NONE)
-    LaunchedEffect(follow, location.fix, location.access) { messages.onLocationChanged(follow, location.fix, location.access) }
+    LaunchedEffect(follow, location.fix, location.access, location.locationOn) {
+        messages.onLocationChanged(follow, location.fix, location.access, location.locationOn)
+    }
     var menu by rememberSaveable { mutableStateOf<OpenMenu?>(null) }
     val recording = recordingUi(
         track, points, now, recordingStatus,
@@ -240,7 +244,8 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
         clearNotStarted = RecordingHub::clear,
         problem = onRecordingProblem,
     )
-    UndoDeadline(notice, visible = !overlay && !library.showsNotice) {
+    val noticePlace = rememberMessagePlace()
+    MessageTouch(notice, noticePlace, uncovered = !overlay && !library.showsNotice) {
         messages.leave(it)
         library.forgetUndo(it)
     }
@@ -252,6 +257,7 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
             message = notice?.message,
             follow = follow,
             recording = recording,
+            needle = location.needle,
         ),
         actions = MapScreenActions(
             onFollow = {
@@ -263,9 +269,11 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
                 }
                 messages.sayFollow(tap)
             },
-            onNeedle = { location.chooseRotation(MapRotation.onNeedle()) },
+            onNeedle = { menu = OpenMenu.ROTATION },
             onMessageClose = { notice?.let { messages.close(it, conditions, effects) } },
             onMessageAction = { notice?.let { messages.act(it, conditions, effects) } },
+            onMessageTimeout = { notice?.let(messages::expire) },
+            messagePlace = Modifier.messagePlace(noticePlace),
             onRecord = {
                 messages.recordNeedsPrecise = false
                 RecordingHub.clear()
@@ -286,12 +294,11 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
             onMenu = { menu = OpenMenu.TOOLBOX },
             onZoom = mapEngine::zoomBy,
             onQuickPoint = {
-                val noFix = { messages.say(getString(R.string.quick_point_no_fix)) }
-                when (LocationState.pointHere(location.access, location.fix)) {
+                when (val answer = LocationState.pointHere(location.access, location.fix, location.locationOn)) {
                     PointHere.ASK_PERMISSION -> requestLocation()
-                    PointHere.NEEDS_PRECISE -> messages.say(getString(R.string.quick_point_needs_precise), action = NoticeAction.APP_SETTINGS)
-                    PointHere.NO_FIX -> noFix()
-                    PointHere.SAVE -> location.lastPosition()?.let { library.quickPoints.add(it.lat, it.lon) } ?: noFix()
+                    PointHere.SAVE -> location.lastPosition()?.let { library.quickPoints.add(it.lat, it.lon) }
+                        ?: messages.sayPointHere(PointHere.NO_FIX)
+                    else -> messages.sayPointHere(answer)
                 }
             },
         ),
@@ -348,7 +355,6 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
     ParkingOverlay(padding, requestLocation) // unter dem Kompass, den sie öffnet
     MainOverlays(padding, navigation, requestLocation)
     RideOverlay(padding, recording, points, navigation, requestLocation, onRecordingProblem)
-    SafeOverlays(padding, requestLocation)
     MainMenus(menu, onOpen = { menu = it }, navigating = navigation != null, recording = track, requestLocation)
     PlannerDialogs(planner)
     LibraryDialogs(library, onStorage = ::openStorageSettings)

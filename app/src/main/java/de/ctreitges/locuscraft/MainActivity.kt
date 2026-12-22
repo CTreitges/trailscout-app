@@ -63,14 +63,13 @@ import de.ctreitges.locuscraft.track.GeoPoint
 import de.ctreitges.locuscraft.track.ProfilePoint
 import de.ctreitges.locuscraft.ui.CompassController
 import de.ctreitges.locuscraft.ui.CoordinatesController
-import de.ctreitges.locuscraft.ui.EmergencyController
 import de.ctreitges.locuscraft.ui.FinishedRecordingController
 import de.ctreitges.locuscraft.ui.FirstRunController
 import de.ctreitges.locuscraft.ui.FirstRunPurpose
 import de.ctreitges.locuscraft.ui.LibraryController
 import de.ctreitges.locuscraft.ui.LocalAppSettings
+import de.ctreitges.locuscraft.ui.KeptMessages
 import de.ctreitges.locuscraft.ui.MapMessages
-import de.ctreitges.locuscraft.ui.library.UndoDelete
 import de.ctreitges.locuscraft.ui.MeasureController
 import de.ctreitges.locuscraft.ui.MapPointController
 import de.ctreitges.locuscraft.ui.NoticeAction
@@ -114,8 +113,10 @@ class MainActivity : ComponentActivity() {
     internal val lib by lazy { AppDatabase.get(this).libraryDao() }
     internal var showProfileDialog by mutableStateOf(false)
 
-    /** Alle Meldungen auf der Karte (map-screen.md §2.6). */
-    internal val messages by lazy { MapMessages(resources, UndoDelete.app) }
+    private val kept by lazy { KeptMessages.of(this) }
+
+    /** Alle Meldungen auf der Karte (map-screen.md §2.6); sie überstehen den Neuaufbau. */
+    internal val messages: MapMessages get() = kept.messages
     internal lateinit var library: LibraryController
 
     /** Nach „Stopp“ sofort speichern und das Feld dazu auf der Karte. */
@@ -155,8 +156,6 @@ class MainActivity : ComponentActivity() {
         },
     )
 
-    /** Notfall-Seite; liest die Offline-Karten erst, wenn sie offen ist. */
-    internal val emergency: EmergencyController by lazy { newEmergency() }
     internal val parking: ParkingController by lazy { newParking() }
 
     /** Zwischen onStart und onStop: nur dann misst der Kompass-Bildschirm (Sensor, Position). */
@@ -196,13 +195,10 @@ class MainActivity : ComponentActivity() {
                 onStyleFailed = { messages.say(getString(MapsforgeEngine.styleErrorText(it))) },
             )
         }
-        messages.say(
-            savedInstanceState?.getString(KEY_MESSAGE),
-            action = NoticeAction.entries.find { it.name == savedInstanceState?.getString(KEY_MESSAGE_ACTION) },
-        )
         MapOverlays(mapEngine.layers).sync(lifecycleScope, lib)
         library = LibraryController(
             this, lifecycleScope, lib,
+            quickUndo = kept.quickUndo,
             onUndoable = messages::say,
             onMessage = { messages.say(it) },
             mapImage = { region -> maps.active?.takeIf { it.kind == mapEngine.kind }?.let { mapEngine.image(it, region) } },
@@ -241,7 +237,7 @@ class MainActivity : ComponentActivity() {
         round.restoreState(savedInstanceState)
         measure = MeasureController(mapEngine.layers::showPlan)
         measure.restoreState(savedInstanceState)
-        works = WorkSwitch(planner, round, measure, mapPoint)
+        works = WorkSwitch(planner, round, measure, mapPoint, coords)
         routeFromHere = RouteFromHere(planner, works)
         guidance = GuidanceStarter(
             this, location, lib::trackPoints,
@@ -250,8 +246,7 @@ class MainActivity : ComponentActivity() {
             onNeedsSettings = { messages.say(it, action = NoticeAction.APP_SETTINGS) },
         ) {
             planner.suspendForNavigation()
-            coords.clearTarget()
-            coords.dropHeld()
+            coords.startNavigation()
             mapPoint.close()
         }
         firstRun = FirstRunController(this, location, onReady = ::permissionsReady, onRefused = ::permissionsRefused)
@@ -273,7 +268,6 @@ class MainActivity : ComponentActivity() {
         compass.restoreState(savedInstanceState)
         ride.restoreState(savedInstanceState)
         help.restoreState(savedInstanceState)
-        emergency.restoreState(savedInstanceState)
         parking.restoreState(savedInstanceState)
         parking.start()
         if (savedInstanceState == null) {
@@ -327,13 +321,8 @@ class MainActivity : ComponentActivity() {
         if (source.kind == mapEngine.kind) camera.showMap(source, moveCamera = true) else switchEngine()
     }
 
-    /** Kartenmotor wechseln: Neuaufbau; nur dafür übersteht die Statusmeldung ihn ([KEY_MESSAGE]). */
-    private fun switchEngine() {
-        switchingEngine = true
-        recreate()
-    }
-
-    private var switchingEngine = false
+    /** Kartenmotor wechseln: Neuaufbau; „Karte gewechselt: …“ übersteht ihn wie jede Meldung ([KeptMessages]). */
+    private fun switchEngine() = recreate()
 
     private fun cameraFrom(values: DoubleArray): MapPosition? =
         if (values.size == 4) MapPosition(GeoPoint(values[0], values[1]), values[2], values[3]) else null
@@ -428,7 +417,6 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(AppIntents.EXTRA_SHOW_MAP, false)) {
             library.showMap()
             ride.close()
-            emergency.close()
             parking.close()
             closeFind() // „Zur Karte“ zeigt die Karte, nicht die noch offene Suche (/code-review PR #24)
             weather.close()
@@ -542,11 +530,6 @@ class MainActivity : ComponentActivity() {
         mapEngine.position()?.let { p ->
             p.center?.let { outState.putDoubleArray(KEY_CAMERA, doubleArrayOf(it.lat, it.lon, p.zoom, p.bearing)) }
         }
-        // „Karte gewechselt: …“ übersteht den geplanten Neuaufbau; nach Prozessende käme sie sonst veraltet wieder.
-        if (switchingEngine) {
-            messages.latest?.let { outState.putString(KEY_MESSAGE, it.text) }
-            messages.latestAction?.let { outState.putString(KEY_MESSAGE_ACTION, it.name) }
-        }
         location.saveState(outState)
         firstRun.steps.saveState(outState)
         outState.putBoolean(KEY_PROFILE, showProfileDialog)
@@ -563,7 +546,6 @@ class MainActivity : ComponentActivity() {
         compass.saveState(outState)
         ride.saveState(outState)
         help.saveState(outState)
-        emergency.saveState(outState)
         parking.saveState(outState)
     }
 
@@ -571,8 +553,6 @@ class MainActivity : ComponentActivity() {
         private const val TAG = "MainActivity"
         private const val KEY_ENGINE = "map.engine"
         private const val KEY_CAMERA = "map.camera"
-        private const val KEY_MESSAGE = "map.message"
-        private const val KEY_MESSAGE_ACTION = "map.messageAction"
         private const val KEY_PROFILE = "record.profile"
         const val LIVE_TICK_MS = 1_000L
         const val PLANNER_HIT_DP = 24 // Planerpunkt antippen: großzügiger Bereich um den Kreis (14 dp)

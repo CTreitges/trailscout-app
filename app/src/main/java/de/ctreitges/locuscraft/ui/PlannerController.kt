@@ -63,10 +63,30 @@ class PlannerController(
     private var history by mutableStateOf(PlanHistory())
     val plan: RoutePlan get() = history.plan
     val canUndo: Boolean get() = history.canUndo
+    val undoSteps: Int get() = history.steps
     var state by mutableStateOf<PlanState>(PlanState.Idle)
         private set
-    var saving by mutableStateOf(false)
-    var sharing by mutableStateOf(false)
+    private val savingState = mutableStateOf(false)
+    private val sharingState = mutableStateOf(false)
+
+    /** Speichern-Formular offen; gespeichert wird die Strecke, die beim Öffnen zu sehen war. */
+    var saving: Boolean
+        get() = savingState.value
+        set(open) {
+            if (open) keepShownRoute()
+            savingState.value = open
+        }
+
+    /** Formatwahl zum Teilen offen; auch hier gilt die gezeigte Strecke. */
+    var sharing: Boolean
+        get() = sharingState.value
+        set(open) {
+            if (open) keepShownRoute()
+            sharingState.value = open
+        }
+
+    /** Hält „Andere Runde“ an; setzt [RoundTripController]. */
+    internal var cancelOtherSearch: () -> Unit = {}
     var confirmClose by mutableStateOf(false)
         private set
 
@@ -134,7 +154,15 @@ class PlannerController(
      */
     fun requestClose(then: (() -> Unit)? = null) {
         afterClose = then
-        if (plan.points.isEmpty()) close() else confirmClose = true
+        if (plan.points.isEmpty()) return close()
+        keepShownRoute()
+        confirmClose = true
+    }
+
+    /** Der Nutzer entscheidet über die gezeigte Strecke: Keine Suche darf sie noch austauschen. */
+    private fun keepShownRoute() {
+        cancelSearch()
+        cancelOtherSearch()
     }
 
     /** Rückfrage mit „Weiter planen“ beantwortet. */
@@ -219,11 +247,23 @@ class PlannerController(
         cancelCompute()
     }
 
-    /** Eine Berechnung im Hintergrund, nacheinander mit allen anderen. */
-    internal suspend fun <T> calculate(run: (RouteCalculator) -> T): T =
-        engineLock.withLock { withContext(background) { run(calculator) } }
+    /** Für wen die Engine gerade rechnet. */
+    private var calculatingFor: Any? = null
 
-    internal fun cancelCalculation() = calculator.cancel()
+    /** Eine Berechnung für [owner] im Hintergrund, nacheinander mit allen anderen. */
+    internal suspend fun <T> calculate(owner: Any = this, run: (RouteCalculator) -> T): T = engineLock.withLock {
+        calculatingFor = owner
+        try {
+            withContext(background) { run(calculator) }
+        } finally {
+            calculatingFor = null
+        }
+    }
+
+    /** Hält nur eine Berechnung für [owner] an. Wartet dessen Suche noch, läuft die des Planers weiter. */
+    internal fun cancelCalculation(owner: Any) {
+        if (calculatingFor === owner) calculator.cancel()
+    }
 
     /**
      * Tippen auf die Karte beim Planen; [index] = getroffener Planerpunkt. Ist in der Leiste etwas aufgeklappt
@@ -395,7 +435,8 @@ class PlannerController(
     }
 
     /** Planer für eine Navigation weggelegt: Plan und Route bleiben, bis die Navigation endet. */
-    private var suspended = false
+    var suspended = false
+        private set
 
     /**
      * Eine Navigation startet, mit der geplanten Route oder einem Track: Planer zu, Plan bleibt (Review PR #23: vorher

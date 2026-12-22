@@ -13,7 +13,6 @@ enum class HelpTopic {
     POINTS,
     TOURS,
     BACKUP,
-    EMERGENCY,
     INTERNET,
     TROUBLE,
 }
@@ -41,7 +40,6 @@ enum class HelpPlace(val topic: HelpTopic) {
     LIBRARY(HelpTopic.TOURS),
     IMPORT(HelpTopic.TOURS),
     BACKUP(HelpTopic.BACKUP),
-    EMERGENCY(HelpTopic.EMERGENCY),
     WEATHER(HelpTopic.INTERNET),
     SEARCH_ONLINE(HelpTopic.INTERNET),
     COMPASS(HelpTopic.TROUBLE),

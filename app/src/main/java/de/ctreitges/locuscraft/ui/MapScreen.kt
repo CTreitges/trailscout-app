@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.map.NeedleState
+import de.ctreitges.locuscraft.map.RotationMode
 import de.ctreitges.locuscraft.recording.ProblemAction
 import de.ctreitges.locuscraft.ui.components.TsMessage
 import de.ctreitges.locuscraft.ui.components.TsMessageBar
@@ -60,6 +62,7 @@ data class MapScreenState(
     val recording: RecordingUi = RecordingUi.Idle,
     /** Gezeigt wird die OpenAndroMaps-Karte (Mapsforge): Quellenangabe nennt OpenAndroMaps. */
     val openAndroMaps: Boolean = false,
+    val needle: NeedleState = NeedleState(RotationMode.NORTH_UP),
 )
 
 /** Rückmeldungen des Kartenbildschirms an die Activity; die Einträge des Menüs stehen in [MenuActions]. */
@@ -68,12 +71,17 @@ data class MapScreenActions(
     /** „Schließen“ an der Meldung oder abgelaufene Frist, und ihr zweiter Knopf. */
     val onMessageClose: () -> Unit = {},
     val onMessageAction: () -> Unit = {},
+    /** Eine Bestätigung ohne Knopf geht von selbst. */
+    val onMessageTimeout: () -> Unit = {},
+    /** Wo die Meldung liegt ([MessagePlace]); ohne das bleiben ihre Knöpfe gesperrt. */
+    val messagePlace: Modifier = Modifier,
     val onRecord: () -> Unit = {},
     val onPauseResume: () -> Unit = {},
     val onStop: () -> Unit = {},
     /** Abhilfe zu einem Problem der Aufzeichnung (Erlauben, Standort einschalten, Speicher ansehen, Fortsetzen). */
     val onRecordingProblem: (ProblemAction) -> Unit = {},
     val onMenu: () -> Unit = {},
+    /** Nadel angetippt: öffnet das Blatt „Kartendrehung“ ([RotationSheet]). */
     val onNeedle: () -> Unit = {},
     /** Um so viele Stufen vergrößern (negativ: verkleinern). */
     val onZoom: (Int) -> Unit = {},
@@ -260,17 +268,24 @@ fun MapScreen(
                 },
             )
         },
-        message = { state.message?.let { MapMessage(it, actions) } },
+        message = { wide -> state.message?.let { MapMessage(it, actions, wide) } },
     )
 }
 
-/** Lange Meldungen rollen bei wenig Platz, damit ihre Knöpfe erreichbar bleiben. */
+/**
+ * Lange Meldungen rollen bei wenig Platz. Quer ([wide]) stehen die Knöpfe nebeneinander und bleiben stehen, nur der Text
+ * rollt. Hochkant können sie bei großer Schrift untereinander stehen und ließen dem Text dann kaum Platz; dort rollt alles.
+ */
 @Composable
-private fun MapMessage(message: TsMessage, actions: MapScreenActions) {
+private fun MapMessage(message: TsMessage, actions: MapScreenActions, wide: Boolean) {
     val scroll = key(message) { rememberScrollState() }
-    Surface(shape = MaterialTheme.shapes.medium, shadowElevation = 6.dp, modifier = Modifier.testTag(MAP_MESSAGE_TAG)) {
-        Column(Modifier.scrollbar(scroll).verticalScroll(scroll)) {
-            TsMessageBar(message, actions.onMessageClose, onAction = actions.onMessageAction)
+    Surface(shape = MaterialTheme.shapes.medium, shadowElevation = 6.dp, modifier = actions.messagePlace.testTag(MAP_MESSAGE_TAG)) {
+        val rolling = Modifier.scrollbar(scroll).verticalScroll(scroll)
+        Column(if (wide) Modifier else rolling) {
+            TsMessageBar(
+                message, actions.onMessageClose,
+                onAction = actions.onMessageAction, onTimeout = actions.onMessageTimeout, textScroll = rolling.takeIf { wide },
+            )
         }
     }
 }
@@ -313,18 +328,20 @@ private fun MapScreenLayout(
     details: @Composable () -> Unit,
     below: @Composable () -> Unit,
     bar: @Composable () -> Unit,
-    message: @Composable () -> Unit,
+    /** Bekommt gesagt, ob der Bildschirm breiter als hoch ist. */
+    message: @Composable (Boolean) -> Unit,
 ) {
     BoxWithConstraints(modifier) {
         val largeFont = (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
         val low = maxHeight < LOW_SCREEN + LOW_SCREEN_LARGE_FONT * largeFont
+        val wide = maxWidth > maxHeight
         val scroll = rememberScrollState()
         val sizes = remember { PanelSizes() }
         val panel = @Composable {
             // Gleicher Aufbau in beiden Fällen: Beim Drehen bleiben offene Rückfragen und Eingaben stehen.
             PanelLayout(if (low) Modifier.scrollbar(scroll).verticalScroll(scroll) else Modifier, sizes, coveredTop, finished, lines, details, below, bar)
         }
-        Layout(contents = listOf(turnCard, map, controls, panel, message), modifier = Modifier.fillMaxSize()) { parts, constraints ->
+        Layout(contents = listOf(turnCard, map, controls, panel, { message(wide) }), modifier = Modifier.fillMaxSize()) { parts, constraints ->
             val (width, height) = constraints.maxWidth to constraints.maxHeight
             fun measure(part: Int, maxHeight: Int) =
                 parts[part].map { it.measure(Constraints(minWidth = width, maxWidth = width, maxHeight = maxHeight.coerceAtLeast(0))) }
@@ -432,7 +449,7 @@ private fun MapOverlay(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.align(Alignment.TopStart).padding(start = MAP_EDGE, top = top + 8.dp, end = MAP_EDGE),
         ) {
-            CompassNeedle(mapBearing, actions.onNeedle)
+            CompassNeedle(state.needle, mapBearing, actions.onNeedle)
             tapHint?.let { TapHint(it) }
         }
         Column(
@@ -495,9 +512,13 @@ private val MIN_MAP = 240.dp
 /** Zwei große Knöpfe untereinander (Schrift 200 %) und etwas Inhalt darüber. */
 private val MIN_PANEL = 256.dp
 
-/** Darunter gilt der Bildschirm als niedrig (Handy quer, geteilter Bildschirm); bei Schrift 200 % kommt der Zuschlag dazu. */
-private val LOW_SCREEN = 480.dp
-private val LOW_SCREEN_LARGE_FONT = 160.dp
+/**
+ * Darunter gilt der Bildschirm als niedrig (Handy quer, geteilter Bildschirm); bei Schrift 200 % kommt der Zuschlag dazu.
+ * Bei 560 passten Meldung und „Navigation beenden“ beim Planen noch nicht ganz zusammen, ein Pixel 9 quer hat mit der
+ * kleinsten Anzeigegröße 484.
+ */
+private val LOW_SCREEN = 600.dp
+private val LOW_SCREEN_LARGE_FONT = 40.dp
 
 /** So viel Karte bleibt auf einem niedrigen Bildschirm frei, solange die Leiste [LOW_PANEL] hat. */
 private val LOW_MAP = 96.dp

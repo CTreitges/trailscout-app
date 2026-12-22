@@ -90,10 +90,10 @@ class ParkingController(
     @OptIn(ExperimentalCoroutinesApi::class)
     fun start() {
         scope.launch {
-            spot.pointIds.flatMapLatest { id -> if (id == null) flowOf(null to null) else points.point(id).map { id to it } }
-                .collect { (id, point) ->
-                    // In der Bibliothek gelöscht: Der Parkplatz ist damit auch weg.
-                    if (id != null && point == null && spot.pointId == id) spot.forget()
+            spot.pointIds.flatMapLatest { id -> if (id == null) flowOf(null) else points.point(id) }
+                .collect { point ->
+                    // In der Bibliothek gelöscht: kein Parkplatz mehr. Die Nummer bleibt gemerkt, denn „Rückgängig“ holt
+                    // den Punkt mit ihr zurück; für einen anderen Punkt wird sie nie wieder vergeben.
                     car = point
                     ready = true
                 }

@@ -64,6 +64,9 @@ SSH-Tunnel auf den eigenen Rechner holen, nie offen ins Netz stellen.
   geprüft wird der Zertifikat-Fingerabdruck (SHA-256 `db7fe3b8…feca7f`). Fehlen beide Secrets (Fork, Kopie
   des Repos), laufen Bau und Tests vollständig, `sign` wird übersprungen und der Lauf bleibt grün; dann steht dort „Keine APK
   abgelegt, Schlüssel fehlt.“ und es gibt keine APK zum Laden, auch keine ohne Unterschrift. Fehlt nur eines, wird der Lauf rot.
+  Ausnahme ist die Repo-Variable `TS_UNSIGNED_APK` (Standard: aus): Mit dem Wert `true` legt ein grüner Lauf ohne Schlüssel die
+  unsignierte Release-Fassung einen Tag lang als `unsigned-release-apk` ab, damit sie lokal unterschrieben werden kann. Die
+  Debug-Fassung bleibt draußen, denn mit Gradles Wegwerf-Unterschrift könnte sie jeder installieren, der das Artefakt lädt.
   Geht der Schlüssel verloren, lässt sich die App nur nach
   Deinstallation (Datenverlust) aktualisieren — Kopie an einem sicheren Ort aufbewahren.
 

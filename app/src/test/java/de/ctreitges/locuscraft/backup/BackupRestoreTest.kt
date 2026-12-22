@@ -240,11 +240,12 @@ class BackupRestoreTest {
         assertArrayEquals(jpeg, File(newPhotos, photo).readBytes())
     }
 
-    /** ZIP wie von der App, aber mit eigener Datenbank-Datei. */
-    private fun zipWith(database: File, schema: Int): File = File(root, "eigene.zip").also { target ->
+    /** ZIP wie von der App, aber mit eigener Datenbank-Datei; [photos] = Fotos des alten Handys, die mit hineinkommen. */
+    private fun zipWith(database: File, schema: Int, photos: List<String> = emptyList()): File = File(root, "eigene.zip").also { target ->
         target.outputStream().use { out ->
             val zip = BackupZipWriter(out)
             zip.entry(BackupLayout.DB_ENTRY) { o -> database.inputStream().use { it.copyTo(o) } }
+            photos.forEach { name -> zip.entry(BackupLayout.photoEntry(name)) { o -> File(oldPhotos, name).inputStream().use { it.copyTo(o) } } }
             zip.entry(BackupLayout.INFO_ENTRY) { it.write(BackupLayout.info(1_000, "test", schema, BackupLayout.Counts(0, 0, 0, 0)).toByteArray()) }
             zip.finish()
         }
@@ -376,7 +377,9 @@ class BackupRestoreTest {
             "INSERT INTO track_point (trackId, lat, lon, timeMillis, segment) SELECT 1000 + n, 50.0, 7.0, 1, 0 FROM c"
         assertEquals(RestoreError.BROKEN, restorer().errorOf(zipWith(changedDump(orphans(200_001)), BackupMaker.SCHEMA_VERSION)))
         val restore = restorer()
-        restore.restore(restore.ready(zipWith(changedDump(orphans(3)), BackupMaker.SCHEMA_VERSION)))
+        // Mit Foto, wie es die App sichert: sonst käme „Quelle“ zu Recht ohne Foto zurück (CI-Lauf 51049039505).
+        val file = zipWith(changedDump(orphans(3)), BackupMaker.SCHEMA_VERSION, listOf(PHOTO))
+        restore.restore(restore.ready(file))
         assertEquals("einzelne Reste stören nicht", content(oldLib), content(newLib))
     }
 

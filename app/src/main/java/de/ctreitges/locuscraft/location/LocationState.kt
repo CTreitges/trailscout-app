@@ -16,7 +16,7 @@ enum class FollowStart { ZOOM_NOW, ZOOM_WHILE_TRACKING, TRANSITION }
 enum class LocationStatus { NONE, SEARCHING, APPROXIMATE, OFF }
 
 /** Was „Punkt hier“ auslöst. */
-enum class PointHere { ASK_PERMISSION, NEEDS_PRECISE, NO_FIX, SAVE }
+enum class PointHere { ASK_PERMISSION, SWITCHED_OFF, NEEDS_PRECISE, NO_FIX, SAVE }
 
 /** Reine Regeln für Standort-Anzeige und Berechtigung, ohne Android — damit sie per Unit-Test prüfbar sind. */
 object LocationState {
@@ -34,13 +34,18 @@ object LocationState {
 
     /**
      * Ein Punkt entsteht nur mit frischer, genauer Position: An einer alten Stelle wäre er falsch (Wald, Tunnel, GPS
-     * aus), und der ungefähre Standort liegt bis zu Kilometer daneben (Review PR #33).
+     * aus), und der ungefähre Standort liegt bis zu Kilometer daneben (Review PR #33). Ist der Standort am Handy aus
+     * ([locationOn] = false), hilft Warten nie; eine eben noch gemessene Position gilt trotzdem.
      */
-    fun pointHere(access: LocationAccess, fix: FixState): PointHere = when {
-        access == LocationAccess.NONE -> PointHere.ASK_PERMISSION
-        access == LocationAccess.APPROXIMATE -> PointHere.NEEDS_PRECISE
-        fix != FixState.FRESH -> PointHere.NO_FIX
-        else -> PointHere.SAVE
+    fun pointHere(access: LocationAccess, fix: FixState, locationOn: Boolean): PointHere {
+        val precise = access == LocationAccess.PRECISE
+        return when {
+            access == LocationAccess.NONE -> PointHere.ASK_PERMISSION
+            !locationOn && !(precise && fix == FixState.FRESH) -> PointHere.SWITCHED_OFF
+            !precise -> PointHere.NEEDS_PRECISE
+            fix != FixState.FRESH -> PointHere.NO_FIX
+            else -> PointHere.SAVE
+        }
     }
 
     fun staleAfterMs(access: LocationAccess): Long =

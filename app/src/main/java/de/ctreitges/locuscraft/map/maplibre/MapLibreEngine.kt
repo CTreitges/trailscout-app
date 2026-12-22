@@ -56,7 +56,7 @@ class MapLibreEngine(
         mapView = MapView(activity).apply { onCreate(savedInstanceState) }
         mapView.getMapAsync { ready ->
             map = ready
-            // Kompass nach links oben (eigener Dreh-Knopf): rechts oben liegen „Koordinaten“ und „Standort teilen“.
+            // Kein Kompass von MapLibre: Oben links liegt die eigene Kompassnadel (`CompassNeedle`).
             ready.uiSettings.isCompassEnabled = false
             // Ohne Vorgabe zoomt MapLibre bis 25,5, weit über die Daten der Karte (Todo 01a25a74-0228).
             ready.setMaxZoomPreference(MapZoom.MAX)

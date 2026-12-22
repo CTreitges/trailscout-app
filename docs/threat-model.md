@@ -17,7 +17,7 @@ der Download der Höhendaten (Paket `elevation`).
 | R6 | Endlose Rechnung | Zeitlimit 30 s, Rechnung im Hintergrund | `BRouterEngineTest.timeoutIsReported` |
 | R7 | Download über unsicheren Kanal | Feste HTTPS-Adresse, keine Umleitung | `TileDownloaderTest.officialUrlIsFixedHttpsAddress`, `.redirectIsNotFollowed` |
 | R8 | Zu großer oder halber Download | Temp-Datei, `Content-Length` Pflicht, Obergrenze, Platzprüfung | `TileDownloaderTest` (R8-Fälle) |
-| R9 | Standort verlässt das Gerät ungewollt | Nur per Knopf: „Teilen …“ auf „Mein Standort“ und „Standort per SMS teilen“ auf der Notfall-Seite; gesendet wird erst in der anderen App. Suche: siehe unten | `CoordinateFormatTest`, `RoutingPurityTest`, `NavigationPurityTest`, `NetworkBoundaryTest` |
+| R9 | Standort verlässt das Gerät ungewollt | Nur per Knopf: „Teilen …“ auf „Mein Standort“; gesendet wird erst in der anderen App. Suche: siehe unten | `CoordinateFormatTest`, `RoutingPurityTest`, `NavigationPurityTest`, `NetworkBoundaryTest` |
 | R10 | Unbenutzter Server-Teil im JAR öffnet einen Port | Nur `RoutingEngine`, nie `RouteServer` | `RoutingPurityTest` |
 
 ## R11–R17: Ortssuche über Photon (M2b)
@@ -120,7 +120,7 @@ App und wird nicht geteilt (OSM-Daten ODbL, Karte CC BY-NC-ND 4.0).
 zerstört oder zu groß, Stelle außerhalb der Karte, nur leere Grundfläche), meldet `NearbyResult.coverage` `PARTIAL`, ohne
 jede Kartendaten und Ziele `NONE`. „Nichts in der Nähe“ gilt nur bei `COMPLETE`. Als Daten zählt eine Kachel ab 20 Objekten,
 am Kartenrand anteilig. Gelesen werden höchstens 15 km Umkreis, die nächsten Kacheln zuerst; ab `MAX_PLACES` Zielen je Karte
-folgt keine weitere Kachel, das Ergebnis ist dann `PARTIAL`. Rettungspunkt, Defibrillator und Arzt/Apotheke erscheinen auch
+folgt keine weitere Kachel, das Ergebnis ist dann `PARTIAL`. Arzt, Apotheke und Krankenhaus erscheinen auch
 bei gesperrtem Zugang, der Zugang steht in `NearbyPlace.access`.
 
 | ID | Bedrohung | Abwehr | Test |
@@ -130,7 +130,7 @@ bei gesperrtem Zugang, der Zugang steht in `NearbyPlace.access`.
 | R32 | Kaputte, halbe oder veraltete Indexdatei | Schreiben über Zwischendatei und Umbenennen; Kennung aus Name, Größe und Stand der Karte; Kopf, Anzahl und Prüfsumme geprüft, sonst neu aufbauen | `PlaceIndexTest.damagedIndexIsBuiltAgain`, `.changedMapIsReadAgain` |
 | R33 | Ortsname mit Steuer- oder Richtungszeichen täuscht in der Liste | Steuer- und Format-Zeichen entfernt, auf 80 Zeichen gekürzt, Koordinaten nur im gültigen Bereich | `PlaceIndexTest.namesAreCleanedAndImpossiblePositionsDropped` |
 | R34 | Dateiname der Karte steuert den Pfad des Index | Name der Indexdatei ist eine Prüfsumme, nie der Kartenname | `PlaceIndexTest.indexFileNameDoesNotContainTheMapName` |
-| R35 | Suchtext oder Standort geht nebenbei ins Netz | Paket `offline` ohne Netz-Klassen, von Mapsforge nur der Datei-Leser | `NetworkBoundaryTest.onlySearchAndTileDownloadUseTheNetwork`, `MapEnginePurityTest.offlinePackageUsesOnlyTheMapsforgeFileReader` |
+| R35 | Suchtext oder Standort geht nebenbei ins Netz | Paket `offline` ohne Netz-Klassen, von Mapsforge nur der Datei-Leser | `NetworkBoundaryTest.onlyKnownFilesUseTheNetwork`, `MapEnginePurityTest.offlinePackageUsesOnlyTheMapsforgeFileReader` |
 
 ## W1–W9: Wetter und Warnungen über Bright Sky (TF-WEATHER)
 
@@ -219,7 +219,9 @@ nur der Besitzer. Eine unterwanderte Bibliothek sieht den Schlüssel nicht mehr,
 `sign` sie unterschreibt. Dagegen hülfe die Gradle-Prüfliste (`gradle/verification-metadata.xml`); sie fehlt, weil sie nur ein
 Gradle-Lauf erzeugen kann.
 Fehlt der Schlüssel (PR aus einem Fork, Kopie des Repos), wird `sign` übersprungen: der Lauf bleibt grün, baut und testet
-alles und legt keine APK ab, auch keine ohne Unterschrift (`test_without_the_key_no_apk_is_stored`).
+alles und legt keine APK ab, auch keine ohne Unterschrift. Einzige Ausnahme ist der Schalter `TS_UNSIGNED_APK` (Standard: aus):
+Dann liegt die unsignierte Release-Fassung einen Tag lang als Artefakt bereit, nie die Debug-Fassung
+(`test_without_the_key_no_apk_is_stored_unless_the_switch_is_on`).
 
 ## A1–A4: Absturzbericht (TF-FIRSTRUN)
 

@@ -26,10 +26,11 @@ class QuickPointController(
     private val scope: CoroutineScope,
     private val lib: LibraryDao,
     private val onUndoable: (QuickPoint) -> Unit,
+    private val undo: QuickUndo = QuickUndo(),
     private val onMessage: (String) -> Unit,
 ) {
     /** Zuletzt gesetzter Schnellpunkt, solange er rückgängig zu machen ist. */
-    var last by mutableStateOf<QuickPoint?>(null)
+    var last by undo::last
         private set
 
     /** Nicht gespeicherter Schnellpunkt (Speicher voll): Stelle und Uhrzeit bleiben für [retry]. */
@@ -135,6 +136,11 @@ class QuickPointController(
 /** Gerade gesetzter Schnellpunkt, so wie er gespeichert wurde. */
 class QuickPoint(val saved: PointEntity, override val message: String) : Undoable {
     val id get() = saved.id
+}
+
+/** Merkt sich den Schnellpunkt, den „Rückgängig“ noch entfernen kann; übersteht mit [KeptMessages] das Drehen. */
+class QuickUndo {
+    var last by mutableStateOf<QuickPoint?>(null)
 }
 
 /** Stelle und Zeitpunkt eines Schnellpunkts, der noch nicht gespeichert ist. */

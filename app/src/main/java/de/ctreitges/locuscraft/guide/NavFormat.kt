@@ -4,6 +4,7 @@ import de.ctreitges.locuscraft.navigation.Announcement
 import de.ctreitges.locuscraft.navigation.GuidanceSession
 import de.ctreitges.locuscraft.navigation.GuidanceView
 import de.ctreitges.locuscraft.planner.PlanFormat
+import de.ctreitges.locuscraft.track.Measure
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -12,7 +13,7 @@ object NavFormat {
     /** Entfernung zur Abbiegung: unter 1 km auf 10 m („120 m“, mindestens „10 m“), sonst „1,2 km“. */
     fun turnDistance(meters: Double): String {
         val m = meters.coerceAtLeast(0.0)
-        return if (m < 995) "${((m / 10).roundToInt() * 10).coerceAtLeast(10)} m" else String.format(Locale.GERMANY, "%.1f km", m / 1000)
+        return if (m < 995) Measure.of(((m / 10).roundToInt() * 10).coerceAtLeast(10), "m") else Measure.of(String.format(Locale.GERMANY, "%.1f", m / 1000), "km")
     }
 
     /** Rest: „2,3 km“ bzw. „850 m“; mit Zeit „2,3 km · 35 min“. */
