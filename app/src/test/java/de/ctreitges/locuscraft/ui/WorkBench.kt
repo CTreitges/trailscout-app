@@ -100,7 +100,7 @@ internal fun sampleRound(start: GeoPoint, lengthM: Int, direction: Int): RoundRe
 }
 
 /** Der Standort ist immer frisch. */
-internal fun noHint() = StartHint(ApplicationProvider.getApplicationContext<Context>().resources, { null }, { null }, { false }) {}
+internal fun noHint() = StartHint(ApplicationProvider.getApplicationContext<Context>().resources, { null }, { null }, { false }, StartNotes()) {}
 
 /** Was zuletzt auf der Ebene des Planers gezeichnet wurde. */
 internal data class Drawn(val route: List<GeoPoint>, val offRoad: List<OffRoad>, val plan: RoutePlan?) {
@@ -119,6 +119,9 @@ internal class WorkBench(
     private val downloader: (File) -> TileDownloader = { dir -> TileDownloader(dir, urlFor = { error("kein Netz im Test") }) },
     saved: Bundle? = null,
     private val io: CoroutineDispatcher = Dispatchers.Unconfined,
+    /** Meldungen und Start-Hinweise überstehen das Drehen wie in [KeptMessages]. */
+    val messages: MapMessages = MapMessages(ApplicationProvider.getApplicationContext<Context>().resources),
+    private val startNotes: StartNotes = StartNotes(),
 ) {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val scheduler = TestCoroutineScheduler()
@@ -130,8 +133,10 @@ internal class WorkBench(
     var fixTime = FIX_TIME
     /** Die Position von [FIX_TIME] ist inzwischen alt; eine spätere ist frisch. */
     var old = false
-    val messages = MapMessages(context.resources)
-    val startHint = StartHint(context.resources, { here?.let { LocationFix(it, accuracyM, fixTime) } }, { fixTime }, { old && it == FIX_TIME }, messages::sayStart)
+    /** Meldung, die gerade auf der Karte steht. */
+    var shown: ShownNotice? = null
+        private set
+    val startHint = StartHint(context.resources, { here?.let { LocationFix(it, accuracyM, fixTime) } }, { fixTime }, { old && it == FIX_TIME }, startNotes, messages::sayStart)
     var recording by mutableStateOf<RecordingUi>(RecordingUi.Idle)
     var closePanel: (() -> Unit)? = null
     var drawn = Drawn(emptyList(), emptyList(), null)
@@ -179,7 +184,7 @@ internal class WorkBench(
     /** Alles Angestoßene zu Ende rechnen. */
     fun finish() = scheduler.advanceUntilIdle()
 
-    /** Drehen: die alte Activity sichert und hört auf, die neue stellt her. */
+    /** Drehen oder andere Kartenart: die alte Activity sichert und hört auf, die neue stellt her; Meldungen und Standort bleiben. */
     fun rotated(): WorkBench {
         val out = Bundle()
         planner.saveState(out)
@@ -187,7 +192,12 @@ internal class WorkBench(
         measure.saveState(out)
         round.stop()
         planner.stop()
-        return WorkBench(calculator, tileDir, downloader, out, io)
+        return WorkBench(calculator, tileDir, downloader, out, io, messages, startNotes).also {
+            it.here = here
+            it.accuracyM = accuracyM
+            it.fixTime = fixTime
+            it.old = old
+        }
     }
 
     /** Navigation beginnt wie in `MainActivity` (GuidanceStarter). */
@@ -279,7 +289,7 @@ internal class WorkBench(
         LaunchedEffect(works.active) { if (!works.active) coords.comeBack() }
         MapScreen(
             mapView = remember { View(context) },
-            state = MapScreenState(hasMap = true, message = messages.shown(NoticeConditions())?.message, follow = FollowState.OFF, recording = recording),
+            state = MapScreenState(hasMap = true, message = messages.shown(NoticeConditions()).also { shown = it }?.message, follow = FollowState.OFF, recording = recording),
             actions = MapScreenActions({}, {}, {}, {}, onPauseResume = { called += "Pause" }, onStop = { called += "Stopp" }),
             modifier = if (overlay) Modifier.clearAndSetSemantics {} else Modifier,
             onTop = !overlay,

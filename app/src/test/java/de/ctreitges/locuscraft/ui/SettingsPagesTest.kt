@@ -112,7 +112,7 @@ class SettingsPagesTest {
     fun everyFormerSettingIsReachableFromTheOverview() {
         open()
         val former = mapOf(
-            "Karten und Daten" to listOf("eifel", "OpenAndroMaps", "Germany-Mid", "Karte hinzufügen", "Karten holen (openandromaps.org)", "Routing-Daten"),
+            "Karten und Daten" to listOf("eifel", "OpenAndroMaps", "Germany-Mid", "Karte hinzufügen", "Karten holen (openandromaps.org)", "Offline-Routen"),
             "Navigation" to listOf("Ansagen bei der Navigation", "Test-Ansage abspielen", "Bildschirm an während Navigation"),
             "Aufzeichnung" to listOf("Bildschirm an während der Aufzeichnung"),
             "Anzeige" to listOf("Dezimal", "Grad und Minuten", "Grad, Minuten, Sekunden"),
@@ -139,6 +139,18 @@ class SettingsPagesTest {
         rule.onNodeWithText("Grad und Minuten").assertDoesNotExist()
         // Auf der Übersicht greift die Zurück-Taste des Hauptbildschirms, nicht diese.
         rule.runOnIdle { assertEquals(false, back.hasEnabledCallbacks()) }
+    }
+
+    /** Offline-Routen stehen nach Orten in der Liste, nicht nach Kachelnamen (Audit S19). */
+    @Test
+    fun routingAreasAreNamedByPlaces() {
+        open(page = SettingsPage.MAPS)
+        scrolledTo("Nordwesten: Eifel, Köln, Frankfurt, Hamburg").assertIsDisplayed()
+        scrolledTo("Geladen · 180 MB").assertIsDisplayed()
+        rule.onNodeWithText("E5_N50", substring = true).assertDoesNotExist()
+        scrolledTo("Osten: Harz, Thüringen, Dresden, Berlin").assertIsDisplayed()
+        scrolledTo("Nicht geladen").assertIsDisplayed()
+        rule.onNodeWithText("E10_N50", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -171,7 +183,7 @@ class SettingsPagesTest {
     @Test
     fun importShowsPercentAndCanBeCancelled() {
         open(base.copy(importing = true, importProgress = ImportProgress(310_000_000, 720_000_000)), SettingsPage.MAPS)
-        scrolledTo("Karte wird übernommen: 310 MB von 720 MB (43 %)").assertIsDisplayed()
+        scrolledTo("Karte wird hinzugefügt: 310 MB von 720 MB (43 %)").assertIsDisplayed()
         rule.onNodeWithText("Karte hinzufügen").assertDoesNotExist()
         scrolledTo("Abbrechen").performClick()
         assertEquals(listOf("abbrechen"), calls)
@@ -181,7 +193,7 @@ class SettingsPagesTest {
     @Test
     fun importWithoutKnownSizeShowsNoPercent() {
         open(base.copy(importing = true, importProgress = ImportProgress(310_000_000, null)), SettingsPage.MAPS)
-        scrolledTo("Karte wird übernommen: 310 MB gelesen").assertIsDisplayed()
+        scrolledTo("Karte wird hinzugefügt: 310 MB gelesen").assertIsDisplayed()
         rule.onNodeWithText("%", substring = true).assertDoesNotExist()
     }
 

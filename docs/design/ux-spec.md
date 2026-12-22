@@ -7,7 +7,7 @@ eigene Farben (außer dem Akzent, siehe §2) und eigene Motive. Die Bedienung is
 
 ## 1. Name
 
-- Sichtbarer Name überall: **TrailScout** (Launcher, Titel, „Teilen“/„Öffnen mit“: „In TrailScout übernehmen“,
+- Sichtbarer Name überall: **TrailScout** (Launcher, Titel, „Teilen“/„Öffnen mit“: „Zu TrailScout hinzufügen“,
   GPX-Kennung `creator`, Version in den Einstellungen unter „Über TrailScout“).
 - Bleibt: `applicationId` und Pakete `de.ctreitges.locuscraft`, Repo und Ordner `locus-craft` (Daten auf dem Handy,
   Update ohne Neuinstallation). Hinweise auf die fremde App Locus als Austauschpartner bleiben („GPX – für Locus …“).
@@ -27,7 +27,7 @@ Kein Dynamic Color, kein `isSystemInDarkTheme()`.
 | `background` / `surface` | `#0F1311` | Fenster, Scaffold, Statusleisten-Grund |
 | `surfaceContainerLowest` | `#0A0D0B` | — |
 | `surfaceContainerLow` | `#161B18` | — |
-| `surfaceContainer` | `#1B211D` | Karten (Ordner, Karten-Liste, Routing-Daten), untere Leisten (Status, Planer, Aufzeichnung, Koordinaten), Quellenangabe |
+| `surfaceContainer` | `#1B211D` | Karten (Ordner, Karten-Liste, Offline-Routen), untere Leisten (Status, Planer, Aufzeichnung, Koordinaten), Quellenangabe |
 | `surfaceContainerHigh` | `#252C27` | gewählte Karte, Dialoge, Standort-Hinweis über der Karte |
 | `surfaceContainerHighest` | `#2F3731` | Schalter-Spur, Fortschritts-Spur |
 | `surfaceBright` | `#353E38` | Menüs |
@@ -118,8 +118,7 @@ Material Symbols Rounded, Weight 400, Fill 0, 24 dp, aus `github.com/google/mate
 (`symbols/android/<name>/materialsymbolsrounded/<name>_24px.xml`, Apache 2.0, Lizenz in
 `assets/licenses/material-symbols-Apache-2.0.txt`). Je Symbol `res/drawable/ic_<name>.xml` mit Quellkommentar, ohne
 `android:tint` (Farbe per Compose `tint` bzw. `LocalContentColor` des Knopfs). Keine Emojis in Code und Texten
-(`IconResourcesTest`). In Knöpfen steht das Symbol dekorativ vor dem Text (`IconLabel`, 24 dp, 8 dp Abstand), in den
-drei Planer-Knöpfen darüber (`IconOverLabel`, 22 dp).
+(`IconResourcesTest`). In Knöpfen steht das Symbol dekorativ vor dem Text (`IconLabel`, 24 dp, 8 dp Abstand).
 
 | Wo | Symbole |
 |---|---|
@@ -127,7 +126,7 @@ drei Planer-Knöpfen darüber (`IconOverLabel`, 22 dp).
 | Aktivität (Bibliothek, Speichern, Profil, Planer) | Wandern `hiking` · Rad `directions_bike` |
 | Karte, Leiste und Menü | eigene Zeichen `ic_ts_*` mit festen Farben (map-screen.md §5.1), nie eingefärbt · Plus `add` · Minus `remove` · Pausiert `pause` |
 | Aufzeichnung | Pause `pause` · Weiter `play_arrow` · Stopp `stop` |
-| Planer | Punkt löschen `delete` · Fertig `check` · Mein Standort als Start `my_location` · Speichern `save` · Teilen `share` · Beenden `close` · Routing-Daten laden `download` |
+| Planer | Punkt löschen `delete` · Fertig `check` · Mein Standort als Start `my_location` · Speichern `save` · Teilen `share` · Beenden `close` · Offline-Routen laden `download` |
 | Bibliothek | Ordner `folder` · Teilen `share` · Löschen `delete` |
 | In der Nähe (Kacheln, 32 dp über dem Text) | Einkehr `restaurant` · Trinkwasser `water_drop` · Schutzhütte `home` · WC `wc` · Bus & Bahn `directions_bus` · Parkplatz `local_parking` · Aussicht `landscape` · Arzt & Apotheke `medical_services` |
 
@@ -151,7 +150,7 @@ jeden Pfadpunkt samt halber Strichstärke.
 - **Monochrom** `ic_launcher_monochrome.xml`: Berg, Stange (Strich 3) und Fahne in `#FFFFFF`, ohne Pfad.
 - `mipmap-anydpi-v26/ic_launcher.xml` und `ic_launcher_round.xml` (gleiche Ebenen), Manifest `android:icon`/`roundIcon`.
 
-### 5.3 Teilen-Ziel-Icon („In TrailScout übernehmen“)
+### 5.3 Teilen-Ziel-Icon („Zu TrailScout hinzufügen“)
 
 `mipmap-anydpi-v26/ic_share_target.xml` an `ImportActivity`: gleicher Hintergrund; Vordergrund
 `ic_share_foreground.xml` = kleinerer Berg links `M28,72 L44,46 L52,58 L57,51 L68,72 Z` (`ts_primary`) und rechts ein Pfeil

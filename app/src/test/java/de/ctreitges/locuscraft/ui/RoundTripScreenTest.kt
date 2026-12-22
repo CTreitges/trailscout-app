@@ -220,7 +220,7 @@ class RoundTripScreenTest {
     fun everyFailureNamesTheReason() {
         showRound()
         listOf(
-            RoundResult.NoFit to "Hier gibt es keine Runde in dieser Länge.",
+            RoundResult.NoFit to "Hier gibt es keine Runde mit dieser Strecke.",
             RoundResult.StartTooFar(4_300) to "Der Start ist 4,3\u00A0km vom nächsten Weg entfernt.",
             RoundResult.Failed(RouteResult.Timeout) to "Die Suche dauerte zu lange.",
             RoundResult.Failed(RouteResult.Failed("kaputt")) to "Die Runde ließ sich nicht berechnen.",
@@ -255,7 +255,7 @@ class RoundTripScreenTest {
             showRound()
             place("Suchen").performClick()
             finish()
-            assertShown("Routing-Daten fehlen")
+            assertShown("Offline-Routen fehlen")
             place("Laden").performClick()
             finish()
             assertTrue("geladen: ${bench.routing.loaded.keys}", "E0_N50" in bench.routing.loaded)
@@ -299,7 +299,7 @@ class RoundTripScreenTest {
         listOf(
             RoundResult.NoFit to "Keine andere Runde gefunden.",
             RoundResult.Failed(RouteResult.Timeout) to "Die Suche dauerte zu lange.",
-            RoundResult.Failed(RouteResult.MissingTiles(listOf("E0_N50"))) to "fehlen Routing-Daten.",
+            RoundResult.Failed(RouteResult.MissingTiles(listOf("E0_N50"))) to "fehlen Offline-Routen.",
         ).forEach { (result, text) ->
             fake.rounds += result
             place("Andere Runde").performClick()
@@ -361,7 +361,7 @@ class RoundTripScreenTest {
         fake.rounds += RoundResult.NoFit
         place("Suchen").performClick()
         finish()
-        assertShown("Hier gibt es keine Runde in dieser Länge.")
+        assertShown("Hier gibt es keine Runde mit dieser Strecke.")
         bench.works.toPlanner(bench.planner::open)
         assertAbsent("Andere Runde wird gesucht …")
         assertShown("Start antippen")

@@ -49,7 +49,7 @@ class CoordinatesUiTest {
         val jumps = mutableListOf<GeoPoint>()
         rule.setContent { CoordinateEntryScreen(coords) { jumps += it } }
         rule.onNodeWithText("Breite und Länge").performTextReplacement("N 50° 61' E 6°")
-        rule.onNodeWithText("Auf Karte zeigen").performClick()
+        rule.onNodeWithText("Auf der Karte zeigen").performClick()
         rule.onNodeWithText("Minuten müssen unter 60 sein.").assertIsDisplayed()
         assertEquals(CoordinateError.MINUTES, coords.error)
         assertTrue(coords.entering)
@@ -62,7 +62,7 @@ class CoordinatesUiTest {
         val jumps = mutableListOf<GeoPoint>()
         rule.setContent { CoordinateEntryScreen(coords) { jumps += it } }
         rule.onNodeWithText("Breite und Länge").performTextReplacement("50,38611 7,01111")
-        rule.onNodeWithText("Auf Karte zeigen").performClick()
+        rule.onNodeWithText("Auf der Karte zeigen").performClick()
         rule.waitForIdle()
         assertEquals(listOf(GeoPoint(50.38611, 7.01111)), jumps)
         assertEquals(GeoPoint(50.38611, 7.01111), coords.target)
@@ -170,7 +170,7 @@ class CoordinatesUiTest {
         rule.onNodeWithText("N 50,38611°").assertIsDisplayed()
         rule.onNodeWithText("O 7,01111°").assertIsDisplayed()
         rule.onNodeWithText("Genauigkeit ± 8 m").assertIsDisplayed()
-        rule.onNodeWithText("Achtung: Die Position ist", substring = true).assertIsDisplayed() // Messung liegt in der Vergangenheit
+        rule.onNodeWithText("Achtung: Der Standort ist", substring = true).assertIsDisplayed() // Messung liegt in der Vergangenheit
         rule.onNodeWithText("Teilen …").performClick()
         assertEquals(listOf(fix), shared)
     }

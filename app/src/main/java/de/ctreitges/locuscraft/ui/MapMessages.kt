@@ -133,7 +133,7 @@ class NoticeEffects(
 class MapMessages(private val resources: Resources, private val deletions: UndoDelete = UndoDelete()) {
     private enum class Topic { FOLLOWS, SEARCHES, SWITCHED_OFF, START, OTHER }
 
-    private class Event(val message: TsMessage, val action: NoticeAction?, val topic: Topic, val undo: Undoable? = null, val accuracyM: Float? = null) {
+    private class Event(val message: TsMessage, val action: NoticeAction?, val topic: Topic, val undo: Undoable? = null, val accuracyM: Float? = null, val start: StartNote? = null) {
         /** Stand in der Bibliothek lange genug da ([recent]); auch nach dem Drehen nicht noch einmal. */
         var over by mutableStateOf(false)
     }
@@ -193,8 +193,9 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
     }
 
     /** Hinweis zum Start einer Route ([StartHint]); null räumt nur einen früheren Hinweis dieser Art weg. */
-    fun sayStart(hint: String?) {
-        if (hint != null) event = event(TsMessageKind.INFO, hint, topic = Topic.START) else if (event?.topic == Topic.START) event = null
+    fun sayStart(hint: StartNote?) {
+        if (hint != null) event = Event(TsMessage(TsMessageKind.INFO, hint.text), action = null, Topic.START, start = hint)
+        else if (event?.topic == Topic.START) event = null
     }
 
     /** Warum „Punkt hier“ gerade keinen Punkt speichert. */
@@ -312,7 +313,10 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
             MapNotice.EVENT -> {
                 // Wer „Suche GPS“ schließt, will nicht denselben Satz gleich als Hinweis sehen.
                 if (isStanding(shown) && event?.topic == Topic.SEARCHES) closed = closed + MapNotice.SEARCHING
-                if (isStanding(shown)) event = null
+                if (isStanding(shown)) {
+                    event?.start?.closed = true
+                    event = null
+                }
                 shown.undo?.let(effects.forgetUndo)
             }
             MapNotice.RECORD_NEEDS_PRECISE -> recordNeedsPrecise = false

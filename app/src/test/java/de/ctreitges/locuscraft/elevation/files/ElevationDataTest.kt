@@ -98,7 +98,7 @@ class ElevationDataTest {
         assertEquals("Für dieses Gebiet gibt es keine Höhendaten.", data.message)
         body = ByteArray(5_000) { 65 }
         data.download("N50E006")
-        assertEquals("Die Höhendaten kamen beschädigt an. Es wurde nichts gespeichert. Bitte erneut laden.", data.message)
+        assertEquals("Die Höhendaten kamen beschädigt an. Es wurde nichts gespeichert. Lade sie noch einmal.", data.message)
         assertEquals(emptyList<String>(), data.loaded)
         assertEquals(emptyList<String>(), dir.list()!!.toList())
         assertEquals(0, redraws)
@@ -109,7 +109,7 @@ class ElevationDataTest {
         http.stop(0)
         val offline = data(online = false)
         offline.download("N50E006")
-        assertTrue(offline.message!!, offline.message!!.startsWith("Keine Verbindung zum Internet."))
+        assertTrue(offline.message!!, offline.message!!.startsWith("Keine Internetverbindung."))
         val online = data(online = true)
         online.download("N50E006")
         assertTrue(online.message!!, online.message!!.startsWith("Der Server für die Höhendaten antwortet gerade nicht."))

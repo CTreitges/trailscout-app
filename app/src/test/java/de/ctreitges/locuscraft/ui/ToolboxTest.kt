@@ -55,7 +55,7 @@ class ToolboxTest {
         onShade = { called += "Berge schattieren" },
         onRotation = { called += "Kartendrehung" },
         onLibrary = { called += "Bibliothek" },
-        onImportFile = { called += "Datei übernehmen" },
+        onImportFile = { called += "Datei hinzufügen" },
         onShareLocation = { called += "Standort teilen" },
         onHelp = { called += "Hilfe" },
         onSettings = { called += "Einstellungen" },
@@ -67,7 +67,7 @@ class ToolboxTest {
         "Planen" to listOf("Route planen", "Rundtour", "Strecke messen", "Wetter"),
         "Unterwegs" to listOf("Parkplatz", "Zurück zum Start", "Punkt auf der Karte", "Große Anzeige", "GPS & Kompass"),
         "Karte" to listOf("Karte wählen", "Wandern oder Rad", "Berge schattieren", "Kartendrehung"),
-        "Touren" to listOf("Bibliothek", "Datei übernehmen"),
+        "Touren" to listOf("Bibliothek", "Datei hinzufügen"),
         "Hilfe" to listOf("Standort teilen", "Hilfe", "Einstellungen"),
     )
 

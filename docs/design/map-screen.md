@@ -101,14 +101,14 @@ Damit ist das Menü beim Planen, Ziel und Messen mit zwei Tipps erreichbar. K11 
 | Messen | „2,4 km · Luftlinie“; Hinweis oben „Tippen: nächste Stelle“ | Rückgängig | Fertig | bleibt leer | ein Satz: gemessen wird geradeaus |
 | Punkt auf der Karte | „Punkt auf der Karte“; Hinweis oben „Schieb die Karte unter das Kreuz“; Fadenkreuz in der Kartenmitte | bleibt leer | Hier setzen | Beenden (Vorleser „Punkt setzen beenden“) | zwei Sätze Erklärung (Abschnitt 2.8) |
 
-- Die Mitte im Planer heißt kurz „Ab hier“ und „Laden“. „Mein Standort als Start“ und „Routing-Daten laden“ passen bei 200 % nicht zwischen „Rückgängig“ und „Beenden“ (gemessen). Den vollen Wortlaut sagt der Vorleser, der Grund steht in der Planzeile.
+- Die Mitte im Planer heißt kurz „Ab hier“ und „Laden“. „Mein Standort als Start“ und „Offline-Routen laden“ passen bei 200 % nicht zwischen „Rückgängig“ und „Beenden“ (gemessen). Den vollen Wortlaut sagt der Vorleser, der Grund steht in der Planzeile.
 - Fehlt noch das Ziel, wird gerechnet oder ist die Berechnung gescheitert, steht „Starten“ ausgegraut da und die Planzeile nennt den Grund.
 - Gewählter Punkt: Löschen und Verschieben lassen sich mit „Rückgängig“ zurücknehmen. Nach „Löschen“ und „Fertig“ gilt wieder „Planen“.
 - „Neues Ziel“ öffnet den Planer mit diesem Ziel, die laufende Navigation führt weiter. Erst „Starten“ ersetzt sie und fragt vorher einmal: „Laufende Navigation ersetzen?“
 - „Beenden“ im Planer fragt nur, wenn Punkte gesetzt sind (vorhandener Dialog).
 - „Andere Strecke“ sucht einen anderen Weg durch dieselben Punkte; „Rückgängig“ bringt den bisherigen zurück. Neue Punkte rechnen wieder den besten Weg. Eine gescheiterte oder abgebrochene Suche nach Strecke oder Runde ändert nichts an der gezeigten, der Grund steht darunter.
 - „Andere Runde“ bietet nie die zuletzt gezeigte an; sind alle Richtungen gezeigt, geht es von vorn los.
-- Rundtour ohne Ergebnis nennt den Grund: keine Runde in dieser Länge, Start weiter als 500 m vom nächsten Weg, Zeitlimit, fehlende Routing-Daten, Standort unbekannt. Mehr als ein Viertel doppelte Strecke gilt nicht als Runde.
+- Rundtour ohne Ergebnis nennt den Grund: keine Runde in dieser Länge, Start weiter als 500 m vom nächsten Weg, Zeitlimit, fehlende Offline-Routen, Standort unbekannt. Mehr als ein Viertel doppelte Strecke gilt nicht als Runde.
 
 ### 2.4 Vorrang und Wechsel
 
@@ -188,7 +188,7 @@ Drehen und der Wechsel der Kartenart ändern nichts daran, was gemeldet ist: „
 | „Karte folgt dir“, „Folgen aus“ | `SUCCESS` | – | nach 10 Sekunden oder beim nächsten Tipp auf Folgen |
 | „Suche GPS-Signal …“ | `INFO` | – | sobald ein Standort da ist |
 | Punkt gespeichert | `SUCCESS` | Rückgängig | „Schließen“, Aktion, nächste Meldung |
-| Schnellpunkt entfernt | `SUCCESS` | – | nach 10 Sekunden |
+| „Punkt hier“ entfernt | `SUCCESS` | – | nach 10 Sekunden |
 | Punkt hier: noch kein Standort | `INFO` | – | „Schließen“, nächste Meldung |
 | Punkt hier: Standort am Handy ausgeschaltet | `INFO` | Standort einschalten | „Schließen“, Aktion, nächste Meldung, sobald er an ist |
 | Punkt hier: nur ungenauer Standort | `INFO` | Einstellungen öffnen | „Schließen“, Aktion, nächste Meldung |
@@ -196,7 +196,7 @@ Drehen und der Wechsel der Kartenart ändern nichts daran, was gemeldet ist: „
 | Standort erklären | `INFO` | Weiter | „Schließen“ wirkt wie bisher „Später“ |
 | Standort abgelehnt | `INFO` | Einstellungen öffnen | „Schließen“ |
 | Standort am Handy ausgeschaltet | `INFO` | Standort einschalten | „Schließen“, sobald er an ist |
-| „Karte wird übernommen …“ | `INFO` | – | wenn die Übernahme fertig ist; Fehler und Meldungen mit Aktion gehen vor, danach steht sie wieder da |
+| „Karte wird hinzugefügt …“ | `INFO` | – | wenn die Übernahme fertig ist; Fehler und Meldungen mit Aktion gehen vor, danach steht sie wieder da |
 | „Für die Aufzeichnung braucht die App den genauen Standort.“ | `INFO` | Einstellungen öffnen | „Schließen“, Aktion, nächster Tipp auf „Aufzeichnen“, sobald er erlaubt ist |
 | „Nur ungefährer Standort erlaubt“ | `INFO` | Einstellungen öffnen | „Schließen“, Aktion, sobald der genaue erlaubt ist |
 | Aufzeichnung ließ sich nicht starten | `ERROR` | Abhilfe zum Problem, wenn es eine gibt | „Schließen“, Aktion, nächster Tipp auf „Aufzeichnen“ |
@@ -205,7 +205,7 @@ Drehen und der Wechsel der Kartenart ändern nichts daran, was gemeldet ist: „
 | „Ohne Abbiege-Ansagen: …“; „Rückgängig“ lässt einen inzwischen geänderten Punkt stehen | `INFO` | – | „Schließen“, nächste Meldung |
 | Teilen, Löschen oder Übernehmen gescheitert | `ERROR` | – | „Schließen“, nächste Meldung |
 
-Stehen mehrere an, gehen während einer Übernahme Fehler und Meldungen mit Aktion vor, dann kommt „Karte wird übernommen“, dann der Rest. Sonst und innerhalb dieser Gruppen gilt diese Reihenfolge: genauer Standort für die Aufzeichnung, das jüngste Ereignis, Aufzeichnung nicht gestartet, Lücke in der Aufzeichnung, Standort-Hinweis, Suche GPS, ungefährer Standort.
+Stehen mehrere an, gehen während einer Übernahme Fehler und Meldungen mit Aktion vor, dann kommt „Karte wird hinzugefügt“, dann der Rest. Sonst und innerhalb dieser Gruppen gilt diese Reihenfolge: genauer Standort für die Aufzeichnung, das jüngste Ereignis, Aufzeichnung nicht gestartet, Lücke in der Aufzeichnung, Standort-Hinweis, Suche GPS, ungefährer Standort.
 Läuft eine Aufzeichnung oder Navigation, steht „Suche GPS“ nur als Meldung da, wenn die Karte folgen soll; sonst sagen es Leiste und Abbiege-Karte schon selbst.
 Ohne Karte kommt die Position direkt vom Handy: „Punkt hier“, „Standort teilen“, „GPS & Kompass“ und „Aufzeichnen“ gehen auch dann. „Route planen“ und „Punkt auf der Karte“ sind gesperrt mit „Erst eine Karte hinzufügen.“, und Folgen meldet nichts, weil nichts folgt.
 „Punkt setzen: lange auf die Karte tippen.“ ist keine Meldung mehr. Der sichtbare Weg ist „Punkt auf der Karte“ im Menü unter „Unterwegs“; der Tipp zum langen Tippen steht dort in der aufgeklappten Zeile (Abschnitt 2.8).
@@ -263,7 +263,7 @@ Der Kopf zeigt „Menü“ und „Schließen“, bei jeder Schriftgröße in ein
 | 2 | Planen | Route planen · Rundtour · Strecke messen · Wetter |
 | 3 | Unterwegs (beim Öffnen gewählt) | Parkplatz · Punkt auf der Karte · Zurück zum Start · Große Anzeige · GPS & Kompass |
 | 4 | Karte | Karte wählen · Wandern oder Rad · Berge schattieren · Kartendrehung |
-| 5 | Touren | Bibliothek · Datei übernehmen |
+| 5 | Touren | Bibliothek · Datei hinzufügen |
 | 6 | Hilfe | Standort teilen · Hilfe · Einstellungen |
 
 Aufbau des Blatts: Höhe rund 512, Ecken oben 28. Links Gruppen, 104 breit (146 ab Schrift 150 %), je mindestens 72 hoch, Text `labelMedium` (16 sp). Rechts die Einträge der gewählten Gruppe, je mindestens 76 hoch, Symbol 32 (28 ab Schrift 150 %), Text `bodyLarge` (18 sp). Kopf „Menü“ in `titleLarge` (22 sp), rechts „Schließen“.
@@ -315,7 +315,7 @@ Regel: Funktionen von TrailScout (Menü, Gruppen, Einträge, Folgen, Aufzeichnen
 | `ic_ts_shade` | Berge schattieren | Berge mit Schattenseite |
 | `ic_ts_rotate` | Kartendrehung | Nordpfeil unter einem Bogen mit zwei Spitzen |
 | `ic_ts_library` | Bibliothek | Ordner mit Wegspur |
-| `ic_ts_import` | Datei übernehmen | Pfeil in die Ablage |
+| `ic_ts_import` | Datei hinzufügen | Pfeil in die Ablage |
 | `ic_ts_sharepos` | Standort teilen | Nadel mit Funkwellen |
 | `ic_ts_help` | Hilfe | Sprechblase mit Fragezeichen |
 | `ic_ts_settings` | Einstellungen | drei Schieberegler |
@@ -344,11 +344,11 @@ Einfarbig mit `tint` in der Textfarbe des Knopfs. „Neu“ heißt: Datei fehlt 
 | Richtung zeigen (Ziel) | eigen, dieselbe Sache wie „GPS & Kompass“ | `ic_ts_gps` | 5.1 |
 | Fertig (Planer, Messen) | Material | `ic_check` | vorhanden |
 | Löschen (gewählter Punkt) | Material | `ic_delete` | vorhanden |
-| Routing-Daten laden | Material | `ic_download` | vorhanden |
+| Offline-Routen laden | Material | `ic_download` | vorhanden |
 | Speichern, Teilen | Material | `ic_save`, `ic_share` | vorhanden |
 | Als Start | Material | `ic_trip_origin` | neu |
 | Wandern, Rad (Auswahl im Planer) | Material | `ic_hiking`, `ic_directions_bike` | vorhanden |
-| Ansagen an/aus | Material | `ic_volume_up`, `ic_volume_off` | neu |
+| Ansagen an/aus | Material | `ic_volume_up` | neu |
 | Warnung, kein GPS beim Navigieren | Material | `ic_warning` | vorhanden |
 | Angekommen | Material | `ic_flag` | vorhanden |
 | Route hierher | eigen, dieselbe Sache wie „Route planen“ | `ic_ts_route` | 5.1 |
@@ -375,7 +375,7 @@ Nummern und Buchstaben aus `inventory.md`. Jede Funktion hat genau einen Hauptpl
 | 7 | Route planen | Menü › Planen |
 | 8 | Ort suchen | Menü › Finden; im Planer zusätzlich aufgeklappt |
 | 9 | Punkt hier | Leiste rechts, ein Tipp speichert sofort; beim Planen, Ziel und Messen in der Fußreihe (2.2) |
-| 10 | Rückgängig nach Schnellpunkt | Meldung über der Leiste (2.6) |
+| 10 | Rückgängig nach „Punkt hier“ | Meldung über der Leiste (2.6) |
 | 11 | Standort teilen | Menü › Hilfe |
 | 12 | GPS & Kompass | Menü › Unterwegs |
 | 13 | Koordinaten | Menü › Finden; im Planer zusätzlich aufgeklappt |
@@ -388,7 +388,7 @@ Nummern und Buchstaben aus `inventory.md`. Jede Funktion hat genau einen Hauptpl
 | B2 | Ziel-Leiste: Als Start | Platz links |
 | B3 | Ziel-Leiste: Schließen | rechts oben im Zielkopf |
 | C1 | Planer: Start, Ziel, Zwischenpunkt setzen, Punkt wählen | Tippen auf die Karte |
-| C2 | Planer: Mein Standort als Start, Routing-Daten laden/abbrechen, Navigation starten | mittlerer Knopf der Leiste, je nach Lage einer davon (Wortlaut in 2.3) |
+| C2 | Planer: Mein Standort als Start, Offline-Routen laden/abbrechen, Navigation starten | mittlerer Knopf der Leiste, je nach Lage einer davon (Wortlaut in 2.3) |
 | C3 | Planer: Punkt löschen, Fertig | Löschen Platz rechts, Fertig Mitte; nur bei gewähltem Punkt |
 | C4 | Planer: Wandern/Rad, Speichern, Teilen (GPX/KML/KMZ) | aufgeklappte Zeile; Speichern und Teilen erst mit fertiger Route |
 | C5 | Planer: Beenden mit Rückfrage | Leiste rechts |
@@ -399,9 +399,9 @@ Nummern und Buchstaben aus `inventory.md`. Jede Funktion hat genau einen Hauptpl
 | E1 | Bibliothek: suchen, sortieren, filtern, Ordner, ein-/ausblenden, teilen, löschen | Bibliothek, unverändert |
 | E2 | Track: zeigen, folgen, bearbeiten, kopieren, teilen (auch als Bild), löschen, Höhenprofil | Track in der Bibliothek |
 | E3 | Punkt: Name, Symbol, Notiz, Ordner, Foto, teilen, Richtung im Kompass, löschen, sichtbar schalten | Punkt-Seite |
-| E4 | Datei übernehmen (GPX, KML, KMZ) | Menü › Touren |
+| E4 | Datei hinzufügen (GPX, KML, KMZ) | Menü › Touren |
 | E5 | Einstellungen: Karte wählen | Menü › Karte › Karte wählen |
-| E6 | Einstellungen: Karte hinzufügen, holen, Teilkarte löschen, Routing-Daten laden und löschen | Einstellungen › Karten und Daten |
+| E6 | Einstellungen: Karte hinzufügen, holen, Teilkarte löschen, Offline-Routen laden und löschen | Einstellungen › Karten und Daten |
 | E7 | Einstellungen: Sicherung | Einstellungen › Sicherung |
 | E8 | Einstellungen: Koordinatenformat | Einstellungen › Anzeige |
 | E9 | Einstellungen: Ansagen, Test-Ansage, Bildschirm an | Einstellungen › Navigation bzw. Aufzeichnung |

@@ -102,7 +102,7 @@ class LibraryUndoUiTest {
         rule.onNodeWithText("Noch einmal versuchen").performClick()
         rule.onNodeWithText("Nicht gespeichert").assertDoesNotExist()
         assertEquals(1, runBlocking { lib.allPoints() }.size)
-        assertTrue(message!!.startsWith("Schnellpunkt gespeichert"))
+        assertTrue(message!!.startsWith("„Punkt hier“ gespeichert"))
     }
 
     @Test

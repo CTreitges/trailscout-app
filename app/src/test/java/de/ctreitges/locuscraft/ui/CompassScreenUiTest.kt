@@ -137,13 +137,13 @@ class CompassScreenUiTest {
         rule.onNodeWithContentDescription("Tempo unbekannt").assertIsDisplayed()
         rule.onNodeWithText("Suche GPS-Signal …").assertIsDisplayed()
         // Zweites Review: auch am Ziel steht, dass die Luftlinie ab der alten Position gilt.
-        rule.onNodeWithText("Ab der letzten bekannten Position – das GPS-Signal fehlt gerade.").assertIsDisplayed()
+        rule.onNodeWithText("Ab deinem letzten bekannten Standort – das GPS-Signal fehlt gerade.").assertIsDisplayed()
     }
 
     @Test
     fun freshFixHasNoStaleNoteAtTarget() {
         show(ui())
-        rule.onNodeWithText("Ab der letzten bekannten Position", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Ab deinem letzten bekannten Standort", substring = true).assertDoesNotExist()
     }
 
     @Test

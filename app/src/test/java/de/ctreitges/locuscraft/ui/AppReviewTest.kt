@@ -165,7 +165,7 @@ class AppReviewTest {
         val coords = CoordinatesController().apply { openEntry() }
         rule.setContent { CoordinateEntryScreen(coords) {} }
         rule.onNodeWithText("Breite und Länge").performTextReplacement("abc")
-        rule.onNodeWithText("Auf Karte zeigen").performClick()
+        rule.onNodeWithText("Auf der Karte zeigen").performClick()
         rule.onNodeWithText("Unbekanntes Zeichen", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Zum Beispiel", substring = true).assertIsDisplayed()
     }

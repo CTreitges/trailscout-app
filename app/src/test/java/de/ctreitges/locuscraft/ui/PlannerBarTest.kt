@@ -328,10 +328,10 @@ class PlannerBarTest {
     fun missingDataAreLoadedAndCancelled() {
         view = ready.copy(state = PlanState.NeedTiles(listOf("E5_N50")))
         show()
-        rule.onNodeWithText("Routing-Daten fehlen (bis 450\u00A0MB je Gebiet)").assertIsDisplayed()
-        place("Routing-Daten laden").performClick()
+        rule.onNodeWithText("Offline-Routen fehlen (bis 450\u00A0MB je Gebiet)").assertIsDisplayed()
+        place("Offline-Routen laden").performClick()
         openWork()
-        rule.onNodeWithText("Für dieses Gebiet fehlen die Routing-Daten:", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Für dieses Gebiet fehlen die Offline-Routen:", substring = true).assertIsDisplayed()
         assertAbsent("E5_N50")
         openWork()
         view = view!!.copy(progress = DownloadProgress("E5_N50", 50_000_000, 200_000_000))
@@ -340,9 +340,9 @@ class PlannerBarTest {
         assertEquals(listOf("Laden [E5_N50]", "Abbrechen"), called)
         view = view!!.copy(progress = null, downloadMessage = "Kein Internet")
         rule.onNodeWithText("Kein Internet").assertIsDisplayed()
-        place("Routing-Daten laden").assertIsEnabled()
+        place("Offline-Routen laden").assertIsEnabled()
         view = ready.copy(state = PlanState.NeedTiles(listOf("E5_N50"), broken = true))
-        rule.onNodeWithText("Routing-Daten sind kaputt", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Offline-Routen sind kaputt", substring = true).assertIsDisplayed()
     }
 
     @Test

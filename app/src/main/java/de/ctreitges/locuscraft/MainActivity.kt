@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
     internal lateinit var measure: MeasureController
     internal lateinit var works: WorkSwitch
     /** „Dein Standort ist nicht aktuell …“ für jede Route, die am Standort beginnt. */
-    internal val startHint by lazy { StartHint(resources, location::lastFix, location::lastFixNanos, ::positionIsOld, messages::sayStart) }
+    internal val startHint by lazy { StartHint(resources, location::lastFix, location::lastFixNanos, ::positionIsOld, kept.startNotes, messages::sayStart) }
     internal lateinit var routeFromHere: RouteFromHere
     internal val coords = CoordinatesController(onMarked = { mapPoint.close() })
     internal val mapPoint = MapPointController(onPlace = { library.startNewPoint(it.lat, it.lon) })

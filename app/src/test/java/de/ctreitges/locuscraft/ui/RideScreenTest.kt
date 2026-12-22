@@ -70,7 +70,7 @@ class RideScreenTest {
     }
 
     private val recorded = arrayOf(
-        "Tempo in km/h", "18", "Strecke in km", "112,34", "Unterwegs in Std.", "1:05", "Höhe in m", "1500", "Bergauf in m", "321", "Uhrzeit",
+        "Tempo in km/h", "18", "Strecke in km", "112,34", "Dauer in Std.", "1:05", "Höhe in m", "1500", "Bergauf in m", "321", "Uhrzeit",
     )
 
     /** Am Lenker wischt niemand: Bei normaler Schrift steht alles ohne Scrollen da. */
@@ -161,7 +161,7 @@ class RideScreenTest {
     @Test
     fun withoutRecordingASentenceExplainsTheMissingValues() {
         showRide(1f, RecordingUi.Idle)
-        rule.onNodeWithText("Strecke, Zeit und Bergauf erscheinen, sobald du aufzeichnest.").assertIsDisplayed()
+        rule.onNodeWithText("Strecke, Dauer und Bergauf erscheinen, sobald du aufzeichnest.").assertIsDisplayed()
         rule.onNodeWithText("Bergauf in m", useUnmergedTree = true).assertDoesNotExist()
     }
 

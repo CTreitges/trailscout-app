@@ -27,7 +27,7 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.URI
 
-/** Verwaltung „Routing-Daten“: Laden, Löschen und Meldungen für den Nutzer (lokaler Testserver statt brouter.de). */
+/** Verwaltung „Offline-Routen“: Laden, Löschen und Meldungen für den Nutzer (lokaler Testserver statt brouter.de). */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
 class RoutingDataTest {
@@ -70,7 +70,7 @@ class RoutingDataTest {
         data.download("E5_N50")
         assertEquals(mapOf("E5_N50" to 300_000L), data.loaded)
         assertNull(data.progress)
-        assertEquals("Routing-Daten „Nordwesten: Eifel, Köln, Frankfurt, Hamburg“ geladen (300 KB).", data.message)
+        assertEquals("Offline-Routen „Nordwesten: Eifel, Köln, Frankfurt, Hamburg“ geladen (300 KB).", data.message)
     }
 
     /** Planer (M2a Teil 3): Ergebnis je Download für das Laden mehrerer Kacheln; alte Meldung lässt sich vergessen. */
@@ -96,7 +96,7 @@ class RoutingDataTest {
         data.delete("E5_N50")
         assertEquals(emptyMap<String, Long>(), data.loaded)
         assertEquals(emptyList<String>(), dir.list()!!.toList())
-        assertEquals("Routing-Daten „Nordwesten: Eifel, Köln, Frankfurt, Hamburg“ gelöscht (300 KB frei).", data.message)
+        assertEquals("Offline-Routen „Nordwesten: Eifel, Köln, Frankfurt, Hamburg“ gelöscht (300 KB frei).", data.message)
     }
 
     @Test
@@ -104,7 +104,7 @@ class RoutingDataTest {
         val data = manager(tmp.newFolder("seg"))
         data.download("W30_N30")
         assertEquals(emptyMap<String, Long>(), data.loaded)
-        assertEquals("Für dieses Gebiet gibt es keine Routing-Daten.", data.message)
+        assertEquals("Für dieses Gebiet gibt es keine Offline-Routen.", data.message)
     }
 
     @Test
@@ -119,7 +119,7 @@ class RoutingDataTest {
         )
         data.download("E5_N50")
         assertNull(data.progress)
-        assertEquals("Der Server hat unerwartet geantwortet. Es wurde nichts gespeichert. Bitte später erneut laden.", data.message)
+        assertEquals("Der Server hat unerwartet geantwortet. Es wurde nichts gespeichert. Versuche es später noch einmal.", data.message)
     }
 
     /** Downloader gegen einen Port, an dem niemand lauscht: Verbindung kommt nicht zustande. */
@@ -134,8 +134,8 @@ class RoutingDataTest {
         }
     }
 
-    private val noInternet = "Keine Verbindung zum Internet. Bitte WLAN oder mobile Daten einschalten und erneut laden."
-    private val serverDown = "Der Server für die Routing-Daten antwortet gerade nicht. Es wurde nichts gespeichert. Bitte später erneut laden."
+    private val noInternet = "Keine Internetverbindung. Schalte WLAN oder mobile Daten ein und lade noch einmal."
+    private val serverDown = "Der Server für die Offline-Routen antwortet gerade nicht. Es wurde nichts gespeichert. Versuche es später noch einmal."
 
     @Test
     fun unreachableServerWithWorkingNetworkIsNotNoInternet() { // TS-INTERNET

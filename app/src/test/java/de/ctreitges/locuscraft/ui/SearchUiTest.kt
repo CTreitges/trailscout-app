@@ -102,7 +102,7 @@ class SearchUiTest {
         rule.onNodeWithText("Ort, Adresse oder Koordinaten").performTextReplacement(" a b ")
         searchOnline()
         // /code-review PR #24: Zahl aus SearchQuery.MIN_CHARS, und Leerzeichen zählen nicht — das sagt der Text jetzt.
-        rule.onNodeWithText("Bitte mindestens 3 Zeichen (ohne Leerzeichen) eingeben.").assertIsDisplayed()
+        rule.onNodeWithText("Gib mindestens 3 Zeichen ein, Leerzeichen zählen nicht.").assertIsDisplayed()
         assertTrue(sent.isEmpty())
         search.edit("abc")
         assertEquals("Tippen nimmt den Hinweis weg", SearchStatus.IDLE, search.status)

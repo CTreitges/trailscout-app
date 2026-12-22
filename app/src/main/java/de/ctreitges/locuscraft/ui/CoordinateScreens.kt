@@ -202,11 +202,13 @@ internal fun settleHeldTarget(coords: CoordinatesController, planner: PlannerCon
     }
 }
 
-/** Räumt den Hinweis auf einen alten oder ungenauen Start weg, sobald keine Route mehr dort beginnt ([StartHint.settle]). */
+/** Der Hinweis auf einen alten oder ungenauen Start geht und kommt mit der Route, die dort beginnt ([StartHint.settle]). */
 @Composable
 internal fun SettleStartHint(hint: StartHint, planner: PlannerController, round: RoundTripController) {
-    val starts = arrayOf(planner.routeStart, round.searchStart)
-    LaunchedEffect(hint.start, *starts) { hint.settle(*starts) }
+    val waiting = planner.routeStart
+    val start = round.searchStart ?: waiting
+    val canUndo = planner.canUndo
+    LaunchedEffect(hint.current, start, waiting, canUndo) { hint.settle(start, waiting, canUndo) }
 }
 
 /** Ziel-Leiste mit Planer; null ohne markiertes Ziel. [onUsed] nach der Übernahme in den Planer. */

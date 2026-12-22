@@ -229,7 +229,7 @@ class MapMessagesTest {
 
     private fun tapPointHere() = rule.runOnIdle { messages.sayPointHere(LocationState.pointHere(access, fix, locationOn)) }
 
-    /** „Bitte kurz warten“ hilft bei ausgeschaltetem Standort nie und verdeckte den Knopf (Prüfer TF-SHELL2, R2). */
+    /** „Warte kurz“ hilft bei ausgeschaltetem Standort nie und verdeckte den Knopf (Prüfer TF-SHELL2, R2). */
     @Test
     fun pointHereWithLocationSwitchedOffLeadsToTheSwitch() {
         locationOn = false
@@ -278,7 +278,7 @@ class MapMessagesTest {
     fun importingStaysUntilDone() = inEveryState {
         conditions = conditions.copy(importing = true)
         waitSeconds(60)
-        assertShown("Karte wird übernommen …")
+        assertShown("Karte wird hinzugefügt …")
         conditions = conditions.copy(importing = false)
     }
 

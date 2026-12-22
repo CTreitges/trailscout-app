@@ -1,6 +1,10 @@
 package de.ctreitges.locuscraft.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -36,14 +40,15 @@ class RouteStartTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private val bench = WorkBench()
+    private var bench by mutableStateOf(WorkBench())
     private val here = WorkBench.HERE
     private val place = WorkBench.PLACE
     private val a = GeoPoint(50.34, 6.95)
     private val b = GeoPoint(50.35, 6.95)
     private val oldText = "Dein Standort ist nicht aktuell. Die Route beginnt dort, wo du zuletzt warst (${LocationShare.time(WorkBench.FIX_TIME)} Uhr)."
 
-    private fun show() = rule.setContent { bench.Screen() }
+    /** Nach dem Drehen baut sich wie in der App alles neu auf. */
+    private fun show() = rule.setContent { key(bench) { bench.Screen() } }
     private fun tap(text: String) = rule.onNodeWithText(text).performScrollTo().performClick()
     private fun inBar(text: String) = rule.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(hasTestTag(MAP_BAR_TAG))).performClick()
     private fun count(text: String): Int {
@@ -412,5 +417,119 @@ class RouteStartTest {
         rule.onNodeWithText("Neue Route").performClick()
         rule.waitForIdle()
         assertEquals(listOf(here, place), bench.planner.plan.points)
+    }
+
+    private fun rotate() {
+        rule.runOnIdle { bench = bench.rotated() }
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun afterRotatingTheHintStillGoesWithItsRoute() {
+        startHereOld()
+        rotate()
+        assertEquals("gleicher Start", 1, count(oldText))
+        goneAfter("ohne Route") { bench.planner.close() }
+    }
+
+    @Test
+    fun afterRotatingTheHintGoesWithAnotherStart() {
+        startHereOld()
+        rotate()
+        goneAfter("anderer Start") { bench.planner.useAsStart(a) }
+    }
+
+    /** Gedreht und weitergegangen: Mit dem Ziel beginnt die Route immer noch an der alten Stelle. */
+    @Test
+    fun afterRotatingAKeptOldStartKeepsItsHint() {
+        startHereOld()
+        rotate()
+        bench.fixTime = WorkBench.FIX_TIME + 600_000
+        rule.runOnIdle { bench.here = b }
+        routeHereFromTheBar()
+        assertEquals(listOf(here, place), bench.planner.plan.points)
+        assertEquals(1, count(oldText))
+    }
+
+    /** Eine gefundene Runde ist nach dem Drehen ein Plan mit demselben Start. */
+    @Test
+    fun afterRotatingTheHintOfARoundGoesWithTheRound() {
+        show()
+        bench.old = true
+        rule.runOnIdle {
+            bench.calculator.rounds += sampleRound(here, 9_400, 0)
+            bench.round.open()
+            bench.round.search()
+            bench.finish()
+        }
+        rotate()
+        assertEquals("Runde beginnt dort", 1, count(oldText))
+        goneAfter("Runde zu") { bench.planner.close() }
+    }
+
+    /** Drehen bricht die Suche ab und führt zur Auswahl zurück: Es gibt noch keine Route. */
+    @Test
+    fun rotatingWhileTheRoundIsSearchedTakesTheHintAway() {
+        show()
+        bench.old = true
+        rule.runOnIdle {
+            bench.round.open()
+            bench.round.search()
+        }
+        assertEquals("Vorbedingung", 1, count(oldText))
+        rotate()
+        assertEquals(RoundState.Choosing, bench.round.state)
+        assertEquals("ohne Route", 0, count("Dein Standort ist"))
+    }
+
+    @Test
+    fun theHintComesBackWhenUndoBringsTheOldStartBack() {
+        startHereOld()
+        rule.runOnIdle {
+            bench.planner.tap(a)
+            bench.finish()
+        }
+        goneAfter("umgekehrt") { bench.planner.reverse() }
+        rule.runOnIdle { bench.planner.undo() }
+        assertEquals("nach „Umkehren“", 1, count(oldText))
+        assertEquals("wieder am alten Start", here, start())
+        goneAfter("anderer Start") { bench.planner.useAsStart(b) }
+        rule.runOnIdle { bench.planner.undo() }
+        assertEquals("nach „Als Start“", 1, count(oldText))
+    }
+
+    /** Ist der Planer zu, gehört der Satz zu nichts mehr, auch wenn später eine Route genau dort beginnt. */
+    @Test
+    fun aClosedPlannerForgetsTheHint() {
+        startHereOld()
+        goneAfter("ohne Route") { bench.planner.close() }
+        goneAfter("gespeicherte Route") { bench.openInPlanner(listOf(here, b)) }
+    }
+
+    private fun closeHint() = rule.runOnIdle {
+        val shown = checkNotNull(bench.shown).apply { ready = true }
+        bench.messages.close(shown, NoticeConditions(), NoticeEffects())
+    }
+
+    @Test
+    fun aClosedHintDoesNotComeBackForTheSameRoute() {
+        startHereOld()
+        closeHint()
+        assertEquals("geschlossen", 0, count(oldText))
+        rotate()
+        assertEquals("gedreht", 0, count(oldText))
+        routeHereFromTheBar()
+        assertEquals(listOf(here, place), bench.planner.plan.points)
+        assertEquals("Ziel dazu", 0, count(oldText))
+        rule.runOnIdle { bench.planner.reverse() }
+        rule.waitForIdle()
+        rule.runOnIdle { bench.planner.undo() }
+        assertEquals("Rückgängig", 0, count(oldText))
+        rule.runOnIdle { bench.planner.close() }
+        rule.runOnIdle {
+            bench.planner.open()
+            bench.planner.actions({ bench.here }, bench.startHint).onUseLocation()
+        }
+        assertEquals("neue Route sagt es wieder", 1, count(oldText))
     }
 }

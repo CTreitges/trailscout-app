@@ -78,7 +78,7 @@ fun HelpTopic.page(): HelpPage = when (this) {
         notes = listOf(
             plain(R.string.help_map_needle1, R.string.shell_rotation_north),
             plain(R.string.help_map_needle2, R.string.shell_rotation_course),
-            plain(R.string.help_map_needle3, R.string.shell_rotation_view),
+            plain(R.string.help_map_needle3, R.string.shell_rotation_view, R.string.shell_rotation_course),
             plain(R.string.help_map_needle4),
             plain(R.string.help_map_needle5),
             step(R.drawable.ic_ts_follow_off, R.string.help_map_n1),
@@ -129,6 +129,8 @@ fun HelpTopic.page(): HelpPage = when (this) {
             plain(R.string.help_rec_5, R.string.form_recording_rename, R.string.save_continue, R.string.save_discard),
             step(R.drawable.ic_ts_library, R.string.help_rec_6, R.string.shell_menu, R.string.shell_group_tours, R.string.library_open),
         ),
+        notesTitle = R.string.ride_title,
+        notes = listOf(step(R.drawable.ic_ts_bigview, R.string.wire2_rec_ride, R.string.shell_menu, R.string.shell_group_go, R.string.ride_title)),
         trouble = listOf(plain(R.string.help_rec_t1), plain(R.string.help_rec_t2, R.string.rec_action_resume), plain(R.string.help_rec_t3)),
     )
     HelpTopic.PLANNING -> HelpPage(
@@ -163,7 +165,7 @@ fun HelpTopic.page(): HelpPage = when (this) {
             plain(R.string.help_guide_5, R.string.import_button, R.string.library_open),
             step(
                 R.drawable.ic_ts_backstart, R.string.help_guide_6,
-                R.string.shell_menu, R.string.shell_group_go, R.string.help_name_back_start, R.string.nav_stop,
+                R.string.shell_menu, R.string.shell_group_go, R.string.help_name_back_start, R.string.panel_nav_stop,
             ),
         ),
         numbered = false,
@@ -180,12 +182,12 @@ fun HelpTopic.page(): HelpPage = when (this) {
                 R.drawable.ic_ts_search, R.string.help_find_1,
                 R.string.shell_menu, R.string.shell_group_find, R.string.search_open, R.string.search_go,
             ),
-            plain(R.string.help_find_2, R.string.help_name_search_online),
-            plain(R.string.help_find_3, R.string.panel_route_here),
-            step(R.drawable.ic_ts_nearby, R.string.help_find_4, R.string.shell_menu, R.string.shell_group_find, R.string.help_name_nearby),
+            plain(R.string.help_find_2, R.string.find_online),
+            plain(R.string.help_find_3, R.string.find_show, R.string.find_route),
+            step(R.drawable.ic_ts_nearby, R.string.help_find_4, R.string.shell_menu, R.string.shell_group_find, R.string.find_nearby),
             step(R.drawable.ic_ts_coords, R.string.help_find_5, R.string.shell_menu, R.string.shell_group_find, R.string.coordinates_open),
         ),
-        trouble = listOf(plain(R.string.help_find_t1), plain(R.string.help_find_t2), plain(R.string.help_find_t3, R.string.help_name_nearby)),
+        trouble = listOf(plain(R.string.help_find_t1), plain(R.string.help_find_t2), plain(R.string.help_find_t3, R.string.find_nearby)),
     )
     HelpTopic.POINTS -> HelpPage(
         title = R.string.help_point_title,
@@ -252,6 +254,13 @@ fun HelpTopic.page(): HelpPage = when (this) {
             plain(R.string.help_net_6),
         ),
         numbered = false,
+        notesTitle = R.string.wire2_net_title,
+        notes = listOf(
+            plain(R.string.wire2_net_maps),
+            plain(R.string.wire2_net_routes),
+            plain(R.string.wire2_net_heights),
+            plain(R.string.wire2_net_ip),
+        ),
         trouble = listOf(plain(R.string.help_net_t1), plain(R.string.help_net_t2), plain(R.string.help_net_t3)),
     )
     HelpTopic.TROUBLE -> HelpPage(
@@ -265,7 +274,11 @@ fun HelpTopic.page(): HelpPage = when (this) {
             plain(R.string.help_fix_6),
         ),
         numbered = false,
-        trouble = listOf(plain(R.string.help_fix_t1), plain(R.string.help_fix_t2)),
+        trouble = listOf(
+            plain(R.string.help_fix_t1),
+            plain(R.string.help_fix_t2),
+            plain(R.string.wire2_fix_t3, R.string.quick_point_undo, R.string.base_message_close),
+        ),
     )
 }
 
