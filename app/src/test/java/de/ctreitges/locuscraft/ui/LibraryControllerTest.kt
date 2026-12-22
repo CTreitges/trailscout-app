@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -225,6 +226,68 @@ class LibraryControllerTest {
         assertEquals("Formular", "", folderInForm())
         controller.quickPoints.add(50.3, 6.9)
         assertNull("Punkt hier", folderOfNewest())
+    }
+
+    // --- Ausgeblendete Ordner ---
+
+    private suspend fun onMap() = lib.observeMapPoints().first().map { it.name }
+
+    private suspend fun saveNew(name: String, folder: String) {
+        val edit = PointEdit(PointRules.newPoint(50.3, 6.9, name, 9), isNew = true)
+        controller.savePoint(edit, PointRules.form(edit.point, folder))
+    }
+
+    @Test
+    fun aNewPointIsOnTheMapEvenIfItsUsualFolderIsHidden() = runBlocking {
+        lib.insertFolder(FolderEntity(name = "Meine Punkte", visible = false))
+        assertEquals("Formular", "", folderInForm())
+        saveNew("Bank", folderInForm())
+        assertEquals(listOf("Bank"), onMap())
+
+        controller.quickPoints.add(50.3, 6.9)
+        assertNull("Punkt hier", folderOfNewest())
+        assertEquals(2, onMap().size)
+    }
+
+    /** Wer den Ordner selbst wählt, behält ihn. „Einblenden“ zeigt genau diesen Ordner und ändert sonst nichts. */
+    @Test
+    fun showingTheFolderAtTheMessageBringsThePointToTheMap() = runBlocking {
+        val mosel = lib.insertFolder(FolderEntity(name = "Mosel", visible = false))
+        lib.insertFolder(FolderEntity(name = "Ahr", visible = false))
+        lib.insertFolder(FolderEntity(name = "Eifel"))
+        saveNew("Bank", "Mosel")
+        assertEquals(context.getString(R.string.point_saved_hidden, "Bank", "Mosel"), message)
+        assertEquals("die App blendet nie von selbst ein", emptyList<String>(), onMap())
+        val before = lib.data.value
+
+        controller.undo(checkNotNull(button) { "kein Knopf an der Meldung" })
+
+        assertEquals(listOf("Bank"), onMap())
+        val expected = before.copy(folders = before.folders.map { if (it.id == mosel) it.copy(visible = true) else it })
+        assertEquals("nur dieser Ordner ändert sich", expected, lib.data.value)
+    }
+
+    @Test
+    fun aFolderThatCannotBeShownIsReported() = runBlocking {
+        lib.insertFolder(FolderEntity(name = "Mosel", visible = false))
+        saveNew("Bank", "Mosel")
+        val show = checkNotNull(button) { "kein Knopf an der Meldung" }
+        lib.writeError = full
+
+        controller.undo(show)
+
+        assertEquals(context.getString(R.string.lib_change_failed), message)
+        assertEquals("Knopf zum Wiederholen", NoticeAction.SHOW_FOLDER, button?.action)
+        assertEquals(emptyList<Throwable>(), crashes)
+        assertEquals(emptyList<String>(), onMap())
+    }
+
+    @Test
+    fun aPointInAVisibleFolderNeedsNoButton() = runBlocking {
+        lib.insertFolder(FolderEntity(name = "Eifel"))
+        saveNew("Bank", "Eifel")
+        assertEquals(context.getString(R.string.point_saved, "Bank"), message)
+        assertNull(button)
     }
 
     @Test

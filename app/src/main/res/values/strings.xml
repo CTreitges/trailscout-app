@@ -556,7 +556,6 @@
     <string name="shell_rotation_north">Norden oben</string>
     <string name="shell_rotation_course">Gehrichtung oben</string>
     <string name="shell_rotation_view">Blickrichtung oben</string>
-    <string name="shell_add_map">Karte hinzufügen …</string>
     <string name="shell_follow">Mein Standort</string>
     <string name="shell_follow_off">Folgen aus</string>
     <string name="shell_follow_on">Karte folgt</string>
@@ -1164,4 +1163,17 @@
 
     <!-- Verdrahtung: „?“ auf den Bildschirmen (TF-WIRE) -->
     <string name="wire_help_online">Was geht dabei ins Internet?</string>
+
+    <!-- Punkt in einem ausgeblendeten Ordner (TF-POINTSHOW) -->
+    <string name="show_folder">Einblenden</string>
+    <string name="show_folder_done">Ordner „%1$s“ ist eingeblendet.</string>
+
+    <!-- Ausgeblendetes erkennen, vom Punkt zur Karte (TF-POINTVIS) -->
+    <string name="vis_hidden">Ausgeblendet</string>
+    <string name="vis_point_folder_hidden">Dieser Ordner ist ausgeblendet. Der Punkt wird auf der Karte fehlen.</string>
+    <string name="vis_shown_both">„%1$s“ und der Ordner „%2$s“ sind eingeblendet.</string>
+    <string name="vis_ask_title">Einblenden?</string>
+    <string name="vis_ask_item">„%1$s“ ist ausgeblendet. Beim Einblenden erscheint nur „%1$s“ auf der Karte.</string>
+    <string name="vis_ask_folder_alone">Der Ordner „%1$s“ ist ausgeblendet. Beim Einblenden erscheint nur „%2$s“ auf der Karte.</string>
+    <string name="vis_ask_folder">Der Ordner „%1$s“ ist ausgeblendet. Beim Einblenden erscheint „%2$s“ auf der Karte. Aus dem Ordner erscheinen außerdem: %3$s</string>
 </resources>

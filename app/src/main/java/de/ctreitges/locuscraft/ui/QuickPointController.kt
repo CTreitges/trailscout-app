@@ -84,16 +84,11 @@ class QuickPointController(
             folders = folders,
             fallback = context.getString(R.string.point_folder_default),
         )
-        val folderId = lib.folderFor(folderName)
+        // Gerade eben ausgeblendet: lieber ohne Ordner und auf der Karte. Den Ordner hat hier niemand gewählt, und an der
+        // Meldung bleibt so immer Platz für „Rückgängig“.
+        val folderId = lib.folderFor(folderName)?.takeIf { lib.folder(it)?.visible != false }
         val saved = point.copy(folderId = folderId).let { it.copy(id = lib.insertPoint(it)) }
-        // Review PR #33: landet er in einem ausgeblendeten Ordner, sagt die Meldung das (wie beim Punkt-Bildschirm).
-        val folder = folderId?.let { lib.folder(it) }
-        val message = if (folder != null && !folder.visible) {
-            context.getString(R.string.point_saved_hidden, point.name, folder.name)
-        } else {
-            context.getString(R.string.quick_point_saved, point.name)
-        }
-        last = QuickPoint(saved, message).also(onUndoable)
+        last = QuickPoint(saved, context.getString(R.string.quick_point_saved, point.name)).also(onUndoable)
     }
 
     /** Punkt [pointId] wurde bearbeitet und gespeichert: Er gehört jetzt dem Nutzer, „Rückgängig“ ist vorbei. */

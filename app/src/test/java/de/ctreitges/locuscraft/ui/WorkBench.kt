@@ -160,7 +160,7 @@ internal class WorkBench(
     val coords = CoordinatesController(onMarked = { mapPoint.close() })
     val works = WorkSwitch(planner, round, measure, mapPoint, coords)
     val routeFromHere = RouteFromHere(planner, works, startHint)
-    val parking = ParkingController(context.resources, CoroutineScope(Dispatchers.Unconfined), ParkingSpot(context), FakeParkingPoints())
+    val parking = ParkingController(context.resources, CoroutineScope(Dispatchers.Unconfined), ParkingSpot(context), FakeParkingPoints(), onHidden = {})
     private val direct = CoroutineScope(Dispatchers.Unconfined)
     val search = SearchController(
         direct, { SearchResult.Hits(emptyList()) }, io = Dispatchers.Unconfined,

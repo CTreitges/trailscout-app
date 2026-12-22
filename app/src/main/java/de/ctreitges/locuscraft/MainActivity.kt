@@ -12,6 +12,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
@@ -89,6 +90,7 @@ import de.ctreitges.locuscraft.ui.UnseenFinish
 import de.ctreitges.locuscraft.ui.VoiceTestController
 import de.ctreitges.locuscraft.ui.mapCovers
 import de.ctreitges.locuscraft.ui.MapCovers
+import de.ctreitges.locuscraft.ui.Screen
 import de.ctreitges.locuscraft.ui.settings.SettingsPage
 import de.ctreitges.locuscraft.ui.WeatherController
 import de.ctreitges.locuscraft.ui.WeatherSpot
@@ -132,6 +134,15 @@ class MainActivity : ComponentActivity() {
 
     /** Seite, mit der die Einstellungen als Nächstes aufgehen; null = Übersicht. */
     internal var settingsPage: SettingsPage? = null
+
+    // Context7: Activity Result API — registerForActivityResult an der Activity: Das Ergebnis kommt auch an, wenn sie beim
+    // Drehen neu entsteht, während die Dateiauswahl offen ist.
+    private val pickMap = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            maps.import(uri)
+            openMapSettings() // aus den Einstellungen heraus ist die Seite schon offen
+        }
+    }
     internal lateinit var planner: PlannerController
     internal lateinit var round: RoundTripController
     internal lateinit var measure: MeasureController
@@ -211,6 +222,7 @@ class MainActivity : ComponentActivity() {
             this, lifecycleScope, lib,
             quickUndo = kept.quickUndo,
             onUndoable = messages::say,
+            onShowPoint = ::showPointOnMap,
             onMessage = { messages.say(it) },
             mapImage = { region -> maps.active?.takeIf { it.kind == mapEngine.kind }?.let { mapEngine.image(it, region) } },
         )
@@ -394,6 +406,12 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    /** Stelle eines Punkts zeigen, gleich, welcher Bildschirm gerade über der Karte liegt. */
+    private fun showPointOnMap(spot: GeoPoint) {
+        covers.showMap()
+        camera.jumpTo(spot, MapCamera.POINT_ZOOM)
+    }
+
     /** Track (und seinen Ordner) sichtbar machen und auf der Karte ganz ins Bild holen. */
     internal fun showTrackOnMap(track: TrackEntity) {
         lifecycleScope.launch {
@@ -412,6 +430,20 @@ class MainActivity : ComponentActivity() {
             coords.showFound(spot.position, getString(R.string.elevation_spot, LiveFormat.distance(spot.distanceM), spot.altitudeM.roundToInt()))
             camera.jumpTo(spot.position)
         }
+    }
+
+    /**
+     * „Karte hinzufügen“ in „Karte wählen“ und in den Einstellungen: Dateiauswahl, danach „Karten und Daten“ mit dem
+     * Fortschritt. Läuft schon eine Übernahme, gleich dorthin: Eine zweite nähme [MapManager.import] nicht an.
+     */
+    internal fun addMap() {
+        if (maps.importing) openMapSettings() else pickMap.launch(arrayOf("*/*"))
+    }
+
+    /** „Karten und Daten“ öffnen, nicht die Übersicht der Einstellungen. */
+    internal fun openMapSettings() {
+        settingsPage = SettingsPage.MAPS
+        library.screen = Screen.SETTINGS
     }
 
     /**

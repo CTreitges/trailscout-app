@@ -76,6 +76,16 @@ abstract class LibraryDao {
         showFolderOfTrack(trackId)
     }
 
+    @Query("UPDATE folder SET visible = 1 WHERE id = (SELECT folderId FROM point WHERE id = :pointId)")
+    abstract suspend fun showFolderOfPoint(pointId: Long)
+
+    /** Wie [showTrack] für einen Punkt; die anderen Punkte des Ordners behalten ihr eigenes Auge. */
+    @Transaction
+    open suspend fun showPoint(pointId: Long) {
+        setPointVisible(pointId, true)
+        showFolderOfPoint(pointId)
+    }
+
     @Query("SELECT * FROM point WHERE id = :pointId")
     abstract suspend fun point(pointId: Long): PointEntity?
 

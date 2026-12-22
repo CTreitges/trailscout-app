@@ -39,9 +39,9 @@ internal class LabelPaint(color: String, density: Float, halo: Boolean) {
 
 /**
  * Eigene Punkte auf der Mapsforge-Karte wie bei MapLibre (PointLayer): Symbol mittig auf der Stelle, Name darunter;
- * beides bleibt beim Drehen aufrecht. Symbole dürfen sich überdecken; Namen, die sich mit schon gezeichneten Namen
- * überschneiden, entfallen (MapLibre textOptional). Fast deckungsgleiche Symbole (gleiche Viertel-Symbol-Zelle der
- * Welt, [IconCells]) zeichnet die Ebene nur einmal — sieht gleich aus, und die Liste der gezeichneten Punkte gilt für die
+ * beides bleibt beim Drehen aufrecht. Symbole dürfen sich überdecken, das neueste liegt oben; von Namen, die sich
+ * überschneiden, bleibt der des neuesten Punkts (die anderen entfallen, MapLibre textOptional). Fast deckungsgleiche Symbole (gleiche Viertel-Symbol-Zelle der
+ * Welt, [IconCells]) zeichnet die Ebene nur einmal, und zwar den neuesten Punkt — sieht gleich aus, und die Liste der gezeichneten Punkte gilt für die
  * ganze Zoomstufe: 4 000 Punkte kosten dann je Bild nur noch die sichtbaren Vertreter.
  */
 internal class PointOverlay(
@@ -55,6 +55,7 @@ internal class PointOverlay(
         var labelWidth = -1f
     }
 
+    /** Punkte nach Id, der neueste zuletzt (LibraryDao.observeMapPoints). */
     @Volatile
     var items: List<Item> = emptyList()
         set(value) {
@@ -106,7 +107,7 @@ internal class PointOverlay(
         val labels = IntArray(iconCount)
         val widths = FloatArray(iconCount)
         var labelCount = 0
-        for (k in 0 until iconCount) {
+        for (k in iconCount - 1 downTo 0) { // der neueste zuerst: Sein Name hat Vorrang
             val item = items[icons[k]]
             if (item.name.isEmpty()) continue
             if (item.labelWidth < 0) item.labelWidth = label.fill.measureText(item.name)
@@ -135,7 +136,7 @@ internal class PointOverlay(
         val cell = iconSizePx / 4.0 / frame.mapSize
         val xs = DoubleArray(items.size) { items[it].x }
         val ys = DoubleArray(items.size) { items[it].y }
-        return IconCells.firstPerCell(xs, ys, cell).also { cellsByZoom[frame.zoom] = it }
+        return IconCells.lastPerCell(xs, ys, cell).also { cellsByZoom[frame.zoom] = it }
     }
 
     /**

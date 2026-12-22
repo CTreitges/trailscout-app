@@ -22,6 +22,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.library.FolderEntity
+import de.ctreitges.locuscraft.library.PointEntity
 import de.ctreitges.locuscraft.location.FixState
 import de.ctreitges.locuscraft.location.LocationAccess
 import de.ctreitges.locuscraft.location.LocationBanner
@@ -36,6 +38,7 @@ import de.ctreitges.locuscraft.ui.components.SUCCESS_MESSAGE_MS
 import de.ctreitges.locuscraft.ui.components.TsMessage
 import de.ctreitges.locuscraft.ui.components.TsMessageKind
 import de.ctreitges.locuscraft.ui.library.DeletedItem
+import de.ctreitges.locuscraft.ui.library.HiddenPoint
 import de.ctreitges.locuscraft.ui.library.TAP_PAUSE_MS
 import de.ctreitges.locuscraft.ui.library.UndoDelete
 import de.ctreitges.locuscraft.ui.library.Undoable
@@ -47,11 +50,12 @@ import kotlin.math.abs
  * Was auf der Karte gemeldet werden kann, in der Reihenfolge des Vorrangs (map-screen.md §2.6). Fehler und alles mit Knopf
  * gehen [IMPORTING] trotzdem vor ([MapMessages.pick]).
  */
-enum class MapNotice { IMPORTING, RECORD_NEEDS_PRECISE, EVENT, NOT_STARTED, GAP, EXPLAIN, DENIED, LOCATION_OFF, SEARCHING, APPROXIMATE }
+enum class MapNotice { IMPORTING, RECORD_NEEDS_PRECISE, EVENT, NOT_STARTED, GAP, EXPLAIN, DENIED, LOCATION_OFF, HIDDEN, SEARCHING, APPROXIMATE }
 
 /** Der eine Knopf neben „Schließen“. */
 enum class NoticeAction(@param:StringRes val label: Int) {
     UNDO(R.string.quick_point_undo),
+    SHOW_FOLDER(R.string.show_folder),
     ALLOW_LOCATION(R.string.location_continue),
     APP_SETTINGS(R.string.location_open_settings),
     LOCATION_SETTINGS(R.string.rec_action_location_on),
@@ -77,7 +81,7 @@ data class NoticeConditions(
  * darüber trifft nie den Knopf der neuen. Darum bei jedem Erscheinen ein neues Objekt.
  */
 sealed class Shown {
-    /** Der Vorgang, den „Rückgängig“ an dieser Meldung zurücknimmt. */
+    /** Der Vorgang, den der Knopf dieser Meldung trifft („Rückgängig“, „Einblenden“). */
     abstract val undo: Undoable?
     var ready by mutableStateOf(false)
         internal set
@@ -104,8 +108,8 @@ class ShownNotice(
     internal val source: Any? = null,
 ) : Shown()
 
-/** Meldung in der Bibliothek: Text, bei „Rückgängig“ mit dem Vorgang. */
-class RecentMessage(val text: String, override val undo: Undoable? = null) : Shown()
+/** Meldung in der Bibliothek und der Suche: Text, mit Knopf auch der Vorgang dazu; [source] wie bei [ShownNotice]. */
+class RecentMessage(val text: String, override val undo: Undoable? = null, internal val source: Any? = null) : Shown()
 
 /** Was Schließen und Knopf außerhalb der Meldungen bewirken (Activity). */
 class NoticeEffects(
@@ -134,17 +138,24 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
     private enum class Topic { FOLLOWS, SEARCHES, SWITCHED_OFF, START, OTHER }
 
     private class Event(val message: TsMessage, val action: NoticeAction?, val topic: Topic, val undo: Undoable? = null, val accuracyM: Float? = null, val start: StartNote? = null) {
-        /** Stand in der Bibliothek lange genug da ([recent]); auch nach dem Drehen nicht noch einmal. */
+        /** Stand lange genug da ([Expiry]); auch nach dem Drehen nicht noch einmal. */
         var over by mutableStateOf(false)
     }
 
     private var event by mutableStateOf<Event?>(null)
 
+    /**
+     * „ist ausgeblendet“ ([HiddenPoint]) steht, bis der Nutzer es schließt, einblendet oder es nicht mehr stimmt
+     * ([onLibraryChanged]). Frisch gemeldet ist es zugleich das [event] und steht vorn. Danach, als [MapNotice.HIDDEN],
+     * geht alles vor, was der Nutzer wissen oder tun muss; ist das weg, ist es wieder da.
+     */
+    private var hidden by mutableStateOf<Event?>(null)
+
     /** Zuletzt gezeigtes Gelöschtes; bleibt dasselbe Objekt, solange es dasselbe ist. */
     private var deletion: Event? = null
 
-    /** Was jetzt zu melden ist: das jüngste Ereignis, sonst wartendes Gelöschtes. */
-    private val current: Event? get() = event ?: waitingDeletion()
+    /** Was jetzt als Ereignis zu melden ist: das jüngste, sonst Gelöschtes, denn dessen „Rückgängig“ läuft ab. */
+    private val current: Event? get() = event?.takeUnless { it === hidden && it.over } ?: waitingDeletion()
 
     private var closed by mutableStateOf(emptySet<MapNotice>())
     private var closedGap by mutableStateOf<RecordingGap?>(null)
@@ -152,13 +163,14 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
     /** „Aufzeichnen“ ging nicht, weil nur der ungefähre Standort erlaubt ist. */
     var recordNeedsPrecise by mutableStateOf(false)
 
-    /** Meldung mit „Rückgängig“ zu genau diesem Vorgang. */
+    /** Meldung mit dem Knopf zu genau diesem Vorgang. */
     fun say(done: Undoable) {
         event = if (done is DeletedItem) null else undoEvent(done)
+        if (done is HiddenPoint) hidden = event
     }
 
     private fun undoEvent(done: Undoable) =
-        Event(TsMessage(TsMessageKind.SUCCESS, done.message, resources.getString(NoticeAction.UNDO.label)), NoticeAction.UNDO, Topic.OTHER, done)
+        Event(TsMessage(MessageKinds.of(resources, done.message), done.message, resources.getString(done.action.label)), done.action, Topic.OTHER, done)
 
     private fun waitingDeletion(): Event? {
         val item = deletions.waiting.firstOrNull() ?: return null
@@ -174,8 +186,8 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
             event = null
             return
         }
-        // Der Start-Hinweis geht mit seiner Route, nicht mit dieser Meldung.
-        val before = event?.message?.text?.takeIf { keepStanding && event?.topic != Topic.START }
+        // Der Start-Hinweis geht mit seiner Route, „ausgeblendet“ kommt von selbst wieder.
+        val before = event?.message?.text?.takeIf { keepStanding && event?.topic != Topic.START && event !== hidden }
         event = event(MessageKinds.of(resources, text), listOfNotNull(before, text).joinToString("\n"), action)
     }
 
@@ -229,6 +241,13 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
         if (access == LocationAccess.PRECISE) recordNeedsPrecise = false
     }
 
+    /** Ordner oder Punkte haben gewechselt: „ist ausgeblendet“ geht weg, sobald es nicht mehr stimmt (eingeblendet, gelöscht, verschoben). */
+    fun onLibraryChanged(folders: List<FolderEntity>, points: List<PointEntity>) {
+        val about = hidden?.undo as? HiddenPoint ?: return
+        val stillTrue = folders.any { it.id == about.folderId && !it.visible } && points.any { it.id == about.pointId && it.folderId == about.folderId }
+        if (!stillTrue) leave(about)
+    }
+
     fun active(conditions: NoticeConditions): Set<MapNotice> = buildSet {
         if (conditions.importing) add(MapNotice.IMPORTING)
         if (recordNeedsPrecise) add(MapNotice.RECORD_NEEDS_PRECISE)
@@ -241,6 +260,7 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
             LocationBanner.OFF -> add(MapNotice.LOCATION_OFF)
             LocationBanner.NONE -> Unit
         }
+        if (hidden != null && hidden !== current) add(MapNotice.HIDDEN)
         val searching = conditions.status == LocationStatus.SEARCHING
         if (searching && (conditions.follow == FollowState.SEARCHING || !conditions.running)) add(MapNotice.SEARCHING)
         if (conditions.status == LocationStatus.APPROXIMATE) add(MapNotice.APPROXIMATE)
@@ -256,20 +276,24 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
         MapNotice.EVENT -> current?.let { it.action != null || it.message.kind == TsMessageKind.ERROR } == true
         MapNotice.RECORD_NEEDS_PRECISE, MapNotice.NOT_STARTED, MapNotice.EXPLAIN, MapNotice.DENIED, MapNotice.LOCATION_OFF,
         MapNotice.APPROXIMATE -> true
-        MapNotice.IMPORTING, MapNotice.GAP, MapNotice.SEARCHING -> false
+        MapNotice.IMPORTING, MapNotice.GAP, MapNotice.HIDDEN, MapNotice.SEARCHING -> false
     }
 
     /** Die sichtbare Meldung; sie bleibt dasselbe Objekt, solange sich an ihr nichts ändert. */
     @Composable
     fun shown(conditions: NoticeConditions): ShownNotice? {
+        Expiry(event?.takeIf { it === hidden })
         val active = active(conditions)
         // Hinweise, deren Grund weg ist, dürfen beim nächsten Mal wieder erscheinen. Bei „Suche GPS“ zählt nur das fehlende
         // GPS: Folgen und Aufzeichnung sind nach dem Drehen kurz noch nicht bekannt.
         val reasons = if (conditions.status == LocationStatus.SEARCHING) active + MapNotice.SEARCHING else active
         LaunchedEffect(reasons) { closed = closed intersect reasons }
         val notice = pick(active) ?: return null
-        val current = current
-        if (notice == MapNotice.EVENT) return remember(current) { current?.let { ShownNotice(notice, it.message, it.action, undo = it.undo, source = it) } }
+        if (notice == MapNotice.EVENT || notice == MapNotice.HIDDEN) {
+            // Rückt „ausgeblendet“ nach seiner Zeit nach hinten und steht trotzdem noch da, bleibt es dasselbe Objekt: Der Knopf ruht nicht neu.
+            val event = if (notice == MapNotice.EVENT) current else hidden
+            return remember(event) { event?.let { ShownNotice(notice, it.message, it.action, undo = it.undo, source = it) } }
+        }
         val action = when (notice) {
             MapNotice.RECORD_NEEDS_PRECISE, MapNotice.DENIED, MapNotice.APPROXIMATE -> NoticeAction.APP_SETTINGS
             MapNotice.EXPLAIN -> NoticeAction.ALLOW_LOCATION
@@ -297,6 +321,7 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
         MapNotice.EXPLAIN -> stringResource(R.string.location_explain)
         MapNotice.DENIED -> stringResource(R.string.location_denied)
         MapNotice.LOCATION_OFF -> stringResource(R.string.rec_location_off_banner)
+        MapNotice.HIDDEN -> hidden?.message?.text.orEmpty()
         MapNotice.SEARCHING -> stringResource(R.string.location_searching)
         MapNotice.APPROXIMATE -> stringResource(R.string.location_approximate)
     }
@@ -310,13 +335,8 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
     fun close(shown: ShownNotice, conditions: NoticeConditions, effects: NoticeEffects) {
         if (!shown.takesTap()) return
         when (shown.notice) {
-            MapNotice.EVENT -> {
-                // Wer „Suche GPS“ schließt, will nicht denselben Satz gleich als Hinweis sehen.
-                if (isStanding(shown) && event?.topic == Topic.SEARCHES) closed = closed + MapNotice.SEARCHING
-                if (isStanding(shown)) {
-                    event?.start?.closed = true
-                    event = null
-                }
+            MapNotice.EVENT, MapNotice.HIDDEN -> {
+                closeEvent(shown.source)
                 shown.undo?.let(effects.forgetUndo)
             }
             MapNotice.RECORD_NEEDS_PRECISE -> recordNeedsPrecise = false
@@ -325,6 +345,16 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
             MapNotice.EXPLAIN, MapNotice.DENIED, MapNotice.LOCATION_OFF -> effects.dismissBanner()
             MapNotice.IMPORTING, MapNotice.SEARCHING, MapNotice.APPROXIMATE -> closed = closed + shown.notice
         }
+    }
+
+    /** „Schließen“ an einem Ereignis, gleich auf welchem Bildschirm; steht inzwischen ein anderes da, passiert nichts. */
+    internal fun closeEvent(source: Any?) {
+        if (source != null && hidden === source) hidden = null
+        val closing = event?.takeIf { it === source } ?: return
+        // Wer „Suche GPS“ schließt, will nicht denselben Satz gleich als Hinweis sehen.
+        if (closing.topic == Topic.SEARCHES) closed = closed + MapNotice.SEARCHING
+        closing.start?.closed = true
+        event = null
     }
 
     /** Der Knopf der Meldung. Standort-Hinweise bleiben, bis der Standort erlaubt bzw. eingeschaltet ist. */
@@ -338,13 +368,13 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
             NoticeAction.APP_SETTINGS -> effects.openAppSettings()
             NoticeAction.LOCATION_SETTINGS -> effects.openLocationSettings()
             NoticeAction.SAVE_ANYWAY -> effects.savePointAnyway((shown.source as? Event)?.accuracyM)
-            NoticeAction.UNDO, null -> Unit
+            NoticeAction.UNDO, NoticeAction.SHOW_FOLDER, null -> Unit // haben ihren Vorgang, siehe oben
         }
     }
 
     private fun isStanding(shown: ShownNotice) = event != null && event === shown.source
 
-    /** „Rückgängig“ an der sichtbaren Meldung, auf der Karte wie in der Bibliothek; [takeBack] nimmt den Vorgang zurück. */
+    /** Knopf der sichtbaren Meldung zu ihrem Vorgang, auf der Karte wie in der Bibliothek; [takeBack] führt ihn aus. */
     fun undo(shown: Shown?, takeBack: (Undoable) -> Unit) {
         val done = shown?.takeIf { it.takesTap() }?.undo ?: return
         leave(done)
@@ -354,19 +384,26 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
     /** „Rückgängig“ getippt oder Frist vorbei: Die Meldung zu [done] geht weg. Gelöschtes meldet sich, bis es nicht mehr wartet. */
     fun leave(done: Undoable) {
         if (event?.undo === done) event = null
+        if (hidden?.undo === done) hidden = null
     }
 
-    /** Für die Bibliothek: Dort steht jedes Ereignis nur eine Weile, danach wartendes Gelöschtes. */
     @Composable
-    fun recent(): RecentMessage? {
-        val latest = event
-        LaunchedEffect(latest) {
-            if (latest == null) return@LaunchedEffect
-            delay(SUCCESS_MESSAGE_MS)
-            latest.over = true
-        }
-        val shown = latest?.takeUnless { it.over } ?: waitingDeletion()
-        return remember(shown) { shown?.let { RecentMessage(it.message.text, it.undo) } }
+    private fun Expiry(latest: Event?) = LaunchedEffect(latest) {
+        if (latest == null) return@LaunchedEffect
+        delay(SUCCESS_MESSAGE_MS)
+        latest.over = true
+    }
+
+    /**
+     * Für Bibliothek, Suche und Parkplatz: Dort steht jedes Ereignis nur eine Weile, danach Gelöschtes, dann „ausgeblendet“.
+     * [aboveTheMap]: Seite über der Karte ([FindFrame]); „Rückgängig“ mit seiner Frist wartet dort, bis die Karte oder die Bibliothek zu sehen ist.
+     */
+    @Composable
+    fun recent(aboveTheMap: Boolean = false): RecentMessage? {
+        Expiry(event)
+        val shown = listOfNotNull(event?.takeUnless { it.over }, waitingDeletion(), hidden)
+            .firstOrNull { !aboveTheMap || it.undo == null || it.undo is HiddenPoint }
+        return remember(shown) { shown?.let { RecentMessage(it.message.text, it.undo, source = it) } }
     }
 
     private companion object {

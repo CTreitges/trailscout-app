@@ -12,6 +12,7 @@ import de.ctreitges.locuscraft.compass.TargetKind
 import de.ctreitges.locuscraft.points.ParkingRules
 import de.ctreitges.locuscraft.points.ParkingSpot
 import de.ctreitges.locuscraft.track.GeoPoint
+import de.ctreitges.locuscraft.ui.FindFrame
 import de.ctreitges.locuscraft.ui.HelpScreen
 import de.ctreitges.locuscraft.ui.ParkingActions
 import de.ctreitges.locuscraft.ui.ParkingController
@@ -19,6 +20,7 @@ import de.ctreitges.locuscraft.ui.ParkingHere
 import de.ctreitges.locuscraft.ui.ParkingScreen
 import de.ctreitges.locuscraft.ui.RoomParkingPoints
 import de.ctreitges.locuscraft.ui.ScreenOverlay
+import de.ctreitges.locuscraft.ui.closeLibraryMessage
 import de.ctreitges.locuscraft.ui.currentMillis
 import de.ctreitges.locuscraft.ui.routeToCar
 
@@ -28,8 +30,15 @@ internal fun MainActivity.ParkingOverlay(padding: PaddingValues, requestLocation
     if (!parking.isOpen) return
     currentMillis() // zeichnet jede Sekunde neu und liest dabei die nächste Messung
     val fix = location.lastFix()
+    val saved = messages.recent(aboveTheMap = true)
     Box(if (compass.isOpen || help.isOpen) Modifier.clearAndSetSemantics {} else Modifier) {
-        ScreenOverlay {
+        FindFrame(
+            saved,
+            Modifier.padding(padding),
+            covered = compass.isOpen || help.isOpen || ride.isOpen,
+            onDismiss = { closeLibraryMessage(library, messages, saved) },
+            onAction = { messages.undo(saved, library::undo) },
+        ) {
             ParkingScreen(
                 parking = parking,
                 here = ParkingHere(
@@ -50,7 +59,6 @@ internal fun MainActivity.ParkingOverlay(padding: PaddingValues, requestLocation
                     onOpenAppSettings = location::openAppSettings,
                     onLocationSettings = location::openLocationSettings,
                 ),
-                modifier = Modifier.padding(padding),
             )
         }
     }
@@ -63,4 +71,4 @@ internal fun MainActivity.HelpOverlay(padding: PaddingValues, navigating: Boolea
     ScreenOverlay { HelpScreen(help, navigating = navigating, modifier = Modifier.padding(padding)) }
 }
 
-internal fun MainActivity.newParking() = ParkingController(resources, lifecycleScope, ParkingSpot(this), RoomParkingPoints(lib))
+internal fun MainActivity.newParking() = ParkingController(resources, lifecycleScope, ParkingSpot(this), RoomParkingPoints(lib), onHidden = messages::say)

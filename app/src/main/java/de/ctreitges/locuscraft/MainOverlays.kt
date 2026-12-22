@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -80,9 +81,6 @@ internal fun MainActivity.MainOverlays(
     requestLocation: () -> Unit,
 ) {
     val activity = this
-    val pickMap = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { maps.import(it) }
-    }
     val pickGeoFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { openImport(it) }
     }
@@ -103,6 +101,9 @@ internal fun MainActivity.MainOverlays(
     val allPoints = readPoints.orEmpty()
     val pointEdit = library.pointEdit
     val recent = messages.recent()
+    LaunchedEffect(readFolders, readPoints) {
+        messages.onLibraryChanged(readFolders ?: return@LaunchedEffect, readPoints ?: return@LaunchedEffect)
+    }
     // Der Kompass liegt über allem; was darunter eingehängt bleibt (Formulare behalten ihre Eingaben),
     // sehen Vorleser nicht (Review PR #29).
     Box(if (compass.isOpen || help.isOpen) Modifier.clearAndSetSemantics {} else Modifier) {
@@ -130,6 +131,12 @@ internal fun MainActivity.MainOverlays(
                             null
                         } else {
                             { form, f -> library.share(ExportTarget.Point(PointRules.apply(pointEdit.point, form, null)), f) }
+                        },
+                        isHiddenFolder = { Library.isHiddenFolder(it, folders) },
+                        onShowOnMap = if (pointEdit.isNew) {
+                            null
+                        } else {
+                            { form -> if (form == null) library.showOnMap.goToPoint(pointEdit.point.id) else library.savePoint(pointEdit, form, show = true) }
                         },
                         onCompass = { name ->
                             val p = pointEdit.point
@@ -206,7 +213,12 @@ internal fun MainActivity.MainOverlays(
         } else if (weather.isOpen) {
             ScreenOverlay { WeatherScreen(weather, here = ::weatherSpot, visible = appVisible, modifier = Modifier.padding(padding)) }
         } else if (search.open || nearby.isOpen) {
-            FindOverlay(padding, saved = recent?.takeIf { it.undo == null }, requestLocation)
+            FindOverlay(
+                padding,
+                saved = messages.recent(aboveTheMap = true),
+                covered = compass.isOpen || help.isOpen || ride.isOpen,
+                requestLocation,
+            )
         } else if (library.screen == Screen.LIBRARY && library.trackImage != null) {
             ScreenOverlay {
                 library.trackImage?.let { state ->
@@ -277,7 +289,7 @@ internal fun MainActivity.MainOverlays(
                     actions = SettingsActions(
                         onBack = { library.screen = Screen.MAP },
                         onSelectMap = maps::select,
-                        onAddMap = { pickMap.launch(arrayOf("*/*")) },
+                        onAddMap = ::addMap,
                         routing = RoutingDataActions(routing::download, routing::cancel, routing::delete),
                         onBackup = { pickBackupFolder.launch(null) },
                         onSettings = ::changeSettings,

@@ -29,19 +29,20 @@ class LabelGrid(private val cellPx: Double = 128.0) {
 
 /**
  * Fast deckungsgleiche Symbole nur einmal zeichnen: je Rasterzelle ([cell] in Weltkoordinaten, z. B. ein Viertel
- * Symbol bei der Zoomstufe) bleibt der erste Punkt in Listenreihenfolge. Das Raster hängt an der Welt, nicht am
- * Bildschirm — beim Schwenken wechselt das gezeichnete Symbol nicht, und das Ergebnis gilt für die ganze Zoomstufe.
+ * Symbol bei der Zoomstufe) bleibt der letzte Punkt der Liste, also der neueste: Wer gerade einen gesetzt hat, sucht ihn.
+ * Das Raster hängt an der Welt, nicht am Bildschirm — beim Schwenken wechselt das gezeichnete Symbol nicht, und das
+ * Ergebnis gilt für die ganze Zoomstufe.
  */
 object IconCells {
     /** Indizes der Punkte ([xs], [ys] Weltkoordinaten 0…1), die gezeichnet werden, aufsteigend. */
-    fun firstPerCell(xs: DoubleArray, ys: DoubleArray, cell: Double): IntArray {
+    fun lastPerCell(xs: DoubleArray, ys: DoubleArray, cell: Double): IntArray {
         val taken = HashSet<Long>()
         val out = IntArray(xs.size)
-        var n = 0
-        for (i in xs.indices) {
+        var from = xs.size
+        for (i in xs.indices.reversed()) {
             val key = (floor(xs[i] / cell).toLong() shl 32) xor (floor(ys[i] / cell).toLong() and 0xffffffffL)
-            if (taken.add(key)) out[n++] = i
+            if (taken.add(key)) out[--from] = i
         }
-        return out.copyOf(n)
+        return out.copyOfRange(from, xs.size)
     }
 }

@@ -113,6 +113,8 @@ class MapCamera(
     companion object {
         const val CAMERA_PADDING_DP = 48
         const val CAMERA_ANIMATION_MS = 600
+        /** Eigener Punkt: näher als [JUMP_ZOOM], sonst verdeckt ein neuerer Punkt wenige Meter daneben sein Symbol (PointOverlay). */
+        const val POINT_ZOOM = 18.0
         const val JUMP_ZOOM = 16.0 // einzelner Punkt bzw. eingegebene Koordinaten: Wegebene
     }
 }

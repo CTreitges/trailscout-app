@@ -21,10 +21,10 @@ internal fun LibraryMessageTouch(
     }
 }
 
-/** „Schließen“ an der Meldung der Bibliothek; wirkt erst, wenn [MessageTouch] die Knöpfe freigegeben hat. */
+/** „Schließen“ an der Meldung der Bibliothek und der Suche ([FindFrame]); wirkt erst, wenn [MessageTouch] die Knöpfe freigegeben hat. */
 internal fun closeLibraryMessage(library: LibraryController, messages: MapMessages, recent: RecentMessage?) {
     if (recent?.takesTap() != true) return
-    val done = recent.undo ?: return messages.say(null)
+    val done = recent.undo ?: return messages.closeEvent(recent.source)
     messages.leave(done)
     library.forgetUndo(done)
 }

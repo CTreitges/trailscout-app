@@ -13,17 +13,23 @@ import de.ctreitges.locuscraft.ui.NearbyActions
 import de.ctreitges.locuscraft.ui.NearbyScreen
 import de.ctreitges.locuscraft.ui.PlaceActions
 import de.ctreitges.locuscraft.ui.RecentMessage
-import de.ctreitges.locuscraft.ui.Screen
 import de.ctreitges.locuscraft.ui.SearchScreen
+import de.ctreitges.locuscraft.ui.closeLibraryMessage
 import de.ctreitges.locuscraft.ui.label
 import de.ctreitges.locuscraft.ui.routeToPlace
 import java.io.File
 
 /** Finden: „In der Nähe“ liegt über der Suche; Zurück führt dorthin, wo man die Art angetippt hat. */
 @Composable
-internal fun MainActivity.FindOverlay(padding: PaddingValues, saved: RecentMessage?, requestLocation: () -> Unit) {
+internal fun MainActivity.FindOverlay(padding: PaddingValues, saved: RecentMessage?, covered: Boolean, requestLocation: () -> Unit) {
     val places = PlaceActions(onShow = ::showFound, onRoute = ::routeToFound, onSave = ::saveFound)
-    FindFrame(saved, Modifier.padding(padding)) {
+    FindFrame(
+        saved,
+        Modifier.padding(padding),
+        covered,
+        onDismiss = { closeLibraryMessage(library, messages, saved) },
+        onAction = { messages.undo(saved, library::undo) },
+    ) {
         if (nearby.isOpen) {
             NearbyScreen(
                 nearby = nearby,
@@ -33,7 +39,7 @@ internal fun MainActivity.FindOverlay(padding: PaddingValues, saved: RecentMessa
                     onAllowLocation = requestLocation,
                     onOpenSettings = {
                         closeFind()
-                        library.screen = Screen.SETTINGS
+                        openMapSettings()
                     },
                 ),
             )

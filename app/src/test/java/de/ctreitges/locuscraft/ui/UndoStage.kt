@@ -4,9 +4,12 @@ import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -33,13 +36,16 @@ class UndoStage(val lib: MemoryLibraryDao) {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val undo = UndoDelete()
     private var activity = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-    private val messages = MapMessages(context.resources, undo)
+    val messages = MapMessages(context.resources, undo)
     private val quickUndo = QuickUndo()
     var library by mutableStateOf(newLibrary())
         private set
 
     /** Ein anderer Bildschirm liegt über der Meldung. */
     var covered by mutableStateOf(false)
+
+    /** Die Suche liegt über der Karte; ihre Meldung steht unter der Trefferliste. */
+    var searching by mutableStateOf(false)
 
     /** false = ein Menü, Dialog oder eine andere App liegt davor (Robolectric nimmt dem Fenster den Fokus nicht selbst). */
     var focused by mutableStateOf(true)
@@ -74,6 +80,7 @@ class UndoStage(val lib: MemoryLibraryDao) {
             MapNotice.EXPLAIN -> conditions.copy(banner = LocationBanner.EXPLAIN)
             MapNotice.DENIED -> conditions.copy(banner = LocationBanner.DENIED)
             MapNotice.LOCATION_OFF -> conditions.copy(banner = LocationBanner.OFF)
+            MapNotice.HIDDEN -> error("entsteht nur beim Speichern in einen ausgeblendeten Ordner")
             MapNotice.SEARCHING -> conditions.copy(status = LocationStatus.SEARCHING)
             MapNotice.APPROXIMATE -> conditions.copy(status = LocationStatus.APPROXIMATE)
         }
@@ -102,9 +109,12 @@ class UndoStage(val lib: MemoryLibraryDao) {
         val window = object : WindowInfo {
             override val isWindowFocused get() = focused
         }
+        val folders by remember { lib.observeFolders() }.collectAsState(null)
+        val points by remember { lib.observePoints() }.collectAsState(null)
+        LaunchedEffect(folders, points) { messages.onLibraryChanged(folders ?: return@LaunchedEffect, points ?: return@LaunchedEffect) }
         CompositionLocalProvider(LocalWindowInfo provides window) {
             Box {
-                if (map) Map() else Library()
+                if (searching) Search() else if (map) Map() else Library()
                 LibraryDialogs(library, onStorage = {})
             }
         }
@@ -115,8 +125,22 @@ class UndoStage(val lib: MemoryLibraryDao) {
         val recent = messages.recent()
         val place = rememberMessagePlace()
         MessageTouch(recent, place, uncovered = !covered && !library.showsNotice, onUndoOver = ::over)
-        val actions = library.actions({}, {}, onUndo = { messages.undo(recent, library::undo) })
+        val actions = library.actions(
+            {}, {},
+            onUndo = { messages.undo(recent, library::undo) },
+            onDismissStatus = { closeLibraryMessage(library, messages, recent) },
+        )
         LibraryScreen(emptyList(), emptyMap(), recent?.text, actions, Modifier.messagePlace(place), ui = library.ui, undo = recent?.undo)
+    }
+
+    @Composable
+    private fun Search() {
+        val saved = messages.recent(aboveTheMap = true)
+        FindFrame(
+            saved,
+            onDismiss = { closeLibraryMessage(library, messages, saved) },
+            onAction = { messages.undo(saved, library::undo) },
+        ) {}
     }
 
     @Composable

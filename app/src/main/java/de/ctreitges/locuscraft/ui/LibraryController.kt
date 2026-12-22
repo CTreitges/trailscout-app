@@ -30,7 +30,9 @@ import de.ctreitges.locuscraft.track.ElevationProfile
 import de.ctreitges.locuscraft.track.GeoPoint
 import de.ctreitges.locuscraft.track.ProfilePoint
 import de.ctreitges.locuscraft.ui.library.DeletedItem
+import de.ctreitges.locuscraft.ui.library.HiddenPoint
 import de.ctreitges.locuscraft.ui.library.LibraryUiState
+import de.ctreitges.locuscraft.ui.library.ShowOnMap
 import de.ctreitges.locuscraft.ui.library.TrackValues
 import de.ctreitges.locuscraft.ui.library.UndoDelete
 import de.ctreitges.locuscraft.ui.library.Undoable
@@ -49,7 +51,7 @@ import java.io.IOException
 
 /**
  * Punkte und Bibliothek: welcher Bildschirm offen ist, welcher Punkt bearbeitet wird, und die Datenbank-Aktionen dazu.
- * Rückmeldungen („Punkt gespeichert: …“) gehen an [onMessage], solche mit „Rückgängig“ samt ihrem Vorgang an [onUndoable].
+ * Rückmeldungen („Punkt gespeichert: …“) gehen an [onMessage], solche mit Knopf („Rückgängig“, „Einblenden“) samt ihrem Vorgang an [onUndoable].
  */
 class LibraryController(
     private val context: Context,
@@ -61,6 +63,8 @@ class LibraryController(
     quickUndo: QuickUndo = QuickUndo(),
     /** null = Meldung ohne Knopf, nur ihr Text an [onMessage]. */
     private val onUndoable: ((Undoable) -> Unit)? = null,
+    /** Karte an der Stelle eines Punkts zeigen. */
+    private val onShowPoint: (GeoPoint) -> Unit = {},
     private val onMessage: (String) -> Unit,
 ) {
     var screen by mutableStateOf(Screen.MAP)
@@ -101,6 +105,16 @@ class LibraryController(
 
     /** „Punkt hier“ mit Rückgängig (F25), eigener Baustein. */
     val quickPoints = QuickPointController(context, scope, lib, onUndoable = ::announce, undo = quickUndo, onMessage = onMessage)
+
+    /** „Auf der Karte zeigen“ am Punkt und die Rückfrage „Einblenden?“, eigener Baustein. */
+    val showOnMap = ShowOnMap(
+        scope, lib,
+        onGo = { spot ->
+            cancelPointEdit()
+            onShowPoint(spot)
+        },
+        onFailed = { onMessage(context.getString(R.string.lib_change_failed)) },
+    )
 
     fun startNewPoint(lat: Double, lon: Double, name: String? = null) {
         val now = System.currentTimeMillis()
@@ -171,6 +185,7 @@ class LibraryController(
         trackEdit?.let { out.putLong(KEY_TRACK_EDIT, it.id) }
         ui.save(out)
         quickPoints.saveState(out)
+        showOnMap.saveState(out)
     }
 
     fun restoreState(state: Bundle?) {
@@ -185,6 +200,7 @@ class LibraryController(
         )
         ui.restore(state)
         quickPoints.restoreState(state)
+        showOnMap.restoreState(state)
         // Eingaben im Formular stellt rememberSaveable wieder her; hier nur, welcher Track offen war.
         if (state.containsKey(KEY_TRACK_EDIT)) {
             val id = state.getLong(KEY_TRACK_EDIT)
@@ -239,8 +255,8 @@ class LibraryController(
         saveFailed = false
     }
 
-    /** Änderung ohne Formular (löschen, kopieren, ein-/ausblenden): Bei einem Fehler sagt eine Meldung, dass nichts geschah. */
-    private fun change(block: suspend () -> Unit) {
+    /** Änderung ohne Formular (löschen, kopieren, ein-/ausblenden): Bei einem Fehler sagt eine Meldung ([onFailed]), dass nichts geschah. */
+    private fun change(onFailed: (String) -> Unit = { onMessage(it) }, block: suspend () -> Unit) {
         scope.launch {
             try {
                 block()
@@ -248,7 +264,7 @@ class LibraryController(
                 throw e
             } catch (e: Exception) { // Speicher voll, Datenbank
                 Log.w(TAG, "Nicht geändert", e)
-                onMessage(context.getString(R.string.lib_change_failed))
+                onFailed(context.getString(R.string.lib_change_failed))
             }
         }
     }
@@ -260,23 +276,23 @@ class LibraryController(
         onMessage(if (copyId != null) context.getString(R.string.track_copied, name) else context.getString(R.string.track_gone))
     }
 
-    fun savePoint(edit: PointEdit, form: PointForm) = store {
+    /** Mit [show] danach „Auf der Karte zeigen“. */
+    fun savePoint(edit: PointEdit, form: PointForm, show: Boolean = false) = store {
         val folderId = lib.folderFor(form.folder)
         val point = PointRules.apply(edit.point, form, folderId)
-        if (edit.isNew) lib.insertPoint(point) else lib.updatePoint(point)
+        val id = if (edit.isNew) lib.insertPoint(point) else point.id.also { lib.updatePoint(point) }
         quickPoints.onEdited(point.id)
         pointEdit = null
         photo.hint = null
         // Foto ersetzt oder entfernt: das alte erst nach dem Speichern löschen.
         edit.savedPhoto?.takeIf { it != point.photo }?.let(::dropPhoto)
         val folder = folderId?.let { lib.folder(it) }
-        onMessage(
-            if (folder != null && !folder.visible) {
-                context.getString(R.string.point_saved_hidden, point.name, folder.name)
-            } else {
-                context.getString(R.string.point_saved, point.name)
-            },
-        )
+        if (folder != null && !folder.visible) {
+            announce(HiddenPoint(folder.id, id, context.getString(R.string.point_saved_hidden, point.name, folder.name)))
+        } else {
+            onMessage(context.getString(R.string.point_saved, point.name))
+        }
+        if (show) showOnMap.goToPoint(id)
     }
 
     /** Punkt löschen, mit „Rückgängig“; sein gespeichertes Foto bleibt so lange liegen, ein gerade neu gewähltes geht sofort. */
@@ -308,14 +324,28 @@ class LibraryController(
     /** Lässt sich [done] noch zurücknehmen? */
     fun canUndo(done: Undoable): Boolean = when (done) {
         is DeletedItem -> done in undoDelete.waiting
+        is HiddenPoint -> true
         else -> done === quickPoints.last
     }
 
-    /** „Rückgängig“ an der Meldung zu [done]; ist der Vorgang inzwischen erledigt oder abgelaufen, passiert nichts. */
+    /** Knopf an der Meldung zu [done], also „Rückgängig“ oder „Einblenden“; ist der Vorgang inzwischen erledigt oder abgelaufen, passiert nichts. */
     fun undo(done: Undoable) {
         when (done) {
             is DeletedItem -> if (undoDelete.take(done)) putBack(done)
             is QuickPoint -> quickPoints.undo(done)
+            is HiddenPoint -> showFolder(done)
+        }
+    }
+
+    /** Nur auf Wunsch des Nutzers: Die App blendet einen Ordner nie von selbst ein. Scheitert es, steht „Einblenden“ auch an der Fehlermeldung. */
+    private fun showFolder(of: HiddenPoint) = change(onFailed = { announce(HiddenPoint(of.folderId, of.pointId, it)) }) {
+        val point = lib.point(of.pointId)
+        lib.showPoint(of.pointId)
+        lib.folder(of.folderId)?.let {
+            onMessage(
+                if (point?.visible == false) context.getString(R.string.vis_shown_both, point.name, it.name)
+                else context.getString(R.string.show_folder_done, it.name),
+            )
         }
     }
 
@@ -331,7 +361,7 @@ class LibraryController(
     val undoFailed: DeletedItem? get() = undoDelete.failed.firstOrNull()
 
     /** Ein Hinweis aus LibraryDialogs liegt über der Meldung. */
-    val showsNotice: Boolean get() = saveFailed || undoFailed != null || quickPoints.failed != null
+    val showsNotice: Boolean get() = saveFailed || undoFailed != null || quickPoints.failed != null || showOnMap.question != null
 
     /** Die eine Angabe, ob die Meldung in der Bibliothek zu sehen ist: Die Seite zeigt sie, und kein Hinweis liegt davor. */
     val messageStands: Boolean get() = ui.messageShown && !showsNotice
@@ -453,8 +483,8 @@ class LibraryController(
     ) = LibraryActions(
         onBack = { screen = Screen.MAP },
         onFolderVisible = { f, v -> change { lib.setFolderVisible(f.id, v) } },
-        onTrackVisible = { t, v -> change { lib.setTrackVisible(t.id, v) } },
-        onPointVisible = { p, v -> change { lib.setPointVisible(p.id, v) } },
+        onTrackVisible = { t, v -> if (v) showOnMap.showTrack(t.id) else change { lib.setTrackVisible(t.id, false) } },
+        onPointVisible = { p, v -> if (v) showOnMap.showPoint(p.id) else change { lib.setPointVisible(p.id, false) } },
         onShowTrack = { t ->
             showMap()
             onShowTrack(t)

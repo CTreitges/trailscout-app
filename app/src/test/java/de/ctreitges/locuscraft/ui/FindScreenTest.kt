@@ -2,6 +2,9 @@ package de.ctreitges.locuscraft.ui
 
 import android.content.Context
 import android.os.Bundle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,6 +21,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.coordinates.PositionTexts
+import de.ctreitges.locuscraft.library.MemoryLibraryDao
 import de.ctreitges.locuscraft.offline.IndexedPlaces
 import de.ctreitges.locuscraft.offline.MapPlace
 import de.ctreitges.locuscraft.offline.NearbyKind
@@ -405,9 +409,18 @@ class FindScreenTest {
     fun savedPointIsConfirmedAboveTheHits() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val messages = MapMessages(context.resources)
+        val library = LibraryController(context, CoroutineScope(Dispatchers.Unconfined), MemoryLibraryDao()) {}
+        val focused = object : WindowInfo {
+            override val isWindowFocused = true
+        }
         val search = controller()
         rule.show(1f) {
-            FindFrame(messages.recent()) { SearchScreen(search, { here }, recorded.actions, onNearby = {}, onEnterCoordinates = {}) }
+            CompositionLocalProvider(LocalWindowInfo provides focused) {
+                val recent = messages.recent()
+                FindFrame(recent, onDismiss = { closeLibraryMessage(library, messages, recent) }) {
+                    SearchScreen(search, { here }, recorded.actions, onNearby = {}, onEnterCoordinates = {})
+                }
+            }
         }
         type("adenau")
         tap("Suchen")
@@ -416,6 +429,7 @@ class FindScreenTest {
             rule.runOnIdle { messages.say(saved) }
             rule.onNodeWithText(saved).assertIsDisplayed()
             sees("1 Treffer auf deiner Karte")
+            rule.mainClock.advanceTimeBy(1_100) // die Knöpfe ruhen wie an jeder Meldung zuerst eine Sekunde
             rule.onNodeWithText("Schließen").performClick()
             rule.onNodeWithText(saved).assertDoesNotExist()
         }

@@ -61,7 +61,8 @@ object PointRules {
     /**
      * Ordner-Vorbelegung im Punkt-Bildschirm: beim Bearbeiten der eigene Ordner; bei einem neuen Punkt der Ordner des
      * zuletzt angelegten eigenen Punkts ([lastOwnPoint]; auch „ohne Ordner“ = leer), außer er ist ausgeblendet; gibt es noch keinen Punkt
-     * oder ist der Ordner ausgeblendet, [fallback] („Meine Punkte“).
+     * oder ist der Ordner ausgeblendet, [fallback] („Meine Punkte“). Ist auch der ausgeblendet: leer, denn Punkte ohne
+     * Ordner sind immer auf der Karte. Ein neuer Punkt landet so nie ungefragt unsichtbar.
      */
     fun defaultFolder(
         point: PointEntity,
@@ -70,16 +71,17 @@ object PointRules {
         folders: List<FolderEntity>,
         fallback: String,
     ): String {
+        // Groß und klein wie beim Speichern (LibraryDao.folderId).
+        val usual = if (folders.any { it.name.equals(fallback, ignoreCase = true) && !it.visible }) "" else fallback
         val folderId = when {
             !isNew -> point.folderId
-            lastPoint == null -> return fallback
+            lastPoint == null -> return usual
             else -> lastPoint.folderId
         }
         if (folderId == null) return ""
         // Ordnerliste evtl. noch nicht geladen: kurz die Vorgabe, der Bildschirm zieht nach (rememberSaveable-Schlüssel).
-        val folder = folders.firstOrNull { it.id == folderId } ?: return fallback
-        // Ein neuer Punkt soll sichtbar landen: ausgeblendeten Ordner des letzten Punkts nicht vorbelegen.
-        return if (isNew && !folder.visible) fallback else folder.name
+        val folder = folders.firstOrNull { it.id == folderId } ?: return usual
+        return if (isNew && !folder.visible) usual else folder.name
     }
 
     fun newPoint(lat: Double, lon: Double, name: String, nowMillis: Long) = PointEntity(

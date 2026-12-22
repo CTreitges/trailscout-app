@@ -51,7 +51,7 @@ class ParkingScreenTest {
     private val library = FakeParkingPoints()
     private val scope = CoroutineScope(Dispatchers.Unconfined + Job())
     private val parking = ApplicationProvider.getApplicationContext<Context>().let {
-        ParkingController(it.resources, scope, ParkingSpot(it), library, now = { 1_764_610_330_000L })
+        ParkingController(it.resources, scope, ParkingSpot(it), library, onHidden = {}, now = { 1_764_610_330_000L })
     }
     private val actions = ParkingActions(
         onGo = { car, from -> called += "Route ${from.lat} → ${car.lat}" },

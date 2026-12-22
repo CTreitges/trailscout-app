@@ -14,6 +14,7 @@ import de.ctreitges.locuscraft.points.PointRules
 import de.ctreitges.locuscraft.points.PointSymbol
 import de.ctreitges.locuscraft.share.LocationShare
 import de.ctreitges.locuscraft.track.GeoPoint
+import de.ctreitges.locuscraft.ui.library.HiddenPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -69,6 +70,8 @@ class ParkingController(
     private val scope: CoroutineScope,
     private val spot: ParkingSpot,
     private val points: ParkingPoints,
+    /** Der Ordner ist ausgeblendet: die Meldung mit „Einblenden“, statt [notice]. */
+    private val onHidden: (HiddenPoint) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     var isOpen by mutableStateOf(false)
@@ -124,10 +127,10 @@ class ParkingController(
                     points.add(point, resources.getString(R.string.parking_folder)).also { spot.remember(it.first.id) }
                 }
                 car = stored
-                notice = if (folder != null && !folder.visible) {
-                    resources.getString(R.string.parking_saved_hidden, folder.name)
+                if (folder != null && !folder.visible) {
+                    onHidden(HiddenPoint(folder.id, stored.id, resources.getString(R.string.parking_saved_hidden, folder.name)))
                 } else {
-                    resources.getString(R.string.parking_saved)
+                    notice = resources.getString(R.string.parking_saved)
                 }
             } catch (e: CancellationException) {
                 throw e

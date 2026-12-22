@@ -15,6 +15,7 @@ import de.ctreitges.locuscraft.ui.library.UndoDelete
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -213,14 +214,16 @@ class PointPhotoLifecycleTest {
         assertTrue(exists(pending))
     }
 
-    /** Review PR #33: landet der Schnellpunkt in einem ausgeblendeten Ordner, sagt die Meldung das. */
+    /** Review PR #33: der Schnellpunkt landet nie unbemerkt unsichtbar. Ist „Meine Punkte“ ausgeblendet, bleibt er ohne Ordner. */
     @Test
-    fun quickPointInHiddenFolderSaysSo() = runBlocking {
+    fun quickPointIsOnTheMapEvenIfItsUsualFolderIsHidden() = runBlocking {
         lib.insertFolder(FolderEntity(name = "Meine Punkte", visible = false))
 
         controller.quickPoints.add(50.3, 6.9)
 
         until("Meldung") { controller.quickPoints.last != null }
-        assertTrue(controller.quickPoints.last!!.message, controller.quickPoints.last!!.message.contains("ausgeblendet"))
+        assertEquals("ohne Ordner", null, newestPoint()!!.folderId)
+        assertEquals("auf der Karte", listOf(controller.quickPoints.last!!.id), lib.observeMapPoints().first().map { it.id })
+        assertFalse(controller.quickPoints.last!!.message, controller.quickPoints.last!!.message.contains("ausgeblendet"))
     }
 }

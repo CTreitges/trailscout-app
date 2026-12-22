@@ -45,6 +45,7 @@ import de.ctreitges.locuscraft.ui.library.LibraryPage
 import de.ctreitges.locuscraft.ui.library.LibraryUiState
 import de.ctreitges.locuscraft.ui.library.PointRow
 import de.ctreitges.locuscraft.ui.library.RenameFolderForm
+import de.ctreitges.locuscraft.ui.library.ShowOnMap
 import de.ctreitges.locuscraft.ui.library.TrackPage
 import de.ctreitges.locuscraft.ui.library.TrackRow
 import de.ctreitges.locuscraft.ui.library.Undoable
@@ -57,7 +58,7 @@ import de.ctreitges.locuscraft.ui.theme.TsPalette
  * Punkt-Bildschirm. Oben Suche, Sortieren und Filter ([query]); [groups] sind schon danach gefiltert und sortiert
  * (null = lädt noch). Ein Track wird ohne Rückfrage gelöscht, dafür steht in der Meldung [statusText] „Rückgängig“ für
  * den Vorgang [undo]. [ui] merkt sich zugeklappte Ordner, offenen Track und Listenstelle. Inhalt eines ausgeblendeten
- * Ordners wird blass gezeigt. Unten: „Datei übernehmen“ und die Quellenangabe der Karte.
+ * Ordners wird blass gezeigt und trägt „Ausgeblendet“; sein Auge fragt vor dem Einblenden des Ordners ([ShowOnMap]). Unten: „Datei übernehmen“ und die Quellenangabe der Karte.
  */
 @Composable
 fun LibraryScreen(
@@ -127,12 +128,11 @@ fun LibraryScreen(
     }
 }
 
-/** Letzte Meldung; mit [undo] steht „Rückgängig“ daneben und sie bleibt, bis die Frist des Vorgangs um ist. */
+/** Letzte Meldung; mit [undo] steht sein Knopf („Rückgängig“, „Einblenden“) daneben und sie bleibt, bis die Frist des Vorgangs um ist. */
 @Composable
 private fun StatusBar(text: String?, undo: Undoable?, actions: LibraryActions, ui: LibraryUiState) {
     val resources = LocalResources.current
-    val undoLabel = stringResource(R.string.quick_point_undo)
-    val message = remember(text, undo) { text?.let { TsMessage(MessageKinds.of(resources, it), it, undoLabel.takeIf { undo != null }) } }
+    val message = remember(text, undo) { text?.let { TsMessage(MessageKinds.of(resources, it), it, undo?.let { done -> resources.getString(done.action.label) }) } }
     if (message != null) {
         // Context7: Compose „Side-effects“ — DisposableEffect räumt auf, sobald die Leiste nicht mehr gezeichnet wird.
         DisposableEffect(ui) {
@@ -198,13 +198,13 @@ private fun FolderList(
                 items(group.tracks, key = { "t${it.id}" }, contentType = { "track" }) { track ->
                     FolderPiece(FolderPiecePosition.MIDDLE) {
                         HorizontalDivider()
-                        TrackRow(track, summaries[track.id], faded, onClick = { ui.openTrack = track.id }) { actions.onTrackVisible(track, it) }
+                        TrackRow(track, folder, summaries[track.id], faded, onClick = { ui.openTrack = track.id }) { actions.onTrackVisible(track, it) }
                     }
                 }
                 items(group.points, key = { "p${it.id}" }, contentType = { "point" }) { point ->
                     FolderPiece(FolderPiecePosition.MIDDLE) {
                         HorizontalDivider()
-                        PointRow(point, actions.photoFile(point.photo), faded, onClick = { actions.onEditPoint(point) }) { actions.onPointVisible(point, it) }
+                        PointRow(point, folder, actions.photoFile(point.photo), faded, onClick = { actions.onEditPoint(point) }) { actions.onPointVisible(point, it) }
                     }
                 }
                 item(key = "f$key", contentType = "footer") { FolderPiece(FolderPiecePosition.BOTTOM) { Spacer(Modifier.height(12.dp)) } }

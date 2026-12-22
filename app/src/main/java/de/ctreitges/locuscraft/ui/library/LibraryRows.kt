@@ -23,9 +23,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.library.FolderEntity
+import de.ctreitges.locuscraft.library.Library
 import de.ctreitges.locuscraft.library.PointEntity
 import de.ctreitges.locuscraft.library.TrackEntity
 import de.ctreitges.locuscraft.library.TrackSummary
@@ -36,12 +39,12 @@ import java.io.File
 
 /** Track in der Liste; Tippen öffnet seine Seite, das Auge blendet ihn auf der Karte ein oder aus. */
 @Composable
-internal fun TrackRow(track: TrackEntity, summary: TrackSummary?, modifier: Modifier, onClick: () -> Unit, onVisible: (Boolean) -> Unit) {
+internal fun TrackRow(track: TrackEntity, folder: FolderEntity?, summary: TrackSummary?, modifier: Modifier, onClick: () -> Unit, onVisible: (Boolean) -> Unit) {
     ItemRow(
         icon = activityIcon(track.activity),
         iconDescription = stringResource(activityLabel(track.activity)),
         name = track.name,
-        visible = track.visible,
+        shown = Library.shownOnMap(track.visible, folder),
         modifier = modifier,
         onClick = onClick,
         onVisible = onVisible,
@@ -50,13 +53,13 @@ internal fun TrackRow(track: TrackEntity, summary: TrackSummary?, modifier: Modi
 
 /** Punkt in der Liste: erste Zeile der Notiz und Foto (F25) unter dem Namen. */
 @Composable
-internal fun PointRow(point: PointEntity, photo: File?, modifier: Modifier, onClick: () -> Unit, onVisible: (Boolean) -> Unit) {
+internal fun PointRow(point: PointEntity, folder: FolderEntity?, photo: File?, modifier: Modifier, onClick: () -> Unit, onVisible: (Boolean) -> Unit) {
     val symbol = PointSymbol.of(point.symbol)
     ItemRow(
         icon = symbol.icon,
         iconDescription = stringResource(symbol.label),
         name = point.name,
-        visible = point.visible,
+        shown = Library.shownOnMap(point.visible, folder),
         modifier = modifier,
         onClick = onClick,
         onVisible = onVisible,
@@ -75,14 +78,15 @@ internal fun PointRow(point: PointEntity, photo: File?, modifier: Modifier, onCl
 
 /**
  * Der Name bekommt die volle Breite und wird nie gekürzt; [details] und das Auge stehen in der Zeile darunter. So bleibt
- * er auch bei doppelter Schrift lesbar.
+ * er auch bei doppelter Schrift lesbar. Fehlt der Eintrag auf der Karte ([shown] = false, auch wegen seines Ordners), steht
+ * „Ausgeblendet“ in einer eigenen Zeile: Neben dem Auge wäre bei großer Schrift kein Platz.
  */
 @Composable
 private fun ItemRow(
     @DrawableRes icon: Int,
     iconDescription: String,
     name: String,
-    visible: Boolean,
+    shown: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
     onVisible: (Boolean) -> Unit,
@@ -93,9 +97,10 @@ private fun ItemRow(
             LeadingIcon(icon, iconDescription)
             Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         }
+        if (!shown) Text(stringResource(R.string.vis_hidden), style = MaterialTheme.typography.labelLarge)
         Row(Modifier.fillMaxWidth().heightIn(min = TsDimens.minTouch), verticalAlignment = Alignment.CenterVertically) {
             details()
-            EyeToggle(visible, name, onVisible)
+            EyeToggle(shown, name, onVisible)
         }
     }
 }
@@ -104,13 +109,17 @@ private fun ItemRow(
 @Composable
 private fun EyeToggle(visible: Boolean, name: String, onChange: (Boolean) -> Unit) {
     val label = onMapLabel(name)
+    val hidden = stringResource(R.string.vis_hidden)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(TsDimens.buttonHeight)
             .clip(MaterialTheme.shapes.medium)
             .toggleable(value = visible, role = Role.Switch, onValueChange = onChange)
-            .semantics { contentDescription = label },
+            .semantics {
+                contentDescription = label
+                if (!visible) stateDescription = hidden
+            },
     ) {
         Icon(
             painterResource(if (visible) R.drawable.ic_visibility else R.drawable.ic_visibility_off),

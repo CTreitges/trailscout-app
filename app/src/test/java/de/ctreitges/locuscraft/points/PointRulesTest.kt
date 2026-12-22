@@ -68,6 +68,21 @@ class PointRulesTest {
         assertEquals("Mosel", PointRules.defaultFolder(last, isNew = false, lastPoint = null, listOf(eifel, hidden), "Meine Punkte"))
     }
 
+    /** Ist auch „Meine Punkte“ ausgeblendet, bleibt der Ordner leer: Punkte ohne Ordner stehen immer auf der Karte. */
+    @Test
+    fun newPointIsNeverPrefilledIntoAHiddenFolder() {
+        val own = FolderEntity(id = 3, name = "meine punkte", visible = false) // Groß und klein zählt beim Speichern nicht
+        val hidden = mosel.copy(visible = false)
+        val folders = listOf(eifel, hidden, own)
+        fun folder(last: Long?) =
+            PointRules.defaultFolder(base, isNew = true, lastPoint = last?.let { base.copy(id = 9, folderId = it) }, folders, "Meine Punkte")
+        assertEquals("erster Punkt", "", folder(last = null))
+        assertEquals("letzter Punkt in einem ausgeblendeten Ordner", "", folder(last = 2))
+        assertEquals("letzter Punkt in „Meine Punkte“", "", folder(last = 3))
+        assertEquals("Ordner des letzten Punkts steht nicht in der Liste", "", folder(last = 77))
+        assertEquals("sichtbarer Ordner bleibt", "Eifel", folder(last = 1))
+    }
+
     @Test
     fun defaultFolderForFirstPointIsFallback() {
         assertEquals("Meine Punkte", PointRules.defaultFolder(base, isNew = true, lastPoint = null, emptyList(), "Meine Punkte"))

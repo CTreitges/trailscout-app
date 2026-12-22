@@ -105,7 +105,7 @@ class UndoOwnerTest {
         assertTrue("Foto noch da", file(p.photo!!).exists())
     }
 
-    /** Der Ordner für Schnellpunkte ist ausgeblendet: „Punkt hier“ und „Speichern“ melden dann denselben Text. */
+    /** „Meine Punkte“ ist ausgeblendet: „Punkt hier“ landet ohne Ordner, „Speichern“ in diesem Ordner meldet, dass er fehlt. */
     private fun hiddenFolder() = runBlocking {
         lib.insertFolder(FolderEntity(name = context.getString(R.string.point_folder_default), visible = false))
         Unit
@@ -462,9 +462,10 @@ class UndoOwnerTest {
     private enum class Behind { QUICK_POINT, DELETED }
 
     /** Hinweise, die vor einem Ereignis stehen, und die, die es verdrängt. Aus der Aufzählung, damit kein neuer fehlt.
-     * Alle Ereignisse hier haben „Rückgängig“, darum geht auch der Fortschritt der Übernahme hinter sie. */
+     * Alle Ereignisse hier haben „Rückgängig“, darum geht auch der Fortschritt der Übernahme hinter sie.
+     * HIDDEN braucht einen Punkt im Bestand und steht darum in [HiddenPointMessageTest]. */
     private val above = MapNotice.entries.filter { it < MapNotice.EVENT } - MapNotice.IMPORTING
-    private val below = MapNotice.entries - above.toSet() - MapNotice.EVENT
+    private val below = MapNotice.entries - above.toSet() - MapNotice.EVENT - MapNotice.HIDDEN
 
     private var started = 0
 

@@ -15,12 +15,10 @@ import de.ctreitges.locuscraft.ui.MapViewActions
 import de.ctreitges.locuscraft.ui.MapViewState
 import de.ctreitges.locuscraft.ui.MenuTargets
 import de.ctreitges.locuscraft.ui.RotationSheet
-import de.ctreitges.locuscraft.ui.Screen
 import de.ctreitges.locuscraft.ui.ToolboxSheet
 import de.ctreitges.locuscraft.ui.blockedEntries
 import de.ctreitges.locuscraft.ui.planFromMenu
 import de.ctreitges.locuscraft.ui.run
-import de.ctreitges.locuscraft.ui.settings.SettingsPage
 
 /** Offenes Blatt über der Karte. */
 internal enum class OpenMenu { TOOLBOX, ROTATION, MAPS, MODE, SHADE }
@@ -70,7 +68,7 @@ internal fun MainActivity.MainMenus(
             val oam = if (maps.oamParts.isEmpty()) emptyList() else {
                 listOf(ChoiceOption(MapSource.OAM_TITLE, active is MapSource.OpenAndroMaps) { maps.selectOam() })
             }
-            val add = ChoiceOption(stringResource(R.string.shell_add_map), null) { library.screen = Screen.SETTINGS }
+            val add = ChoiceOption(stringResource(R.string.map_add), null) { addMap() }
             ChoiceSheet(stringResource(R.string.shell_choose_map), own + oam + add, close, HelpPlace.MAPS_AND_DATA)
         }
     }
@@ -82,9 +80,6 @@ private fun MainActivity.mapViewState() =
 private fun MainActivity.mapViewActions(close: () -> Unit) = MapViewActions(
     onSettings = ::changeSettings,
     onHelp = help::open,
-    onLoadElevation = {
-        settingsPage = SettingsPage.MAPS
-        library.screen = Screen.SETTINGS
-    },
+    onLoadElevation = ::openMapSettings,
     onClose = close,
 )

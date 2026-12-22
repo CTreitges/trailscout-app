@@ -607,7 +607,8 @@ class MapMessagesTest {
         val STRING = Regex("R\\.string\\.(\\w+)")
         val CONFIRMATIONS = setOf(
             "folder_deleted", "lib_folder_renamed", "lib_point_back", "lib_track_back", "maps_added", "maps_oam_added", "maps_part_deleted",
-            "maps_switched", "maps_theme_added", "planner_saved", "point_saved", "point_saved_hidden", "quick_point_undone", "set_map_deleted",
+            "maps_switched", "maps_theme_added", "planner_saved", "point_saved", "quick_point_undone", "set_map_deleted",
+            "show_folder_done", "vis_shown_both",
             "track_copied", "track_saved",
         )
     }

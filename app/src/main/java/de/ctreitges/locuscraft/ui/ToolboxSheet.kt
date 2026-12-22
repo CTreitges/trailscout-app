@@ -84,7 +84,7 @@ fun ChoiceSheet(title: String, options: List<ChoiceOption>, onDismiss: () -> Uni
     MenuSheet(onDismiss) { ChoiceContent(title, options, onDismiss, help) }
 }
 
-/** [selected] = null: kein Zustand, sondern ein Weg woandershin („Karte hinzufügen …“). [hint] steht klein unter dem Namen. */
+/** [selected] = null: kein Zustand, sondern ein Weg woandershin („Karte hinzufügen“). [hint] steht klein unter dem Namen. */
 class ChoiceOption(val label: String, val selected: Boolean?, val hint: String? = null, val onPick: () -> Unit)
 
 // Material 3 ModalBottomSheet: skipPartiallyExpanded, damit das Blatt gleich ganz offen ist.

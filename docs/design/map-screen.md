@@ -188,6 +188,7 @@ Drehen und der Wechsel der Kartenart ändern nichts daran, was gemeldet ist: „
 | „Karte folgt dir“, „Folgen aus“ | `SUCCESS` | – | nach 10 Sekunden oder beim nächsten Tipp auf Folgen |
 | „Suche GPS-Signal …“ | `INFO` | – | sobald ein Standort da ist |
 | Punkt gespeichert | `SUCCESS` | Rückgängig | „Schließen“, Aktion, nächste Meldung |
+| Punkt oder Parkplatz gespeichert, sein Ordner ist ausgeblendet | `SUCCESS` | Einblenden | „Schließen“, Aktion, sobald es nicht mehr stimmt; andere Meldungen verdecken es nur |
 | „Punkt hier“ entfernt | `SUCCESS` | – | nach 10 Sekunden |
 | Punkt hier: noch kein Standort | `INFO` | – | „Schließen“, nächste Meldung |
 | Punkt hier: Standort am Handy ausgeschaltet | `INFO` | Standort einschalten | „Schließen“, Aktion, nächste Meldung, sobald er an ist |
@@ -205,7 +206,8 @@ Drehen und der Wechsel der Kartenart ändern nichts daran, was gemeldet ist: „
 | „Ohne Abbiege-Ansagen: …“; „Rückgängig“ lässt einen inzwischen geänderten Punkt stehen | `INFO` | – | „Schließen“, nächste Meldung |
 | Teilen, Löschen oder Übernehmen gescheitert | `ERROR` | – | „Schließen“, nächste Meldung |
 
-Stehen mehrere an, gehen während einer Übernahme Fehler und Meldungen mit Aktion vor, dann kommt „Karte wird hinzugefügt“, dann der Rest. Sonst und innerhalb dieser Gruppen gilt diese Reihenfolge: genauer Standort für die Aufzeichnung, das jüngste Ereignis, Aufzeichnung nicht gestartet, Lücke in der Aufzeichnung, Standort-Hinweis, Suche GPS, ungefährer Standort.
+Stehen mehrere an, gehen während einer Übernahme Fehler und Meldungen mit Aktion vor, dann kommt „Karte wird hinzugefügt“, dann der Rest. Sonst und innerhalb dieser Gruppen gilt diese Reihenfolge: genauer Standort für die Aufzeichnung, das jüngste Ereignis, Aufzeichnung nicht gestartet, Lücke in der Aufzeichnung, Standort-Hinweis, „ist ausgeblendet“, Suche GPS, ungefährer Standort.
+„Ist ausgeblendet“ zählt die ersten 10 Sekunden als jüngstes Ereignis. Danach steht es hinter allem, was man wissen oder tun muss, auch hinter „Karte wird hinzugefügt“ und Gelöschtem, und kommt wieder, sobald das weg ist.
 Läuft eine Aufzeichnung oder Navigation, steht „Suche GPS“ nur als Meldung da, wenn die Karte folgen soll; sonst sagen es Leiste und Abbiege-Karte schon selbst.
 Ohne Karte kommt die Position direkt vom Handy: „Punkt hier“, „Standort teilen“, „GPS & Kompass“ und „Aufzeichnen“ gehen auch dann. „Route planen“ und „Punkt auf der Karte“ sind gesperrt mit „Erst eine Karte hinzufügen.“, und Folgen meldet nichts, weil nichts folgt.
 „Punkt setzen: lange auf die Karte tippen.“ ist keine Meldung mehr. Der sichtbare Weg ist „Punkt auf der Karte“ im Menü unter „Unterwegs“; der Tipp zum langen Tippen steht dort in der aufgeklappten Zeile (Abschnitt 2.8).

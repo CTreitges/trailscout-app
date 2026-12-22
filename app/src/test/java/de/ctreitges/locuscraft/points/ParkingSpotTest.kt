@@ -8,6 +8,7 @@ import de.ctreitges.locuscraft.library.PointEntity
 import de.ctreitges.locuscraft.location.FixState
 import de.ctreitges.locuscraft.location.LocationAccess
 import de.ctreitges.locuscraft.track.GeoPoint
+import de.ctreitges.locuscraft.ui.library.HiddenPoint
 import de.ctreitges.locuscraft.ui.ParkingController
 import de.ctreitges.locuscraft.ui.ParkingPoints
 import java.io.IOException
@@ -59,12 +60,13 @@ class ParkingSpotTest {
     private val here = GeoPoint(50.36, 6.95)
     private val home = PointEntity(id = 3, name = "Zuhause", lat = 50.1, lon = 6.8, symbol = "HOUSE", folderId = 1, createdAtMillis = 5)
     private val library = FakeParkingPoints(home)
+    private val hidden = mutableListOf<HiddenPoint>()
     private val scopes = mutableListOf<CoroutineScope>()
 
     /** Wie nach einem Neustart der App: alles neu, nur die Einstellungen und die Bibliothek bleiben. */
     private fun start(): ParkingController {
         val scope = CoroutineScope(Dispatchers.Unconfined + Job()).also { scopes += it }
-        return ParkingController(context.resources, scope, ParkingSpot(context), library, now = { 1_764_610_330_000L }).also {
+        return ParkingController(context.resources, scope, ParkingSpot(context), library, onHidden = { hidden += it }, now = { 1_764_610_330_000L }).also {
             it.start()
             idle()
         }
@@ -247,7 +249,10 @@ class ParkingSpotTest {
         val parking = start()
         parking.park(here)
         idle()
-        assertTrue(parking.notice.orEmpty(), parking.notice.orEmpty().contains("„Parkplatz“ ist ausgeblendet"))
+        val about = hidden.single()
+        assertTrue(about.message, about.message.contains("„Parkplatz“ ist ausgeblendet"))
+        assertEquals(library.folder.id to parking.car!!.id, about.folderId to about.pointId)
+        assertNull("nicht zweimal", parking.notice)
     }
 
     @Test

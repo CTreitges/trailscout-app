@@ -29,8 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +53,8 @@ import de.ctreitges.locuscraft.ui.theme.TsDimens
  * Punkt anlegen (nach langem Tippen) oder bearbeiten: Name, Foto, Symbol (große Kacheln), Notiz, Ordner.
  * [onDelete] und [onShare] = null bei einem neuen Punkt (es gibt noch nichts zu löschen oder zu teilen).
  * [onCancel] schließt ohne Speichern; wurde etwas geändert, fragt das Formular vorher nach ([rememberFormClose]).
+ * [onShowOnMap] zeigt den gespeicherten Punkt auf der Karte (null bei einem neuen Punkt); mit Formular erst nach dem Speichern.
+ * Bei ungespeicherten Änderungen fragt das Formular vorher; ohne Speichern bleibt es offen, bis die Karte wirklich kommt.
  * [onCompass] öffnet den Kompass mit diesem Punkt als Ziel (bekommt den Namen aus dem Feld).
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -66,6 +70,9 @@ fun PointEditScreen(
     modifier: Modifier = Modifier,
     onShare: ((PointForm, GeoFormat) -> Unit)? = null,
     onCompass: ((String) -> Unit)? = null,
+    onShowOnMap: ((save: PointForm?) -> Unit)? = null,
+    /** Ist der Ordner mit diesem Namen auf der Karte ausgeblendet? */
+    isHiddenFolder: (String) -> Boolean = { false },
     /** Foto-Bereich (F25, [PointPhotoSection]) unter dem Namen; null = ohne. */
     photo: (@Composable () -> Unit)? = null,
     /** false, solange ein Foto übernommen wird (sonst ginge es verloren). */
@@ -88,13 +95,17 @@ fun PointEditScreen(
     // Vor dem Kompass Fokus lösen: sonst bliebe die Tastatur über dem Kompass offen und tippte ins verdeckte Formular (Review PR #29).
     val focus = LocalFocusManager.current
     val form = PointForm(name, symbol, note, folder)
+    val changed = photoChanged || pointChanged(initial, form, folderEdited)
     val close = rememberFormClose(
-        changed = photoChanged || pointChanged(initial, form, folderEdited),
+        changed = changed,
         onSave = { onSave(form) },
         onDiscard = onCancel,
         saveEnabled = saveEnabled,
         backEnabled = backEnabled,
     )
+    val toMap = onShowOnMap?.let { show ->
+        rememberFormClose(changed, onSave = { show(form) }, onDiscard = { show(null) }, saveEnabled = saveEnabled, backEnabled = false)
+    }
 
     TsFormScaffold(
         title = stringResource(if (isNew) R.string.point_new_title else R.string.point_edit_title),
@@ -137,9 +148,19 @@ fun PointEditScreen(
             textStyle = fieldText,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (isHiddenFolder(folder)) {
+            Text(
+                stringResource(R.string.vis_point_folder_hidden),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
         FolderSuggestions(folders, folder) {
             folder = it
             folderEdited = true
+        }
+        if (toMap != null) {
+            TsSecondaryButton(stringResource(R.string.library_show_on_map), { focus.clearFocus(); toMap() }, Modifier.fillMaxWidth())
         }
         if (onCompass != null) {
             TsSecondaryButton(stringResource(R.string.compass_point), { focus.clearFocus(); onCompass(name) }, Modifier.fillMaxWidth())
