@@ -57,7 +57,7 @@ import de.ctreitges.locuscraft.ui.TrackEditScreen
 import de.ctreitges.locuscraft.ui.TrackImageScreen
 import de.ctreitges.locuscraft.ui.WeatherScreen
 import de.ctreitges.locuscraft.ui.WeatherSpot
-import de.ctreitges.locuscraft.ui.UndoDeadline
+import de.ctreitges.locuscraft.ui.MessageTouch
 import de.ctreitges.locuscraft.ui.settings.AppNotice
 import de.ctreitges.locuscraft.ui.settings.RestoreUiActions
 import de.ctreitges.locuscraft.ui.settings.RestoreUiState
@@ -222,9 +222,9 @@ internal fun MainActivity.MainOverlays(
                 if (readFolders == null || tracks == null || readPoints == null) null
                 else LibraryView.apply(Library.groups(folders, tracks, allPoints), summaries, query)
             }
-            UndoDeadline(
+            MessageTouch(
                 recent,
-                visible = !(compass.isOpen || help.isOpen || ride.isOpen || emergency.isOpen || library.showsNotice),
+                uncovered = !(compass.isOpen || help.isOpen || ride.isOpen || emergency.isOpen || library.showsNotice),
             ) {
                 messages.leave(it)
                 library.forgetUndo(it)

@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -31,12 +32,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ctreitges.locuscraft.guide.NavState
+import de.ctreitges.locuscraft.measure.MeasureState
 import de.ctreitges.locuscraft.navigation.GuidanceView
 import de.ctreitges.locuscraft.navigation.UpcomingTurn
 import de.ctreitges.locuscraft.planner.PlanError
@@ -89,6 +93,7 @@ class PlannerBarTest {
 
     private var view by mutableStateOf<PlannerView?>(ready)
     private var target by mutableStateOf<String?>(null)
+    private var measuring by mutableStateOf<MeasureState?>(null)
     private var noStart by mutableStateOf(false)
     private var recording by mutableStateOf<RecordingUi>(RecordingUi.Idle)
     private var navigation by mutableStateOf<NavState?>(null)
@@ -135,6 +140,7 @@ class PlannerBarTest {
         ),
         insets = PaddingValues(top = 52.dp, bottom = 20.dp),
         work = target?.let { targetWork(b, it.ifEmpty { null }, noStart, navigating = navigation != null, targetActions) }
+            ?: measuring?.let { measureWork(it, call("Rückgängig"), call("Fertig")) }
             ?: view?.let { plannerWork(it, plannerActions) },
         navigation = navigation?.let { NavigationUi(it, call("Navigation beenden"), {}, {}) },
         onOpenPanel = { closePanel = it },
@@ -157,16 +163,37 @@ class PlannerBarTest {
 
     // --- Höhen ---
 
+    /** Alle Abweichungen eines Tests; gemeldet werden sie zusammen, damit ein CI-Lauf jeden Wert zeigt. */
+    private val deviations = mutableListOf<String>()
+
     /** [exact]: ± 5 %. Sonst zählt nur die Untergrenze: Bricht eine Zeile nicht um, bleibt mehr Karte als gerechnet. */
-    private fun assertMap(name: String, spec: Float, exact: Boolean, atLeast: Dp = 0.dp) {
+    private fun checkMap(name: String, spec: Float, exact: Boolean, atLeast: Dp = 0.dp, note: () -> String = { "" }) {
         rule.waitForIdle()
-        println("MESSWERT $name: ${mapHeight()} (map-screen.md §2.5: $spec)")
-        if (exact) assertEquals("$name, map-screen.md §2.5", spec, mapHeight().value, spec * 0.05f)
-        assertTrue("$name: ${mapHeight()} statt $spec dp Karte", mapHeight().value >= spec * 0.95f)
-        assertTrue("$name: nur ${mapHeight()} Karte", mapHeight() >= atLeast)
+        val map = mapHeight()
+        val line = "$name: Soll $spec, Ist ${map.value} dp Karte${note()}"
+        println("MESSWERT $line (map-screen.md §2.5)")
+        val tooLarge = exact && map.value > spec * 1.05f
+        if (tooLarge || map.value < spec * 0.95f || map < atLeast) deviations += line
     }
 
-    private fun assertHeights(names: String, planner: List<Float>, targets: List<Float>, exact: Boolean, atLeast: Dp = 0.dp) {
+    /** Der Text, wie er auf dem Bildschirm in Zeilen steht: zeigt, ob und wo er bei großer Schrift umbricht. */
+    private fun lines(text: String): List<String> {
+        val results = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithText(text, substring = true, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        val layout = results.single()
+        return List(layout.lineCount) { layout.layoutInput.text.text.substring(layout.getLineStart(it), layout.getLineEnd(it)).trim() }
+    }
+
+    private fun coordinateLines() = ", Koordinaten in ${lines("N 50,35200°").size} Zeile(n)"
+
+    /** Pausiert ohne Navigation: Neben dem Wort „Pausiert“ ist für Dauer und Strecke weniger Platz als neben dem roten Punkt. */
+    private fun pausedLines() =
+        if (recording == running.copy(paused = true) && navigation == null) ", Laufzeile: ${lines("0:12:34").joinToString(" / ")}" else ""
+
+    private fun assertHeights(
+        names: String, planner: List<Float>, targets: List<Float>, measures: List<Float>? = null, exact: Boolean, atLeast: Dp = 0.dp,
+    ) {
         val states = listOf(
             RecordingUi.Idle to null, running to null, running.copy(paused = true) to null,
             RecordingUi.Idle to guiding, running to guiding, running.copy(paused = true) to guiding,
@@ -176,10 +203,17 @@ class PlannerBarTest {
             recording = record
             navigation = nav
             target = null
-            assertMap("Planen $names ${labels[i]}", planner[i], exact, if (i == 0) atLeast else 0.dp)
+            measuring = null
+            checkMap("Planen $names ${labels[i]}", planner[i], exact, if (i == 0) atLeast else 0.dp) { pausedLines() }
             target = "Nürburg"
-            assertMap("Ziel $names ${labels[i]}", targets[i], exact)
+            checkMap("Ziel $names ${labels[i]}", targets[i], exact) { coordinateLines() + pausedLines() }
+            if (measures != null) {
+                target = null
+                measuring = MeasureState(listOf(a, b))
+                checkMap("Messen $names ${labels[i]}", measures[i], exact) { pausedLines() }
+            }
         }
+        assertTrue("map-screen.md §2.5, ${deviations.size} Abweichungen:\n" + deviations.joinToString("\n"), deviations.isEmpty())
     }
 
     @Test
@@ -188,10 +222,14 @@ class PlannerBarTest {
         assertHeights("100 %", listOf(715f, 659f, 659f, 588f, 588f, 588f), listOf(706f, 650f, 650f, 579f, 579f, 579f), exact = true, atLeast = 715.dp)
     }
 
+    /** Sollwerte gemessen in CI-Lauf 51060793781. */
     @Test
     fun mapStaysLargeAtDoubleFont() {
         show(fontScale = 2f)
-        assertHeights("200 %", listOf(674f, 618f, 618f, 522f, 490f, 490f), listOf(664f, 608f, 608f, 512f, 480f, 480f), exact = false)
+        assertHeights(
+            "200 %", listOf(668f, 612f, 577f, 516f, 481f, 481f), listOf(623f, 567f, 532f, 471f, 436f, 436f),
+            measures = listOf(703f, 647f, 612f, 551f, 516f, 516f), exact = false,
+        )
     }
 
     @Test

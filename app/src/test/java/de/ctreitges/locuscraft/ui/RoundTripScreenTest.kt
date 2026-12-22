@@ -130,6 +130,16 @@ class RoundTripScreenTest {
         assertEquals("die Runde ist gezeichnet", listOf(here, here), bench.drawn.route.let { listOf(it.first(), it.last()) })
     }
 
+    /** Die Trefferhöhe darf nicht an der Schrift hängen: bei der kleinsten Systemschrift ist der Text am niedrigsten. */
+    @Test
+    fun choicesStayTallEnoughWithSmallFont() {
+        showRound(fontScale = 0.85f)
+        openWork()
+        listOf("Wandern", "Rad", "5 km", "15 km", "Egal", "Osten").forEach {
+            button(it).performScrollTo().assertHeightIsAtLeast(48.dp)
+        }
+    }
+
     @Test
     fun cyclingOffersItsOwnLengths() {
         showRound()

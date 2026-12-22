@@ -57,23 +57,30 @@ const val SUCCESS_MESSAGE_MS = 10_000L
  * Meldung direkt an ihrem Auslöser. Nur ein Erfolg ohne Knopf verschwindet von selbst; Hinweis, Fehler und alles mit
  * Knopf bleiben bis „Schließen“, bis zur Aktion oder bis der Bildschirm die Meldung ersetzt. Wird vorgelesen (Fehler
  * sofort, sonst nach dem laufenden Satz). [onDismiss] setzt die Meldung im Bildschirm auf null; [onAction] räumt sie
- * nicht selbst weg. Eine neue Meldung mit gleichem Text beginnt von vorn: volle Frist, wieder vorgelesen.
+ * nicht selbst weg. Eine neue Meldung mit gleichem Text beginnt von vorn: volle Frist, wieder vorgelesen. [onTimeout]
+ * unterscheidet das Verschwinden von selbst vom Tipp auf „Schließen“.
  */
 @Composable
-fun TsMessageBar(message: TsMessage?, onDismiss: () -> Unit, modifier: Modifier = Modifier, onAction: () -> Unit = {}) {
+fun TsMessageBar(
+    message: TsMessage?,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    onAction: () -> Unit = {},
+    onTimeout: () -> Unit = onDismiss,
+) {
     if (message == null) return
-    key(message) { MessageContent(message, onDismiss, modifier, onAction) }
+    key(message) { MessageContent(message, onDismiss, modifier, onAction, onTimeout) }
 }
 
 @Composable
-private fun MessageContent(message: TsMessage, onDismiss: () -> Unit, modifier: Modifier, onAction: () -> Unit) {
-    val dismiss by rememberUpdatedState(onDismiss)
+private fun MessageContent(message: TsMessage, onDismiss: () -> Unit, modifier: Modifier, onAction: () -> Unit, onTimeout: () -> Unit) {
+    val timeout by rememberUpdatedState(onTimeout)
     val accessibility = LocalAccessibilityManager.current
     LaunchedEffect(message) {
         if (message.kind == TsMessageKind.SUCCESS && message.actionLabel == null) {
             delay(accessibility?.calculateRecommendedTimeoutMillis(SUCCESS_MESSAGE_MS, containsIcons = true, containsText = true, containsControls = true)
                 ?: SUCCESS_MESSAGE_MS)
-            dismiss()
+            timeout()
         }
     }
     val colors = MaterialTheme.colorScheme

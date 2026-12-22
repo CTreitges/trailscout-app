@@ -219,7 +219,9 @@ nur der Besitzer. Eine unterwanderte Bibliothek sieht den Schlüssel nicht mehr,
 `sign` sie unterschreibt. Dagegen hülfe die Gradle-Prüfliste (`gradle/verification-metadata.xml`); sie fehlt, weil sie nur ein
 Gradle-Lauf erzeugen kann.
 Fehlt der Schlüssel (PR aus einem Fork, Kopie des Repos), wird `sign` übersprungen: der Lauf bleibt grün, baut und testet
-alles und legt keine APK ab, auch keine ohne Unterschrift (`test_without_the_key_no_apk_is_stored`).
+alles und legt keine APK ab, auch keine ohne Unterschrift. Einzige Ausnahme ist der Schalter `TS_UNSIGNED_APK` (Standard: aus):
+Dann liegt die unsignierte Release-Fassung einen Tag lang als Artefakt bereit, nie die Debug-Fassung
+(`test_without_the_key_no_apk_is_stored_unless_the_switch_is_on`).
 
 ## A1–A4: Absturzbericht (TF-FIRSTRUN)
 

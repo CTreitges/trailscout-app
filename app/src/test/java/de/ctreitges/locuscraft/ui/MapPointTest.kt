@@ -234,6 +234,27 @@ class MapPointTest {
         check("Navigieren", 588f)
     }
 
+    /** Die 200-%-Werte in map-screen.md §2.5 sind noch ein Entwurf: Der Lauf liefert sie für jeden Zustand, geprüft wird nur die Untergrenze. */
+    @Test
+    fun mapHeightsAtDoubleFontAreReported() {
+        mapPoint.open()
+        show(fontScale = 2f)
+        val paused = running.copy(paused = true)
+        val heights = listOf(
+            Triple("nichts", RecordingUi.Idle, null), Triple("Aufzeichnen", running, null), Triple("Pausiert", paused, null),
+            Triple("Navigieren", RecordingUi.Idle, guiding), Triple("Navigieren+Aufzeichnen", running, guiding),
+            Triple("Navigieren+Pausiert", paused, guiding),
+        ).map { (name, record, nav) ->
+            recording = record
+            navigation = nav
+            rule.waitForIdle()
+            println("MESSWERT Punkt auf der Karte 200 % $name: Ist ${mapHeight().value} dp Karte (map-screen.md §2.5: Entwurf)")
+            name to mapHeight()
+        }
+        val tooSmall = heights.filter { it.second < 480.dp * 0.95f }
+        assertTrue("zu wenig Karte: $tooSmall", tooSmall.isEmpty())
+    }
+
     @Test
     fun pauseAndStopStayReachable() {
         recording = running

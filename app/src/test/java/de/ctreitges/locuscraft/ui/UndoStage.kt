@@ -114,7 +114,7 @@ class UndoStage(val lib: MemoryLibraryDao) {
     @Composable
     private fun Library() {
         val recent = messages.recent()
-        UndoDeadline(recent, visible = !covered && !library.showsNotice, onOver = ::over)
+        MessageTouch(recent, uncovered = !covered && !library.showsNotice, onUndoOver = ::over)
         val actions = library.actions({}, {}, onUndo = { messages.undo(recent, library::undo) })
         LibraryScreen(emptyList(), emptyMap(), recent?.text, actions, ui = library.ui, undo = recent?.undo)
     }
@@ -134,11 +134,12 @@ class UndoStage(val lib: MemoryLibraryDao) {
         )
         val notice = messages.shown(conditions)
         SideEffect { if (seen.isEmpty() || seen.last() !== notice?.message) seen += notice?.message }
-        UndoDeadline(notice, visible = !covered && !library.showsNotice, onOver = ::over)
+        MessageTouch(notice, uncovered = !covered && !library.showsNotice, onUndoOver = ::over)
         TsMessageBar(
             notice?.message,
             onDismiss = { notice?.let { messages.close(it, conditions, effects) } },
             onAction = { notice?.let { messages.act(it, conditions, effects) } },
+            onTimeout = { notice?.let(messages::expire) },
         )
     }
 }
