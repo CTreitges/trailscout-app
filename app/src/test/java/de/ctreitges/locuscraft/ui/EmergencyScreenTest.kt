@@ -316,6 +316,15 @@ class EmergencyScreenTest {
         assertEquals(listOf("App-Einstellungen"), called)
     }
 
+    /** Der Empfänger sieht die Warnung auf dem Bildschirm nicht (Prüfer TF-SAFE). */
+    @Test
+    fun smsSaysWhenThePositionIsOnlyApproximate() {
+        fun text(accuracyM: Float?) = locationText(context, fix!!.copy(accuracyM = accuracyM), CoordinateStyle.DECIMAL, nowMillis = fix!!.timeMillis)
+        val warning = "Achtung, nur ungefährer Standort. Er kann weit daneben liegen."
+        assertTrue(text(1_500f), text(1_500f).startsWith(warning))
+        for (exact in listOf(8f, 200f, null)) assertFalse(text(exact), warning in text(exact))
+    }
+
     @Test
     fun smsCarriesTheLocationWithoutRecipient() {
         show()

@@ -2,13 +2,15 @@ package de.ctreitges.locuscraft.ui
 
 /** Was „Zurück“ auf dem Kartenbildschirm schließt, das Oberste zuerst. */
 enum class BackTarget {
-    COMPASS, COORDINATE_ENTRY, SHARING, NEARBY, SEARCH, MAP_POINT, TARGET, TRACK_IMAGE, TRACK_FORM, SCREEN,
+    COMPASS, PARKING, COORDINATE_ENTRY, SHARING, NEARBY, SEARCH, MAP_POINT, TARGET, TRACK_IMAGE, TRACK_FORM, SCREEN,
     OTHER_WORK, PLANNER_FORM, PLANNER_POINT, PLANNER,
 }
 
 /** Was gerade offen ist. Menü, Aufgeklapptes, Große Anzeige und Hilfe fehlen hier: Sie schließen sich selbst, vor allem anderen. */
 data class BackState(
     val compass: Boolean = false,
+    /** Parkplatz-Seite; „Richtung im Kompass“ legt den Kompass darüber. */
+    val parking: Boolean = false,
     /** Eingabe und „Mein Standort“ liegen über der Suche: Die Eingabe geht auch von dort aus auf. */
     val coordinateEntry: Boolean = false,
     val sharing: Boolean = false,
@@ -42,6 +44,7 @@ fun backTarget(state: BackState): BackTarget? = with(state) {
     val onMap = !pointForm && !trackForm && !screen && !plannerFormShown
     when {
         compass -> BackTarget.COMPASS
+        parking -> BackTarget.PARKING
         pointForm -> null
         onMap && coordinateEntry -> BackTarget.COORDINATE_ENTRY
         onMap && sharing -> BackTarget.SHARING

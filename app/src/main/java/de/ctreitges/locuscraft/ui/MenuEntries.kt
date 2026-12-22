@@ -26,6 +26,7 @@ enum class MenuEntry(val group: MenuGroup, @param:DrawableRes val icon: Int, @pa
     ROUND_TRIP(MenuGroup.PLAN, R.drawable.ic_ts_round, R.string.rtui_round),
     MEASURE(MenuGroup.PLAN, R.drawable.ic_ts_measure, R.string.rtui_measure),
     WEATHER(MenuGroup.PLAN, R.drawable.ic_ts_weather, R.string.help_name_weather),
+    PARKING(MenuGroup.GO, R.drawable.ic_ts_parking, R.string.parking_title),
     BACK_TO_START(MenuGroup.GO, R.drawable.ic_ts_backstart, R.string.help_name_back_start),
     MAP_POINT(MenuGroup.GO, R.drawable.ic_ts_point, R.string.mappoint_open),
     COMPASS(MenuGroup.GO, R.drawable.ic_ts_gps, R.string.compass_open),
@@ -49,6 +50,7 @@ data class MenuActions(
     val onRoundTrip: () -> Unit,
     val onMeasure: () -> Unit,
     val onWeather: () -> Unit,
+    val onParking: () -> Unit,
     val onMapPoint: () -> Unit,
     val onCompass: () -> Unit,
     val onChooseMap: () -> Unit,
@@ -72,6 +74,7 @@ fun MenuEntry.run(actions: MenuActions) = when (this) {
     MenuEntry.ROUND_TRIP -> actions.onRoundTrip()
     MenuEntry.MEASURE -> actions.onMeasure()
     MenuEntry.WEATHER -> actions.onWeather()
+    MenuEntry.PARKING -> actions.onParking()
     MenuEntry.MAP_POINT -> actions.onMapPoint()
     MenuEntry.COMPASS -> actions.onCompass()
     MenuEntry.CHOOSE_MAP -> actions.onChooseMap()

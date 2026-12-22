@@ -80,6 +80,8 @@ import de.ctreitges.locuscraft.ui.WorkSwitch
 import de.ctreitges.locuscraft.ui.RideController
 import de.ctreitges.locuscraft.ui.RoomFinishedRecordings
 import de.ctreitges.locuscraft.ui.NearbyController
+import de.ctreitges.locuscraft.ui.ParkingController
+import de.ctreitges.locuscraft.ui.RouteFromHere
 import de.ctreitges.locuscraft.ui.SearchController
 import de.ctreitges.locuscraft.ui.SpotSource
 import de.ctreitges.locuscraft.ui.VoiceTestController
@@ -127,6 +129,7 @@ class MainActivity : ComponentActivity() {
     internal lateinit var round: RoundTripController
     internal lateinit var measure: MeasureController
     internal lateinit var works: WorkSwitch
+    internal lateinit var routeFromHere: RouteFromHere
     internal val coords = CoordinatesController(onMarked = { mapPoint.close() })
     internal val mapPoint = MapPointController(onPlace = { library.startNewPoint(it.lat, it.lon) })
 
@@ -154,6 +157,7 @@ class MainActivity : ComponentActivity() {
 
     /** Notfall-Seite; liest die Offline-Karten erst, wenn sie offen ist. */
     internal val emergency: EmergencyController by lazy { newEmergency() }
+    internal val parking: ParkingController by lazy { newParking() }
 
     /** Zwischen onStart und onStop: nur dann misst der Kompass-Bildschirm (Sensor, Position). */
     internal var appVisible by mutableStateOf(false)
@@ -238,6 +242,7 @@ class MainActivity : ComponentActivity() {
         measure = MeasureController(mapEngine.layers::showPlan)
         measure.restoreState(savedInstanceState)
         works = WorkSwitch(planner, round, measure, mapPoint)
+        routeFromHere = RouteFromHere(planner, works)
         guidance = GuidanceStarter(
             this, location, lib::trackPoints,
             onMessage = { messages.say(it) },
@@ -269,6 +274,8 @@ class MainActivity : ComponentActivity() {
         ride.restoreState(savedInstanceState)
         help.restoreState(savedInstanceState)
         emergency.restoreState(savedInstanceState)
+        parking.restoreState(savedInstanceState)
+        parking.start()
         if (savedInstanceState == null) {
             importSharedMap(intent)
             loadPlanFromIntent(intent)
@@ -422,6 +429,7 @@ class MainActivity : ComponentActivity() {
             library.showMap()
             ride.close()
             emergency.close()
+            parking.close()
             closeFind() // „Zur Karte“ zeigt die Karte, nicht die noch offene Suche (/code-review PR #24)
             weather.close()
         }
@@ -556,6 +564,7 @@ class MainActivity : ComponentActivity() {
         ride.saveState(outState)
         help.saveState(outState)
         emergency.saveState(outState)
+        parking.saveState(outState)
     }
 
     companion object {

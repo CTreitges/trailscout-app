@@ -58,6 +58,7 @@ internal fun MainActivity.MainMenus(
                     messages.say(null)
                     works.toMeasure()
                 },
+                onParking = parking::open,
                 onMapPoint = {
                     messages.say(null)
                     mapPoint.open()

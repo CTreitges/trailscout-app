@@ -60,8 +60,8 @@ fun shareLocationIntent(context: Context, fix: LocationFix, style: CoordinateSty
 }
 
 /**
- * Der Standort als Text für andere Apps und die SMS: Koordinaten, Genauigkeit, Uhrzeit und Kartenlinks. Ein alter Standort
- * beginnt mit der Warnung, denn der Empfänger sieht den Bildschirm nicht.
+ * Der Standort als Text für andere Apps und die SMS: Koordinaten, Genauigkeit, Uhrzeit und Kartenlinks. Ein alter oder nur
+ * ungefährer Standort beginnt mit der Warnung, denn der Empfänger sieht den Bildschirm nicht.
  */
 internal fun locationText(
     context: Context,
@@ -75,8 +75,11 @@ internal fun locationText(
         unknownAccuracy = context.getString(R.string.share_location_unknown_accuracy),
         style = style,
     )
-    if (!isOld(fix, nowMillis)) return text
-    return context.getString(R.string.safe_text_old, LocationShare.time(fix.timeMillis)) + "\n" + text
+    val warnings = listOfNotNull(
+        if (isOld(fix, nowMillis)) context.getString(R.string.safe_text_old, LocationShare.time(fix.timeMillis)) else null,
+        if ((fix.accuracyM ?: 0f) > EXACT_M) context.getString(R.string.safe_text_approximate) else null,
+    )
+    return (warnings + text).joinToString("\n")
 }
 
 /**

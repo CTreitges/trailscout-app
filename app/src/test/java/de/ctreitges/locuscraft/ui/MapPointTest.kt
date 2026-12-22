@@ -71,12 +71,20 @@ class MapPointTest {
     private val called = mutableListOf<String>()
     private val mapPoint = MapPointController(onPlace = { placed += it })
     private val coords = CoordinatesController(onMarked = mapPoint::close)
-    private val planner = ApplicationProvider.getApplicationContext<Context>().let { context ->
-        val scope = TestScope()
-        PlannerController(
-            context, scope, RoutingData(context, scope, dir = Files.createTempDirectory("tiles").toFile()),
-            saveRoute = { _, _, _ -> error("hier wird nichts gespeichert") }, showPlan = { _, _, _ -> }, shareFile = { _, _ -> }, onMessage = {},
-        )
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val scope = TestScope()
+    private val routing = RoutingData(context, scope, dir = Files.createTempDirectory("tiles").toFile())
+    private val planner = PlannerController(
+        context, scope, routing,
+        saveRoute = { _, _, _ -> error("hier wird nichts gespeichert") }, showPlan = { _, _, _ -> }, shareFile = { _, _ -> }, onMessage = {},
+    )
+    private val round = RoundTripController(context, scope, planner, routing, { null }, { _, _, _ -> })
+    private val route = RouteFromHere(planner, WorkSwitch(planner, round, MeasureController { _, _, _ -> }, mapPoint))
+
+    private fun routeToFound(here: GeoPoint?, routed: Boolean) {
+        var result: Boolean? = null
+        routeToPlace(b, "Nürburg", coords, planner, route, here) { result = it }
+        assertEquals(routed, result)
     }
     private var recording by mutableStateOf<RecordingUi>(RecordingUi.Idle)
     private var navigation by mutableStateOf<NavState?>(null)
@@ -125,7 +133,7 @@ class MapPointTest {
     }
 
     private val menuActions = MenuActions(
-        {}, {}, {}, onPlanRoute = { planFromMenu(coords, planner, here = null) }, onRoundTrip = {}, onMeasure = {}, onWeather = {}, onMapPoint = mapPoint::open, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+        {}, {}, {}, onPlanRoute = { planFromMenu(coords, planner, here = null) }, onRoundTrip = {}, onMeasure = {}, onWeather = {}, onParking = {}, onMapPoint = mapPoint::open, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
     )
 
     private fun place(name: String) =
@@ -357,7 +365,7 @@ class MapPointTest {
     fun routeToAFoundPlaceEndsTheCrosshair() {
         mapPoint.open()
         show()
-        rule.runOnIdle { assertTrue(routeToPlace(b, "Nürburg", coords, planner, here = a)) }
+        rule.runOnIdle { routeToFound(here = a, routed = true) }
         crosshair().assertDoesNotExist()
         assertEquals(listOf(a, b), planner.plan.points)
         assertFalse("Tippen gehört wieder dem Planer", mapPoint.tapMap(null))
@@ -367,7 +375,7 @@ class MapPointTest {
     fun aNewlyMarkedPlaceEndsTheCrosshairAndShowsItsBar() {
         mapPoint.open()
         show()
-        rule.runOnIdle { assertFalse("kein Start", routeToPlace(b, "Nürburg", coords, planner, here = null)) }
+        rule.runOnIdle { routeToFound(here = null, routed = false) }
         crosshair().assertDoesNotExist()
         rule.onNodeWithText("Nürburg").assertIsDisplayed()
         rule.runOnIdle { mapPoint.open(); coords.edit("50.3 6.9"); coords.submit() }

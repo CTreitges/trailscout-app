@@ -111,8 +111,8 @@ fun EmergencyScreen(
     }
 }
 
-/** Ungenauer als so viele Meter: kein Rettungspunkt, keine Entfernung zum Ort. */
-private const val EXACT_M = 200f
+/** Ungenauer als so viele Meter: kein Rettungspunkt, keine Entfernung zum Ort, Warnung im geteilten Text. */
+internal const val EXACT_M = 200f
 
 @Composable
 private fun CallButton(onCall: () -> Unit) {

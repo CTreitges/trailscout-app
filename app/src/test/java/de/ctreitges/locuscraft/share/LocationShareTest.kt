@@ -85,4 +85,22 @@ class LocationShareTest {
         assertEquals(2, LocationShare.ageMinutes(fix, measured + 150_000))
         assertEquals(0, LocationShare.ageMinutes(fix, measured - 60_000)) // Uhr der Messung geht vor
     }
+
+    /** Notfall-Seite (Prüfer TF-SAFE): Eine stehengebliebene Karten-Position verdeckte die neue eigene. */
+    @Test
+    fun theNewerPositionCountsUnlessItIsOnlyARoughOneFromJustNow() {
+        val old = LocationFix(GeoPoint(50.1, 6.8), 5f, 1_000_000L)
+        val new = LocationFix(GeoPoint(50.2, 6.9), 400f, 1_031_000L)
+        assertEquals(new, LocationFix.better(old, new))
+        assertEquals(new, LocationFix.better(new, old))
+        val rough = new.copy(timeMillis = 1_002_000L)
+        assertEquals("GPS von eben schlägt grobes Netz", old, LocationFix.better(old, rough))
+        assertEquals(old, LocationFix.better(rough, old))
+        assertEquals("unbekannt genau ist nicht genauer", rough, LocationFix.better(old.copy(accuracyM = null), rough))
+        val similar = rough.copy(accuracyM = 6f)
+        assertEquals("kaum ungenauer: die neuere", similar, LocationFix.better(old, similar))
+        assertEquals(old, LocationFix.better(old, null))
+        assertEquals(old, LocationFix.better(null, old))
+        assertEquals(null, LocationFix.better(null, null))
+    }
 }

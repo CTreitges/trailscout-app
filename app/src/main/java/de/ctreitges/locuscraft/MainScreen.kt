@@ -61,6 +61,7 @@ import de.ctreitges.locuscraft.ui.NoticeEffects
 import de.ctreitges.locuscraft.ui.PlannerDialogs
 import de.ctreitges.locuscraft.ui.ProfileDialog
 import de.ctreitges.locuscraft.ui.RecordingUi
+import de.ctreitges.locuscraft.ui.RouteFromHereDialog
 import de.ctreitges.locuscraft.ui.Screen
 import de.ctreitges.locuscraft.ui.UndoDeadline
 import de.ctreitges.locuscraft.ui.WorkSwitchDialog
@@ -154,6 +155,7 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
     val back = backTarget(
         BackState(
             compass = compass.isOpen,
+            parking = parking.isOpen,
             coordinateEntry = coords.entering,
             sharing = coords.sharing,
             nearby = nearby.isOpen,
@@ -174,6 +176,7 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
     BackHandler(enabled = back != null) {
         when (back) {
             BackTarget.COMPASS -> compass.close()
+            BackTarget.PARKING -> parking.close()
             BackTarget.COORDINATE_ENTRY -> coords.closeEntry()
             BackTarget.SHARING -> coords.closeShare()
             BackTarget.NEARBY -> nearby.back()
@@ -195,7 +198,7 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
     val pickFirstMap = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { maps.import(it) } }
     val overlay = pointEdit != null || trackEdit != null || library.screen != Screen.MAP || planner.showsSaveScreen ||
         coords.entering || coords.sharing || search.open || nearby.isOpen || compass.isOpen || ride.isOpen || help.isOpen ||
-        weather.isOpen || emergency.isOpen
+        weather.isOpen || emergency.isOpen || parking.isOpen
     // Die Karte bleibt immer eingehängt (sonst lädt sie nach jeder Rückkehr sichtbar neu). Punkt-,
     // Speichern-, Bibliotheks- und Einstellungen-Bildschirm liegen deckend darüber; Vorleser sehen nur die obere Ebene.
     val notStarted = if (track == null) RecordingRules.problem(null, recordingStatus.problem, precise = true, locationOn = true) else null
@@ -342,6 +345,7 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
         onTop = !overlay,
         onOpenPanel = { closePanel = it },
     )
+    ParkingOverlay(padding, requestLocation) // unter dem Kompass, den sie öffnet
     MainOverlays(padding, navigation, requestLocation)
     RideOverlay(padding, recording, points, navigation, requestLocation, onRecordingProblem)
     SafeOverlays(padding, requestLocation)
@@ -350,6 +354,7 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
     LibraryDialogs(library, onStorage = ::openStorageSettings)
     if (guidance.preparing != null) PreparingDialog(onCancel = guidance::cancelPreparing)
     WorkSwitchDialog(works)
+    RouteFromHereDialog(routeFromHere)
     NavigationReplaceDialog(guidance.replace)
     if (showProfileDialog) {
         ProfileDialog(

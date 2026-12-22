@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.routing.files.RoutingData
-import de.ctreitges.locuscraft.track.GeoPoint
 
 /**
  * Wechsel zwischen Planen, Rundtour und Messen: nie zwei zugleich, sie teilen sich Tippen und Kartenebene
@@ -36,12 +35,8 @@ class WorkSwitch(
         }
     }
 
-    /**
-     * „Route hierher“ an einem Treffer aus Suche oder „In der Nähe“; [then] plant oder nennt den fehlenden Start. Ohne
-     * möglichen Start läuft die offene Arbeit weiter: Es gibt nichts, wofür sie enden müsste.
-     */
-    fun routeTo(point: GeoPoint, here: () -> GeoPoint?, then: () -> Unit) =
-        if (planner.canRouteTo(point, here())) toPlanner(then) else then()
+    /** [toPlanner] fragt zuerst „Messen beenden?“. */
+    val asksFirst: Boolean get() = measure.active && measure.state.points.size >= 2
 
     /**
      * Die offene Arbeit für die Leiste. Eigene Funktion, weil `targetWork(…) ?: when { … }` beim Wechsel zum Ziel die
@@ -83,7 +78,7 @@ class WorkSwitch(
     }
 
     private fun leaveMeasuring(then: () -> Unit) {
-        if (measure.active && measure.state.points.size >= 2) {
+        if (asksFirst) {
             afterMeasuring = then
         } else {
             measure.close()

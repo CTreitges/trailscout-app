@@ -135,13 +135,15 @@ class CoordinateFormatTest {
         assertEquals("Verweise auf shareLocation", 1, Regex("""::shareLocation\b""").findAll(main).count())
         assertEquals("direkte Aufrufe von shareLocation", 0, Regex("""(?<!fun )\bshareLocation\(""").findAll(main).count())
         // Notfall-Seite: Definition und genau ein Aufruf, der nur am SMS-Knopf hängt.
-        val sms = usesOf("openLocationSms(")
+        // Auch Verweise wie ::openLocationSms zählen.
+        fun mentionsOf(name: String) = usesOf(name).filterNot { it.second.startsWith("import ") }
+        val sms = mentionsOf("openLocationSms")
         assertEquals(sms.toString(), listOf("EmergencyController.kt", "SafeOverlays.kt"), sms.map { it.first })
         assertTrue(sms.toString(), sms.last().second.startsWith("onSms = { openLocationSms("))
         val pressed = usesOf("actions.onSms(")
         assertEquals(pressed.toString(), listOf("EmergencyScreen.kt"), pressed.map { it.first })
         assertTrue(pressed.toString(), pressed.single().second.startsWith("TsSecondaryButton(stringResource(R.string.safe_sms), {"))
         assertEquals("Text nur für Teilen und SMS", listOf("EmergencyController.kt", "LocationShareScreen.kt", "LocationShareScreen.kt"), usesOf("locationText(").map { it.first })
-        assertEquals("nirgends sonst gebaut", listOf("EmergencyController.kt", "EmergencyController.kt"), usesOf("locationSmsIntent(").map { it.first })
+        assertEquals("nirgends sonst gebaut", listOf("EmergencyController.kt", "EmergencyController.kt"), mentionsOf("locationSmsIntent").map { it.first })
     }
 }

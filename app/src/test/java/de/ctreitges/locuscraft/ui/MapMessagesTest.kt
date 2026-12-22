@@ -531,6 +531,7 @@ class MapMessagesTest {
         called += target.name
         back = when (target) {
             BackTarget.COMPASS -> back.copy(compass = false)
+            BackTarget.PARKING -> back.copy(parking = false)
             BackTarget.NEARBY -> back.copy(nearby = false)
             BackTarget.SEARCH -> back.copy(search = false)
             BackTarget.COORDINATE_ENTRY -> back.copy(coordinateEntry = false)
@@ -566,6 +567,14 @@ class MapMessagesTest {
         repeat(5) { pressBack() }
         assertEquals(listOf("COMPASS", "SEARCH", "TARGET", "PLANNER_POINT", "PLANNER"), called)
         assertNull("danach schließt Android die App", backTarget(back))
+    }
+
+    /** „Richtung im Kompass“ liegt über der Parkplatz-Seite: Zurück führt erst zu ihr, dann zur Karte. */
+    @Test
+    fun backFromTheCompassReturnsToTheParkingPage() {
+        back = BackState(compass = true, parking = true, target = true, planner = true)
+        val closed = generateSequence { backTarget(back)?.also(::closeTop) }.toList()
+        assertEquals(listOf(BackTarget.COMPASS, BackTarget.PARKING, BackTarget.TARGET, BackTarget.PLANNER), closed)
     }
 
     /** Fadenkreuz (map-screen.md §2.8): erst das Aufgeklappte, dann das Fadenkreuz, dann Ziel und Planer darunter. */
