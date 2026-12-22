@@ -252,6 +252,14 @@ class CompassScreenUiTest {
         assertEquals(1, askedPrecise)
     }
 
+    /** Ohne genaue Erlaubnis kommt nie GPS: Bei alter Position steht nur der Hinweis auf die Erlaubnis (Prüfer TF-SPEED). */
+    @Test
+    fun oldApproximatePositionDoesNotPromiseGps() {
+        show(ui(stale = true, approximate = true))
+        rule.onNodeWithText("Nur der ungefähre Standort ist erlaubt.", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Suche GPS-Signal", substring = true).assertDoesNotExist()
+    }
+
     /** Reihenfolge wie auf der großen Anzeige: erst der ausgeschaltete Standort, dann die genaue Erlaubnis. */
     @Test
     fun switchedOffGoesBeforeApproximate() {

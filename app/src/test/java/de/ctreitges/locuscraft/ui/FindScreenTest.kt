@@ -80,7 +80,7 @@ class FindScreenTest {
         sees("1 Treffer auf deiner Karte")
         sees("Adenau")
         sees("Stadt")
-        sees("4,86 km entfernt, Richtung Nord")
+        sees("4,86\u00A0km entfernt, Richtung Nord")
         assertTrue("Der erste Schritt bleibt auf dem Handy", sent.isEmpty())
     }
 
@@ -124,7 +124,7 @@ class FindScreenTest {
         type("50.3829, 6.9306")
         sees("Das sind Koordinaten. Was möchtest du tun?")
         sees("N 50,38290°   O 6,93060°")
-        sees("4,86 km entfernt, Richtung Nord")
+        sees("4,86\u00A0km entfernt, Richtung Nord")
         rule.onNodeWithText("Suchen").assertDoesNotExist()
         rule.onNodeWithText("Im Internet suchen").assertDoesNotExist()
         rule.onNode(hasSetTextAction()).performImeAction()

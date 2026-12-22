@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.test.core.app.ApplicationProvider
+import de.ctreitges.locuscraft.io.ExportTarget
 import de.ctreitges.locuscraft.offline.MapPlace
 import de.ctreitges.locuscraft.offline.NearbyAccess
 import de.ctreitges.locuscraft.offline.NearbyCoverage
@@ -123,13 +124,14 @@ internal class WorkBench(
     var drawn = Drawn(emptyList(), emptyList(), null)
         private set
     val called = mutableListOf<String>()
+    val shared = mutableListOf<ExportTarget>()
 
     val routing = RoutingData(context, scope, io = Dispatchers.Unconfined, dir = tileDir, newDownloader = { downloader(tileDir) }, online = { true })
         .apply { load() }
     private val draw = { route: List<GeoPoint>, offRoad: List<OffRoad>, plan: RoutePlan? -> drawn = Drawn(route, offRoad, plan) }
     val planner = PlannerController(
         context, scope, routing,
-        saveRoute = { _, _, _ -> 1L }, showPlan = draw, shareFile = { _, _ -> },
+        saveRoute = { _, _, _ -> 1L }, showPlan = draw, shareFile = { target, _ -> shared += target },
         calculator = calculator, background = StandardTestDispatcher(scheduler), onMessage = { called += it },
     )
     val round = RoundTripController(context, scope, planner, routing, { here }, draw)
@@ -138,7 +140,7 @@ internal class WorkBench(
     val placed = mutableListOf<GeoPoint>()
     val mapPoint = MapPointController(onPlace = { placed += it })
     val coords = CoordinatesController(onMarked = { mapPoint.close() })
-    val works = WorkSwitch(planner, round, measure, mapPoint)
+    val works = WorkSwitch(planner, round, measure, mapPoint, coords)
     val routeFromHere = RouteFromHere(planner, works)
     val parking = ParkingController(context.resources, CoroutineScope(Dispatchers.Unconfined), ParkingSpot(context), FakeParkingPoints())
     private val direct = CoroutineScope(Dispatchers.Unconfined)
@@ -174,6 +176,16 @@ internal class WorkBench(
         planner.stop()
         return WorkBench(calculator, tileDir, downloader, out)
     }
+
+    /** Navigation beginnt wie in `MainActivity` (GuidanceStarter). */
+    fun startNavigation() {
+        planner.suspendForNavigation()
+        coords.startNavigation()
+        mapPoint.close()
+    }
+
+    /** Navigation zu Ende wie in `MainScreen`. */
+    fun endNavigation() = planner.resumeAfterNavigation()
 
     /** Menü „Route planen“ wie in `MainMenus`. */
     fun planRoute() = works.toPlanner { planFromMenu(coords, planner, here) }
@@ -247,6 +259,7 @@ internal class WorkBench(
         val overlay = search.open || nearby.isOpen
         BackKeys()
         LaunchedEffect(coords.held, planner.active, planner.plan.points) { settleHeldTarget(coords, planner) }
+        LaunchedEffect(works.active) { if (!works.active) coords.comeBack() }
         MapScreen(
             mapView = remember { View(context) },
             state = MapScreenState(hasMap = true, follow = FollowState.OFF, recording = recording),

@@ -45,7 +45,7 @@ class LocationController(
     var locationOn by mutableStateOf(true)
         private set
     private var askedBefore by mutableStateOf(prefs().getBoolean(PREF_ASKED, false))
-    var bannerDismissed by mutableStateOf(false)
+    var bannerDismissed by mutableStateOf(savedInstanceState?.getBoolean(KEY_BANNER_DISMISSED) ?: false)
     var following by mutableStateOf(false)
         private set
     var rotation by mutableStateOf(
@@ -199,6 +199,7 @@ class LocationController(
         // Wartet das erste Folgen noch auf die erste Position, gilt das als Folgen: nach dem Drehen weiter warten (Review PR #31).
         outState.putBoolean(KEY_FOLLOWING, following || waitingForStartFix)
         outState.putString(KEY_ROTATION, rotation.name)
+        outState.putBoolean(KEY_BANNER_DISMISSED, bannerDismissed)
     }
 
     private fun granted(permission: String) = activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -211,6 +212,7 @@ class LocationController(
         const val PREF_ROTATION = "rotation_mode"
         const val KEY_FOLLOWING = "following"
         const val KEY_ROTATION = "rotation"
+        const val KEY_BANNER_DISMISSED = "bannerDismissed"
         const val FIX_CHECK_MS = 2_000L
         val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     }

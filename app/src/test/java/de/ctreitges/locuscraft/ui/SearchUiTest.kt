@@ -76,7 +76,7 @@ class SearchUiTest {
         assertEquals("nur der Suchtext, aufgeräumt", listOf("Nürburg Ruine"), sent)
         rule.onNodeWithText("2 Treffer", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Burgplatz, 53520 Nürburg, Rheinland-Pfalz").assertIsDisplayed()
-        rule.onNodeWithText("609 m entfernt, Richtung Nord").assertIsDisplayed() // lokal gerechnet (Haversine 609,8 m)
+        rule.onNodeWithText("609\u00A0m entfernt, Richtung Nord").assertIsDisplayed() // lokal gerechnet (Haversine 609,8 m)
         rule.onNodeWithText("Nürburg (Ruine)").performClick()
         rule.onNodeWithText("Auf der Karte zeigen").performClick()
         assertEquals(listOf(ruine), chosen)

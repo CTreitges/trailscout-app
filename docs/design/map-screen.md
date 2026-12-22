@@ -35,7 +35,7 @@ Höchstens vier Bedienelemente liegen auf der Karte: Kompassnadel, Plus, Minus, 
 | Meldung sichtbar | 771 | 759 | `TsMessageBar` über der Leiste, Lage und Art in Abschnitt 2.6 |
 | Aufzeichnen | 771 | 759 | linker Platz zeigt roten Punkt, Dauer (`titleMedium`, 18 sp) und Strecke (`labelMedium`); Tippen klappt Tempo, Pause und Stopp aus |
 | Pausiert | 771 | 759 | wie Aufzeichnen, Symbol Pause und Wort „Pausiert“ in `ts_warning` statt des roten Punkts |
-| Planen | 715 | 674 | Planzeile mit Strecke, Zeit, Höhenmetern über der Leiste; Leiste zeigt Rückgängig · Starten · Beenden; Hinweis „Tippen: Zwischenpunkt“ oben neben der Nadel |
+| Planen | 715 | 668 | Planzeile mit Strecke, Zeit, Höhenmetern über der Leiste; Leiste zeigt Rückgängig · Starten · Beenden; Hinweis „Tippen: Zwischenpunkt“ oben neben der Nadel |
 | Navigieren | 644 | 607 | Abbiege-Karte oben über die ganze Breite (`primaryContainer`, Entfernung `headlineMedium` 28 sp, Anweisung `titleMedium` 18 sp); Restzeile „noch 7,9 km · 2 h 05“ über der Leiste; Tippen klappt Ansagen und „Navigation beenden“ aus |
 | Navigieren + Aufzeichnen | 644 | 607 | beide zusammen; die Aufnahme braucht keine eigene Zeile |
 
@@ -97,6 +97,7 @@ Damit sind Menü und Notfall beim Planen, Ziel und Messen mit zwei Tipps erreich
 ### 2.4 Vorrang und Wechsel
 
 - Vorrang der Arbeit in der Leiste: Punkt auf der Karte vor Ziel vor Planen, Messen oder Rundtour vor Karte. Ein neu gewählter Ort (Suche, In der Nähe, Koordinaten, Stelle im Höhenprofil) beendet „Punkt auf der Karte“, damit seine Leiste zu sehen ist; „Route planen“, „Rundtour“ und „Strecke messen“ ebenso. Ein Suchtreffer während des Planens, Messens oder der Rundtour legt sich davor; „Schließen“ kehrt dorthin zurück, Punkte, Maß und Auswahl bleiben erhalten. Dasselbe gilt für „Punkt auf der Karte“.
+- Ist schon ein Ziel markiert oder wartet es im Planer, macht es Platz, sobald „Strecke messen“ oder „Rundtour“ gewählt wird: Der Marker bleibt, die Leiste gehört der neuen Arbeit. Danach ist es wieder markiert, nach einer gefundenen Rundtour, sobald der Planer zugeht. „Route planen“ nimmt es mit, eine Navigation beendet es.
 - Die Zurück-Taste trifft immer die Arbeit, die in der Leiste steht. Langes Tippen setzt beim Planen, Messen und bei der Rundtour keinen Punkt.
 - „Route hierher“ an einem Treffer in „Ort suchen“ oder „In der Nähe“ und „Zum Auto“ auf der Parkplatz-Seite folgen einer Regel (`RouteFromHere`): Die Route beginnt am Standort. Ist schon etwas geplant, auch für die Navigation weggelegt, kommt vorher „Neue Route planen?“; „Rückgängig“ holt den alten Plan zurück. Beim Messen ab zwei Punkten fragt nur „Messen beenden?“. Ohne Standort bekommt ein einzelner Start sein Ziel, sonst endet und ändert sich nichts: Der Treffer steht mit dem Hinweis vor der offenen Arbeit.
 - „Route hierher“ in der Ziel-Leiste und „Als Start“ setzen bei offenem Planer Ziel bzw. Start im vorhandenen Plan, sonst öffnen sie den Planer. Nach „Route planen“ aus dem Menü wird ein markiertes Ziel übernommen (K8).
@@ -110,6 +111,7 @@ Damit sind Menü und Notfall beim Planen, Ziel und Messen mit zwei Tipps erreich
 ### 2.5 Zustand × Funktion
 
 Karte = sichtbare Kartenhöhe in dp bei Schrift 100 % / 200 %, nichts aufgeklappt. „→ aufgeklappt“ heißt: Zeile antippen, dann der Knopf. „–“ heißt: Die Funktion gibt es gerade nicht.
+Die 200-%-Werte bei Planen, Ziel und Messen sind in der App gemessen in CI-Lauf 51060793781, bei „Punkt auf der Karte“ in CI-Lauf 51068617242 (beide 22.12.2026). „(Entwurf)“ heißt: Der 200-%-Wert ist ein Entwurf, noch nicht gemessen.
 
 | Arbeit | Läuft | Karte | Pause/Weiter | Stopp | Navigation beenden | Menü | Notfall |
 |---|---|---|---|---|---|---|---|
@@ -119,47 +121,50 @@ Karte = sichtbare Kartenhöhe in dp bei Schrift 100 % / 200 %, nichts aufgeklapp
 | Karte | Navigieren | 644 / 607 | – | – | Restzeile → aufgeklappt | Leiste Mitte | Menü, Kopf |
 | Karte | Navigieren + Aufzeichnen | 644 / 607 | Pause: Platz links → aufgeklappt | Platz links → aufgeklappt | Restzeile → aufgeklappt | Leiste Mitte | Menü, Kopf |
 | Karte | Navigieren + Pausiert | 644 / 607 | Weiter: Platz links → aufgeklappt | Platz links → aufgeklappt | Restzeile → aufgeklappt | Leiste Mitte | Menü, Kopf |
-| Planen | nichts | 715 / 674 | – | – | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen | Aufzeichnen | 659 / 618 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen | Pausiert | 659 / 618 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen | Navigieren | 588 / 522 | – | – | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen | Navigieren + Aufzeichnen | 588 / 490 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen | Navigieren + Pausiert | 588 / 490 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen, Punkt gewählt | nichts | 715 / 674 | – | – | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen, Punkt gewählt | Aufzeichnen | 659 / 618 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen, Punkt gewählt | Pausiert | 659 / 618 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen, Punkt gewählt | Navigieren | 588 / 522 | – | – | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen, Punkt gewählt | Navigieren + Aufzeichnen | 588 / 490 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen, Punkt gewählt | Navigieren + Pausiert | 588 / 490 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Ziel | nichts | 706 / 664 | – | – | – | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
-| Ziel | Aufzeichnen | 650 / 608 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
-| Ziel | Pausiert | 650 / 608 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
-| Ziel | Navigieren | 579 / 512 | – | – | Laufzeile → aufgeklappt | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
-| Ziel | Navigieren + Aufzeichnen | 579 / 480 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
-| Ziel | Navigieren + Pausiert | 579 / 480 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
+| Planen | nichts | 715 / 668 | – | – | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen | Aufzeichnen | 659 / 612 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen | Pausiert | 659 / 577 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen | Navigieren | 588 / 516 | – | – | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen | Navigieren + Aufzeichnen | 588 / 481 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen | Navigieren + Pausiert | 588 / 481 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen, Punkt gewählt | nichts | 715 / 674 (Entwurf) | – | – | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen, Punkt gewählt | Aufzeichnen | 659 / 618 (Entwurf) | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen, Punkt gewählt | Pausiert | 659 / 618 (Entwurf) | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen, Punkt gewählt | Navigieren | 588 / 522 (Entwurf) | – | – | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen, Punkt gewählt | Navigieren + Aufzeichnen | 588 / 490 (Entwurf) | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen, Punkt gewählt | Navigieren + Pausiert | 588 / 490 (Entwurf) | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Ziel | nichts | 706 / 623 | – | – | – | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
+| Ziel | Aufzeichnen | 650 / 567 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
+| Ziel | Pausiert | 650 / 532 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
+| Ziel | Navigieren | 579 / 471 | – | – | Laufzeile → aufgeklappt | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
+| Ziel | Navigieren + Aufzeichnen | 579 / 436 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
+| Ziel | Navigieren + Pausiert | 579 / 436 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
 | Messen | nichts | 715 / 703 | – | – | – | Messzeile → Fußreihe | Messzeile → Fußreihe |
 | Messen | Aufzeichnen | 659 / 647 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Messzeile → Fußreihe | Messzeile → Fußreihe |
-| Messen | Pausiert | 659 / 647 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Messzeile → Fußreihe | Messzeile → Fußreihe |
+| Messen | Pausiert | 659 / 612 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Messzeile → Fußreihe | Messzeile → Fußreihe |
 | Messen | Navigieren | 588 / 551 | – | – | Laufzeile → aufgeklappt | Messzeile → Fußreihe | Messzeile → Fußreihe |
-| Messen | Navigieren + Aufzeichnen | 588 / 519 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Messzeile → Fußreihe | Messzeile → Fußreihe |
-| Messen | Navigieren + Pausiert | 588 / 519 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Messzeile → Fußreihe | Messzeile → Fußreihe |
+| Messen | Navigieren + Aufzeichnen | 588 / 516 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Messzeile → Fußreihe | Messzeile → Fußreihe |
+| Messen | Navigieren + Pausiert | 588 / 516 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Messzeile → Fußreihe | Messzeile → Fußreihe |
 | Punkt auf der Karte | nichts | 715 / 703 | – | – | – | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
 | Punkt auf der Karte | Aufzeichnen | 659 / 647 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
-| Punkt auf der Karte | Pausiert | 659 / 647 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
+| Punkt auf der Karte | Pausiert | 659 / 612 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
 | Punkt auf der Karte | Navigieren | 588 / 551 | – | – | Laufzeile → aufgeklappt | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
-| Punkt auf der Karte | Navigieren + Aufzeichnen | 588 / 519 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
-| Punkt auf der Karte | Navigieren + Pausiert | 588 / 519 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
+| Punkt auf der Karte | Navigieren + Aufzeichnen | 588 / 516 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
+| Punkt auf der Karte | Navigieren + Pausiert | 588 / 516 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
 
 - Die Dauer der Aufnahme ist in jeder Zeile mit laufender oder pausierter Aufzeichnung ohne Tipp zu sehen: bei Karte im linken Platz, sonst in der Laufzeile. Ebenso die Strecke, außer bei „Pausiert“ im linken Platz und bei „Navigieren + Pausiert“ in der Laufzeile; dann steht sie aufgeklappt an der Stelle des Tempos.
-- Navigieren + Aufzeichnen lässt in jeder Arbeit mindestens 579 dp Karte (Soll 560). Bei 200 % sind es mindestens 480.
+- Navigieren + Aufzeichnen lässt in jeder Arbeit mindestens 579 dp Karte (Soll 560). Bei 200 % sind es mindestens 436 (Ziel).
 - Mehrzeilige Meldung in der Planzeile (Daten fehlen) mit Navigieren + Aufzeichnen: 588 / 453. Je weiterer Zeile 22 (100 %) bis 37 dp (200 %) weniger.
 - Passt die Laufzeile bei großer Schrift nicht in eine Zeile, stehen Aufnahme und Navigation untereinander, Zahl und Wort nie getrennt.
+- „Pausiert“ ohne Navigation lässt bei 200 % 35 dp weniger Karte als „Aufzeichnen“: Neben Symbol und Wort „Pausiert“ bricht „0:12:34 · 1,20 km“ in 2 Zeilen um. Am Ziel stehen dazu die Koordinaten in 2 Zeilen. Pausiert: gemessen in CI-Lauf 51068617242.
+- Aufgeklappte Aufzeichnung: Dauer, Strecke und Tempo stehen nebeneinander, solange jeder Wert samt Einheit in eine Zeile passt, sonst alle drei untereinander. Es entscheidet die gemessene Breite, nicht die Schriftstufe. Pause und Stopp stehen fest darunter.
 
 ### 2.6 Meldungen
 
 Baustein ist `TsMessageBar` (ux-spec §6) mit seinen Regeln: Symbol, Text, „Schließen“, höchstens eine Aktion. Ein Erfolg ohne Aktion verschwindet nach 10 Sekunden, alles andere bleibt bis „Schließen“, bis zur Aktion oder bis zur nächsten Meldung.
 Lage in jedem Zustand gleich: links 12, rechts 80 (neben dem Folgen-Knopf), 56 über der Leiste (mit MapLibre-Karte 80, dort sitzen Logo und (i)); ist etwas aufgeklappt, 8 darüber. Höhe 88 bei 100 %, bis 149 bei 200 %. Längere Meldungen wachsen, bis über ihnen 240 dp Karte frei sind, danach rollen sie; mindestens 160 dp bekommen sie immer, Aufgeklapptes macht dafür Platz. Quer liegen sie höchstens bis unter die Statusleiste. Es steht nur eine Meldung da, die neue ersetzt die alte.
-Jede Meldung ist sofort zu sehen, ihre Knöpfe nehmen aber erst nach 1 Sekunde einen Tipp an, gleich, was vorher da stand. So trifft ein zweiter Tipp auf „Schließen“ nie „Rückgängig“ der nächsten. Die 10 Sekunden für Gelöschtes zählen erst danach.
+Die Knöpfe einer Meldung nehmen erst einen Tipp an, wenn sie 1 Sekunde lang unverdeckt an derselben Stelle zu sehen war und ihr Fenster den Fokus hatte. Geht ein Bildschirm, Dialog oder Menü darüber auf oder ist eine andere App vorn, ist kein Knopf frei; danach läuft die Sekunde neu. Ebenso, wenn die Meldung ihren Platz wechselt, weil die Leiste auf- oder zuklappt oder wächst. Weniger als 8 dp zählen nicht: So weit darf der Finger auch nach Androids Maß wandern, und er trifft noch denselben Knopf. Auch jeder Tipp auf einen noch ruhenden Knopf startet die Sekunde neu, „Schließen“ eingeschlossen; nach einer Sekunde ohne Tipp ist er frei. So trifft weder ein zweiter Tipp noch längeres Weitertippen „Rückgängig“, weder nach „Schließen“ an der vorigen Meldung noch nach dem Knopf, der den Bildschirm darüber schließt oder die Leiste zuklappt. Die 10 Sekunden für Gelöschtes zählen erst ab da und beginnen nach jeder Verdeckung und jedem Platzwechsel von vorn; ein abgewiesener Tipp verkürzt sie nie. Karte und Bibliothek nutzen dieselbe Regel (`MessageTouch`).
+Drehen und der Wechsel der Kartenart ändern nichts daran, was gemeldet ist: „Rückgängig“, Fehler und Hinweise stehen danach wieder da, Geschlossenes kommt nicht wieder (`KeptMessages`). Die Fristen beginnen dabei von vorn. Mit dem Ende der App sind Meldungen weg.
 
 | Meldung | Art | Aktion | Endet |
 |---|---|---|---|
@@ -168,19 +173,21 @@ Jede Meldung ist sofort zu sehen, ihre Knöpfe nehmen aber erst nach 1 Sekunde e
 | Punkt gespeichert | `SUCCESS` | Rückgängig | „Schließen“, Aktion, nächste Meldung |
 | Schnellpunkt entfernt | `SUCCESS` | – | nach 10 Sekunden |
 | Punkt hier: noch kein Standort | `INFO` | – | „Schließen“, nächste Meldung |
+| Punkt hier: Standort am Handy ausgeschaltet | `INFO` | Standort einschalten | „Schließen“, Aktion, nächste Meldung, sobald er an ist |
 | Punkt hier: nur ungenauer Standort | `INFO` | Einstellungen öffnen | „Schließen“, Aktion, nächste Meldung |
 | Standort erklären | `INFO` | Weiter | „Schließen“ wirkt wie bisher „Später“ |
 | Standort abgelehnt | `INFO` | Einstellungen öffnen | „Schließen“ |
 | Standort am Handy ausgeschaltet | `INFO` | Standort einschalten | „Schließen“, sobald er an ist |
-| „Karte wird übernommen …“ | `INFO` | – | wenn die Übernahme fertig ist; geht jeder anderen Meldung vor |
+| „Karte wird übernommen …“ | `INFO` | – | wenn die Übernahme fertig ist; Fehler und Meldungen mit Aktion gehen vor, danach steht sie wieder da |
 | „Für die Aufzeichnung braucht die App den genauen Standort.“ | `INFO` | Einstellungen öffnen | „Schließen“, Aktion, nächster Tipp auf „Aufzeichnen“, sobald er erlaubt ist |
 | „Nur ungefährer Standort erlaubt“ | `INFO` | Einstellungen öffnen | „Schließen“, Aktion, sobald der genaue erlaubt ist |
 | Aufzeichnung ließ sich nicht starten | `ERROR` | Abhilfe zum Problem, wenn es eine gibt | „Schließen“, Aktion, nächster Tipp auf „Aufzeichnen“ |
 | Gespeichert, gelöscht, kopiert, Karte gewechselt | `SUCCESS` | – | nach 10 Sekunden |
 | „Aufzeichnung läuft wieder. Lücke von … bis …“ | `INFO` | – | „Schließen“; jede Lücke meldet sich einmal |
+| „Ohne Abbiege-Ansagen: …“; „Rückgängig“ lässt einen inzwischen geänderten Punkt stehen | `INFO` | – | „Schließen“, nächste Meldung |
 | Teilen, Löschen oder Übernehmen gescheitert | `ERROR` | – | „Schließen“, nächste Meldung |
 
-Stehen mehrere an, gilt diese Reihenfolge: Karte wird übernommen, genauer Standort für die Aufzeichnung, das jüngste Ereignis, Aufzeichnung nicht gestartet, Lücke in der Aufzeichnung, Standort-Hinweis, Suche GPS, ungefährer Standort.
+Stehen mehrere an, gehen während einer Übernahme Fehler und Meldungen mit Aktion vor, dann kommt „Karte wird übernommen“, dann der Rest. Sonst und innerhalb dieser Gruppen gilt diese Reihenfolge: genauer Standort für die Aufzeichnung, das jüngste Ereignis, Aufzeichnung nicht gestartet, Lücke in der Aufzeichnung, Standort-Hinweis, Suche GPS, ungefährer Standort.
 Läuft eine Aufzeichnung oder Navigation, steht „Suche GPS“ nur als Meldung da, wenn die Karte folgen soll; sonst sagen es Leiste und Abbiege-Karte schon selbst.
 Ohne Karte kommt die Position direkt vom Handy: „Punkt hier“, „Standort teilen“, „GPS & Kompass“ und „Aufzeichnen“ gehen auch dann. „Route planen“ und „Punkt auf der Karte“ sind gesperrt mit „Erst eine Karte hinzufügen.“, und Folgen meldet nichts, weil nichts folgt.
 „Punkt setzen: lange auf die Karte tippen.“ ist keine Meldung mehr. Der sichtbare Weg ist „Punkt auf der Karte“ im Menü unter „Unterwegs“; der Tipp zum langen Tippen steht dort in der aufgeklappten Zeile (Abschnitt 2.8).
@@ -195,7 +202,7 @@ Gebaut sind Abbiege-Karte, Restzeile, Laufzeile, die Arbeitszeilen für Planen u
 Ist beim Planen, bei der Rundtour oder beim Messen ohne markiertes Ziel etwas aufgeklappt, klappt Tippen auf die Karte nur das zu und setzt keinen Punkt; der Hinweis „Tippen: …“ ist dann nicht zu sehen. Mit Fadenkreuz klappt es ebenfalls nur zu (2.8). In den übrigen Zuständen lässt Tippen auf die Karte Aufgeklapptes offen. „Umkehren“ und „Zurück zum Start“ klappen ebenfalls zu, damit das Ergebnis auf der Karte zu sehen ist.
 „Route planen“ im Menü nimmt ein markiertes Ziel mit in den Plan. Fehlt der Standort, geht der Planer leer auf, der Marker bleibt stehen; mit dem ersten Punkt als Start wird er das Ziel. Beides ist für „Rückgängig“ ein Schritt, danach wartet das Ziel wieder. Endet der Planer ohne Start, ist das Ziel wieder markiert.
 „Punkt speichern“ am Ziel lässt es markiert, bis der Punkt gespeichert ist; wer das Formular abbricht, behält es.
-Unter 240 dp Karte geht der aufgeklappte Bereich nur bei sehr großer Schrift im Hochformat: Er bekommt mindestens 256 dp bzw. 40 % der Höhe. Auf niedrigen Bildschirmen (unter 480 dp, bei Schrift 200 % unter 640 dp, also mit dem Handy quer) reicht das nicht. Dort rollt die ganze Leiste samt Zeilen und unteren Plätzen, damit Pause, Stopp und „Navigation beenden“ bei jeder Schriftgröße erreichbar sind; die Karte behält dabei mindestens 96 dp, solange die Leiste 144 dp hat. Steht dort eine Meldung, sind mindestens eine Zeile und ihre Knöpfe zu sehen (104 dp, bei Schrift 200 % 128 dp): Die Leiste rollt dann schon ab 96 dp, die Meldung darf Quellenangabe und Maßstab und zuletzt den unteren Teil der Abbiege-Karte verdecken.
+Unter 240 dp Karte geht der aufgeklappte Bereich nur bei sehr großer Schrift im Hochformat: Er bekommt mindestens 256 dp bzw. 40 % der Höhe. Auf niedrigen Bildschirmen (unter 600 dp, bei Schrift 200 % unter 640 dp, also mit dem Handy quer bei jeder Anzeigegröße) reicht das nicht. Dort rollt die ganze Leiste samt Zeilen und unteren Plätzen, damit Pause, Stopp und „Navigation beenden“ bei jeder Schriftgröße erreichbar sind; die Karte behält dabei mindestens 96 dp, solange die Leiste 144 dp hat. Steht dort eine Meldung, sind mindestens eine Zeile und ihre Knöpfe zu sehen (104 dp, bei Schrift 200 % 128 dp): Die Leiste rollt dann schon ab 96 dp, die Meldung darf Quellenangabe und Maßstab und zuletzt den unteren Teil der Abbiege-Karte verdecken. Ist sie länger, rollt quer nur ihr Text, die Knöpfe bleiben stehen; hochkant rollt alles zusammen, weil die Knöpfe bei großer Schrift dort untereinander stehen können.
 Das Menü zeigt nur Einträge, deren Funktion es schon gibt; jedes weitere Issue ergänzt eine Zeile in `ui/MenuEntries.kt`. „Notfall“ steht im Kopf des Menüs und öffnet die Notfall-Seite. „Parkplatz“ (TF-SAFE2) steht als erster Eintrag unter „Unterwegs“; die Seite liegt unter dem Kompass, Zurück führt vom Kompass zu ihr und dann zur Karte. Ohne Karte ist dort nur „Zum Auto“ gesperrt.
 
 ### 2.8 Punkt auf der Karte

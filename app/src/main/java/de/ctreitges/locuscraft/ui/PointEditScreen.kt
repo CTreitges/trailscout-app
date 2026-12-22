@@ -82,7 +82,6 @@ fun PointEditScreen(
     var folder by rememberSaveable { mutableStateOf(initial.folder) }
     var folderEdited by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(initial.folder) { folder = RecordingRules.folderAfterSuggestion(folder, folderEdited, initial.folder) }
-    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var chooseFormat by rememberSaveable { mutableStateOf(false) }
     val fieldText = TextStyle(fontSize = 20.sp)
     // Vor dem Kompass Fokus lösen: sonst bliebe die Tastatur über dem Kompass offen und tippte ins verdeckte Formular (Review PR #29).
@@ -148,7 +147,7 @@ fun PointEditScreen(
         }
         if (onDelete != null) {
             TextButton(
-                onClick = { confirmDelete = true },
+                onClick = onDelete, // ohne Rückfrage: die Meldung danach hat „Rückgängig“
                 modifier = Modifier.fillMaxWidth().heightIn(min = TsDimens.minTouch),
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) { Text(stringResource(R.string.point_delete)) }
@@ -159,13 +158,6 @@ fun PointEditScreen(
         ShareFormatDialog(
             onPick = { chooseFormat = false; onShare(form, it) },
             onDismiss = { chooseFormat = false },
-        )
-    }
-    if (confirmDelete && onDelete != null) {
-        ConfirmDeleteDialog(
-            question = stringResource(R.string.point_delete_question, name.trim().ifEmpty { initial.name }),
-            onConfirm = { confirmDelete = false; onDelete() },
-            onDismiss = { confirmDelete = false },
         )
     }
 }
@@ -199,7 +191,7 @@ private fun SymbolTile(symbol: PointSymbol, selected: Boolean, onClick: () -> Un
     }
 }
 
-/** Rückfrage vor jedem Löschen; „Löschen“ in Fehlerfarbe, „Abbrechen“ daneben. */
+/** Rückfrage vor endgültigem Löschen; „Löschen“ in Fehlerfarbe, „Abbrechen“ daneben. */
 @Composable
 fun ConfirmDeleteDialog(question: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(

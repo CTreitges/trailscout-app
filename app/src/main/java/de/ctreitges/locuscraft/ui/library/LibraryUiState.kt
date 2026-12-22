@@ -18,6 +18,13 @@ class LibraryUiState {
     /** Track, dessen Seite offen ist (null = Liste). */
     var openTrack by mutableStateOf<Long?>(null)
 
+    /**
+     * Die Meldung der Bibliothek steht gerade da. Das meldet nur die Meldungsleiste selbst, solange sie gezeichnet wird:
+     * Eine Seite, die sie nicht zeigt, zählt damit immer als „verdeckt“.
+     */
+    var messageShown by mutableStateOf(false)
+        internal set
+
     var list by mutableStateOf(LazyListState())
         private set
 

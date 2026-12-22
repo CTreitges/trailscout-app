@@ -229,7 +229,7 @@ class WorkSwitchTest {
             assertEquals(name, listOf(a, b), bench.drawn.marks)
             back()
             assertEquals("$name: Zurück schließt zuerst, was darüber liegt", listOf("Messen"), active())
-            assertShown("1,1 km · Luftlinie")
+            assertShown("1,1\u00A0km · Luftlinie")
             back()
             assertEquals(name, emptyList<String>(), active())
         }

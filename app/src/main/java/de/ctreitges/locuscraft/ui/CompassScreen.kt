@@ -296,7 +296,7 @@ private fun FixValues(
         else -> {
             Text(stringResource(R.string.compass_coordinates), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(CoordinateFormat.line(fix.point, LocalAppSettings.current.coordinates), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            if (ui.stale && !switchedOff) {
+            if (ui.stale && !switchedOff && !approximate) {
                 Text(
                     stringResource(R.string.location_searching),
                     fontSize = 19.sp,

@@ -107,9 +107,9 @@ class WithoutMapTest {
 
     @Test
     fun pointHereIsSavedAtThePhonesPosition() {
-        assertEquals("noch kein Standort", PointHere.NO_FIX, LocationState.pointHere(location.access, fixNow()))
+        assertEquals("noch kein Standort", PointHere.NO_FIX, LocationState.pointHere(location.access, fixNow(), locationOn = true))
         gpsArrives()
-        assertEquals(PointHere.SAVE, LocationState.pointHere(location.access, fixNow()))
+        assertEquals(PointHere.SAVE, LocationState.pointHere(location.access, fixNow(), locationOn = true))
         assertEquals(here, location.lastPosition())
     }
 

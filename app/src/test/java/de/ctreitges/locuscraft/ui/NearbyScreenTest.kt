@@ -120,7 +120,7 @@ class NearbyScreenTest {
         sees("Öffnungszeiten stehen nicht in der Karte.")
         sees("Café am Ring")
         sees("Café")
-        sees("970 m entfernt, Richtung Nord")
+        sees("970\u00A0m entfernt, Richtung Nord")
         seesNothingLike("deckt den Umkreis")
         tap("Café am Ring")
         tap("Auf der Karte zeigen")
@@ -137,7 +137,7 @@ class NearbyScreenTest {
         assertEquals("Überschrift und Treffer", 2, rule.onAllNodesWithText("Schutzhütte").fetchSemanticsNodes().size)
         rule.onNodeWithText("Laut Karte nicht für alle zugänglich", substring = true).assertExists()
         seesNothingLike("Öffnungszeiten")
-        tap("2,08 km entfernt, Richtung Ost")
+        tap("2,08\u00A0km entfernt, Richtung Ost")
         tap("Als Punkt speichern")
         assertEquals("Schutzhütte", recorded.saved.single().name)
     }

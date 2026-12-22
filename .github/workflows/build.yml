@@ -102,17 +102,19 @@ jobs:
           xml=app/build/test-results/testDebugUnitTest/TEST-de.ctreitges.locuscraft.navigation.NavigationRealRouteTest.xml
           grep -ho 'N4 Echte Route:[^<]*' "$xml"
           ! grep -q '<skipped' "$xml"
-      - name: Such-Tests (M2b S2, Anfrage nur mit Suchtext)
+      - name: Such- und Netz-Tests (M2b S2, Suchanfrage nur mit Suchtext, Netz nur in bekannten Dateien)
         run: |
           d=app/build/test-results/testDebugUnitTest
-          files="$(ls $d/TEST-de.ctreitges.locuscraft.search.*.xml) $d/TEST-de.ctreitges.locuscraft.ui.SearchUiTest.xml"
+          f="$d/TEST-de.ctreitges.locuscraft.ui.SearchUiTest.xml"
+          test -f "$f" || { echo "fehlt: ui.SearchUiTest"; exit 1; }
+          files="$(ls $d/TEST-de.ctreitges.locuscraft.search.*.xml) $f"
           if grep -lE '<(failure|error|skipped)' $files; then echo "Such-Test rot oder übersprungen"; exit 1; fi
           # Die Datenschutz-Belege müssen dabei sein (sonst zählt die Zeile nicht): Anfrage-Inhalt, Netz-Grenze, Aufrufstelle.
-          for t in 'name="requestCarriesOnlyTheSearchText"' 'name="onlySearchAndTileDownloadUseTheNetwork"' 'name="appHandsTheClientOverWithoutWrapping"'; do
+          for t in 'name="requestCarriesOnlyTheSearchText"' 'name="onlyKnownFilesUseTheNetwork"' 'name="appHandsTheClientOverWithoutWrapping"'; do
             grep -q "$t" $files || { echo "fehlt: $t"; exit 1; }
           done
           total=$(cat $files | grep -c '<testcase')
-          echo "S2 Suche: $total Tests grün, Anfrage enthält nur den Suchtext"
+          echo "S2 Suche: $total Tests grün, Suchanfrage enthält nur den Suchtext, Netz-Klassen nur in den bekannten Dateien"
       - name: Sicherungs-Tests (M3a B, mit Mengentest)
         run: |
           d=app/build/test-results/testDebugUnitTest
@@ -183,7 +185,9 @@ jobs:
           }
           t=0
           for c in compass.CompassTest compass.CompassTargetsTest compass.CompassPurityTest map.CourseSpeedTest location.CompassSensorTest ui.CompassScreenUiTest; do
-            t=$((t + $(n $c)))
+            # Erst zuweisen: In $((…)) beendet das exit aus n nur die Unterschale, und der Schritt bliebe grün.
+            x=$(n $c)
+            t=$((t + x))
           done
           p=$(grep -ho 'Peilung Daun→Adenau [^<]*' "$d/TEST-de.ctreitges.locuscraft.compass.CompassTest.xml" || true)
           test -n "$p" || { echo "Peilungszeile fehlt" >&2; exit 1; }
@@ -203,6 +207,8 @@ jobs:
           git status --porcelain -- app/schemas | tee schema-diff.txt
           test ! -s schema-diff.txt
       # Artefakte kann im öffentlichen Repo jeder angemeldete Nutzer laden: APKs nur ablegen, wenn `sign` sie braucht.
+      # Zweiter Fall: ohne Schlüssel, aber mit Schalter TS_UNSIGNED_APK (Standard aus) die Release-Fassung zum lokalen
+      # Unterschreiben. Nie die Debug-Fassung: Gradles Wegwerf-Unterschrift macht sie für Fremde installierbar.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: needs.key.outputs.present == 'true'
         with:
@@ -212,9 +218,23 @@ jobs:
             app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.key.outputs.present != 'true' && vars.TS_UNSIGNED_APK == 'true'
+        with:
+          name: unsigned-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 1
       - name: Hinweis ohne Schlüssel
         if: needs.key.outputs.present != 'true'
-        run: echo "::notice::Keine APK abgelegt, Schlüssel fehlt."
+        env:
+          SWITCH: ${{ vars.TS_UNSIGNED_APK == 'true' }}
+        run: |
+          if [ "$SWITCH" = true ]; then
+            echo "::notice::Unsignierte Release-APK abgelegt (Schalter TS_UNSIGNED_APK), nicht installierbar ohne Signatur"
+          else
+            echo "::notice::Keine APK abgelegt, Schlüssel fehlt."
+          fi
   sign:
     # Eigener Job: Nur er sieht den Schlüssel, und er führt weder Gradle noch fremde Bibliotheken aus (TS-SEC-09).
     # Erst nach allen anderen: ein roter Lauf hinterlässt keine signierte APK (TS-SEC-05).

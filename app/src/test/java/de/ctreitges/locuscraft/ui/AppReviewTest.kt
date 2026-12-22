@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ctreitges.locuscraft.coordinates.CoordinateFormat
 import de.ctreitges.locuscraft.library.TrackActivity
+import de.ctreitges.locuscraft.ui.library.detailLine
 import de.ctreitges.locuscraft.points.PointForm
 import de.ctreitges.locuscraft.points.PointSymbol
 import de.ctreitges.locuscraft.recording.LiveFormat
