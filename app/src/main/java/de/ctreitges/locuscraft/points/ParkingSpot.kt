@@ -47,9 +47,10 @@ object ParkingRules {
     private const val MAX_ACCURACY_M = 50f
 
     /** Dieselbe Prüfung wie beim Schnellpunkt; dazu eigene Gründe für ausgeschaltet und zu ungenau. null = es geht. */
-    fun block(access: LocationAccess, locationOn: Boolean, fix: FixState, accuracyM: Float?): ParkingBlock? = when (LocationState.pointHere(access, fix)) {
+    fun block(access: LocationAccess, locationOn: Boolean, fix: FixState, accuracyM: Float?): ParkingBlock? = when (LocationState.pointHere(access, fix, locationOn)) {
         PointHere.ASK_PERMISSION -> ParkingBlock.NOT_ALLOWED
         PointHere.NEEDS_PRECISE -> ParkingBlock.APPROXIMATE
+        PointHere.SWITCHED_OFF -> ParkingBlock.LOCATION_OFF
         PointHere.NO_FIX -> if (locationOn) ParkingBlock.NO_FIX else ParkingBlock.LOCATION_OFF
         PointHere.SAVE -> when {
             !locationOn -> ParkingBlock.LOCATION_OFF

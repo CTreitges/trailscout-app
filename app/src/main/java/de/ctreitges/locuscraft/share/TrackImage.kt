@@ -5,6 +5,7 @@ import de.ctreitges.locuscraft.recording.LiveFormat
 import de.ctreitges.locuscraft.track.Elevation
 import de.ctreitges.locuscraft.track.ElevationProfile
 import de.ctreitges.locuscraft.track.GeoPoint
+import de.ctreitges.locuscraft.track.Measure
 import kotlin.math.PI
 import kotlin.math.ln
 import kotlin.math.max
@@ -59,10 +60,10 @@ object TrackImage {
     fun values(lengthM: Double, durationMillis: Long, profile: ElevationProfile?, plannedAscentM: Int?, route: Boolean = false): Values {
         fun meters(m: Int) = "$m m"
         return Values(
-            distance = if (route) PlanFormat.distance(lengthM.roundToInt()) else LiveFormat.distance(lengthM),
+            distance = Measure.plain(if (route) PlanFormat.distance(lengthM.roundToInt()) else LiveFormat.distance(lengthM)),
             duration = when {
                 durationMillis <= 0 -> NONE
-                route -> PlanFormat.duration((durationMillis / 1000).toInt())
+                route -> Measure.plain(PlanFormat.duration((durationMillis / 1000).toInt()))
                 else -> LiveFormat.duration(durationMillis)
             },
             ascent = plannedAscentM?.let(::meters) ?: profile?.let { meters(it.ascentM.roundToInt()) } ?: NONE,

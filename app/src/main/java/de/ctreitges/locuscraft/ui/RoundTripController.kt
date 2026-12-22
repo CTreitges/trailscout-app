@@ -79,6 +79,10 @@ class RoundTripController(
     private var generation = 0
     private val loadQueue = ArrayDeque<String>()
 
+    init {
+        planner.cancelOtherSearch = ::cancelSearch
+    }
+
     /** „Andere Runde“ anbieten: nur, solange der Planer genau die gefundene Runde zeigt. */
     val offersAnother: Boolean get() = next != null && planner.active && !planner.canUndo && showsRound()
 
@@ -198,7 +202,7 @@ class RoundTripController(
         val gen = ++generation
         val loaded = routing.loaded.keys
         scope.launch {
-            val result = planner.calculate { it.roundTrip(wish, loaded) { gen != generation || !stillWanted() } }
+            val result = planner.calculate(owner = this@RoundTripController) { it.roundTrip(wish, loaded) { gen != generation || !stillWanted() } }
             if (gen == generation) onResult(result)
         }
     }
@@ -207,7 +211,7 @@ class RoundTripController(
     fun cancelSearch() {
         if (state != RoundState.Searching && !searchingAnother) return
         generation++
-        planner.cancelCalculation()
+        planner.cancelCalculation(owner = this)
         searchingAnother = false
         if (state == RoundState.Searching) state = RoundState.Choosing
     }

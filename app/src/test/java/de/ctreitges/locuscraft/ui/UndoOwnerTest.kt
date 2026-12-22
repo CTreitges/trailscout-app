@@ -461,9 +461,10 @@ class UndoOwnerTest {
     /** Was hinter oder nach einem Hinweis steht und durch einen falschen Tipp verloren ginge. */
     private enum class Behind { QUICK_POINT, DELETED }
 
-    /** Hinweise, die vor einem Ereignis stehen, und die, die es verdrängt. Aus der Aufzählung, damit kein neuer fehlt. */
-    private val above = MapNotice.entries.filter { it < MapNotice.EVENT }
-    private val below = MapNotice.entries.filter { it > MapNotice.EVENT }
+    /** Hinweise, die vor einem Ereignis stehen, und die, die es verdrängt. Aus der Aufzählung, damit kein neuer fehlt.
+     * Alle Ereignisse hier haben „Rückgängig“, darum geht auch der Fortschritt der Übernahme hinter sie. */
+    private val above = MapNotice.entries.filter { it < MapNotice.EVENT } - MapNotice.IMPORTING
+    private val below = MapNotice.entries - above.toSet() - MapNotice.EVENT
 
     private var started = 0
 
@@ -714,14 +715,14 @@ class UndoOwnerTest {
     @Test
     fun eachMessageAppearsOnceWithoutFlicker() {
         show(map = true)
-        quick { stage.raise(MapNotice.IMPORTING) }
+        quick { stage.raise(MapNotice.RECORD_NEEDS_PRECISE) }
         val first = start(Behind.DELETED)
         val second = start(Behind.DELETED)
         press("Schließen")
         press("Schließen")
         advance(3_000)
         assertEquals(
-            listOf("Karte wird übernommen …", "Punkt gelöscht: $second", "Punkt gelöscht: $first"),
+            listOf("Für die Aufzeichnung braucht die App den genauen Standort.", "Punkt gelöscht: $second", "Punkt gelöscht: $first"),
             stage.seen.dropWhile { it == null }.map { it?.text },
         )
     }

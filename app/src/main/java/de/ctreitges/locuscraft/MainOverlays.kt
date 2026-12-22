@@ -38,6 +38,7 @@ import de.ctreitges.locuscraft.track.GeoPoint
 import de.ctreitges.locuscraft.ui.BackupUiState
 import de.ctreitges.locuscraft.ui.CoordinateEntryScreen
 import de.ctreitges.locuscraft.ui.HelpScreen
+import de.ctreitges.locuscraft.ui.LibraryMessageTouch
 import de.ctreitges.locuscraft.ui.LibraryScreen
 import de.ctreitges.locuscraft.ui.LiveCompassScreen
 import de.ctreitges.locuscraft.ui.LocationShareScreen
@@ -57,10 +58,12 @@ import de.ctreitges.locuscraft.ui.TrackEditScreen
 import de.ctreitges.locuscraft.ui.TrackImageScreen
 import de.ctreitges.locuscraft.ui.WeatherScreen
 import de.ctreitges.locuscraft.ui.WeatherSpot
-import de.ctreitges.locuscraft.ui.UndoDeadline
+import de.ctreitges.locuscraft.ui.messagePlace
+import de.ctreitges.locuscraft.ui.rememberMessagePlace
 import de.ctreitges.locuscraft.ui.settings.AppNotice
 import de.ctreitges.locuscraft.ui.settings.RestoreUiActions
 import de.ctreitges.locuscraft.ui.settings.RestoreUiState
+import de.ctreitges.locuscraft.ui.closeLibraryMessage
 import de.ctreitges.locuscraft.ui.newPointSaved
 import de.ctreitges.locuscraft.weather.ApproxPlace
 import kotlinx.coroutines.Dispatchers
@@ -222,13 +225,12 @@ internal fun MainActivity.MainOverlays(
                 if (readFolders == null || tracks == null || readPoints == null) null
                 else LibraryView.apply(Library.groups(folders, tracks, allPoints), summaries, query)
             }
-            UndoDeadline(
-                recent,
-                visible = !(compass.isOpen || help.isOpen || ride.isOpen || emergency.isOpen || library.showsNotice),
-            ) {
-                messages.leave(it)
-                library.forgetUndo(it)
-            }
+            // Die Meldung sitzt fest oben auf dem Bildschirm: Sie wechselt ihren Platz nur mit ihm.
+            val recentPlace = rememberMessagePlace()
+            LibraryMessageTouch(
+                library, messages, recent, recentPlace,
+                covered = compass.isOpen || help.isOpen || ride.isOpen || emergency.isOpen,
+            )
             ScreenOverlay {
                 LibraryScreen(
                     groups = shown,
@@ -247,8 +249,9 @@ internal fun MainActivity.MainOverlays(
                         },
                         onOpenInPlanner = { openInPlanner(it, navigating = navigation != null) },
                         onUndo = { messages.undo(recent, library::undo) },
+                        onDismissStatus = { closeLibraryMessage(library, messages, recent) },
                     ),
-                    modifier = Modifier.padding(padding),
+                    modifier = Modifier.padding(padding).messagePlace(recentPlace),
                 )
             }
         } else if (library.screen == Screen.SETTINGS) {

@@ -151,6 +151,7 @@ fun HelpTopic.page(): HelpPage = when (this) {
             step(
                 R.drawable.ic_ts_library, R.string.help_guide_2,
                 R.string.shell_menu, R.string.shell_group_tours, R.string.library_open, R.string.nav_follow_track,
+                R.string.lib_follow_start, R.string.lib_follow_end,
             ),
             plain(R.string.help_guide_3),
             material(R.drawable.ic_warning, R.string.help_guide_4),
@@ -208,7 +209,7 @@ fun HelpTopic.page(): HelpPage = when (this) {
             plain(R.string.help_tours_3, R.string.library_show_on_map),
             material(R.drawable.ic_share, R.string.help_tours_4, R.string.share),
             step(R.drawable.ic_ts_import, R.string.help_tours_5, R.string.shell_menu, R.string.shell_group_tours, R.string.shell_import_file),
-            material(R.drawable.ic_delete, R.string.help_tours_6, R.string.library_delete),
+            material(R.drawable.ic_delete, R.string.help_tours_6, R.string.library_delete, R.string.quick_point_undo),
         ),
         numbered = false,
         trouble = listOf(

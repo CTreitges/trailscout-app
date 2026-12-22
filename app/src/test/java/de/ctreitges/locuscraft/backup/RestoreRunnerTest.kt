@@ -54,18 +54,33 @@ class RestoreRunnerTest {
         assertEquals("Eingespielt. Neu dazu: 3 Tracks, 5 Punkte, 1 Ordner.", runner.message)
     }
 
-    @Test
-    fun resultNamesWhatIsMissing() {
-        val runner = runner(restore = { RestoreResult.Done(preview.copy(unsaved = 1, unreadable = 2), failedPhotos = 4) })
+    private fun messageFor(result: RestoreResult): String? {
+        val runner = runner(restore = { result })
         runner.check(uri)
         idle()
         runner.confirm()
         idle()
+        return runner.message
+    }
+
+    @Test
+    fun resultNamesWhatIsMissing() {
         assertEquals(
             "Eingespielt. Neu dazu: 3 Tracks, 5 Punkte, 1 Ordner. " +
-                "Nicht dabei: 1 Aufzeichnungen, die beim Sichern noch nicht gespeichert waren. " +
+                "Nicht dabei: 1 Aufzeichnung, die beim Sichern noch nicht gespeichert war. " +
                 "Nicht dabei: 2 Einträge mit fehlerhaften Werten. 4 Fotos ließen sich nicht speichern. Ihre Punkte sind da.",
-            runner.message,
+            messageFor(RestoreResult.Done(preview.copy(unsaved = 1, unreadable = 2), failedPhotos = 4)),
+        )
+    }
+
+    /** Gegenstück: Mehrzahl der Aufzeichnungen, Einzahl der fehlerhaften Einträge. */
+    @Test
+    fun resultUsesSingularAndPlural() {
+        assertEquals(
+            "Eingespielt. Neu dazu: 3 Tracks, 5 Punkte, 1 Ordner. " +
+                "Nicht dabei: 2 Aufzeichnungen, die beim Sichern noch nicht gespeichert waren. " +
+                "Nicht dabei: 1 Eintrag mit fehlerhaften Werten.",
+            messageFor(RestoreResult.Done(preview.copy(unsaved = 2, unreadable = 1))),
         )
     }
 

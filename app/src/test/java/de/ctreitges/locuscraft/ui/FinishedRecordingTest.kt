@@ -27,6 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.IOException
 
 /**
@@ -35,6 +36,7 @@ import java.io.IOException
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "w411dp-h914dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class FinishedRecordingTest {
     @get:Rule
     val rule = createComposeRule()

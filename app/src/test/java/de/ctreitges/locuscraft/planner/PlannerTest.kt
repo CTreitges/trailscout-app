@@ -108,11 +108,11 @@ class PlannerTest {
 
     @Test
     fun formatsForGermanReaders() {
-        assertEquals("45 min", PlanFormat.duration(45 * 60))
-        assertEquals("3 h 10 min", PlanFormat.duration(3 * 3600 + 10 * 60 + 20))
-        assertEquals("1 h 0 min", PlanFormat.duration(3599)) // auf Minuten gerundet
-        assertEquals("850 m", PlanFormat.distance(850))
-        assertEquals("34,7 km", PlanFormat.distance(34_724))
+        assertEquals("45\u00A0min", PlanFormat.duration(45 * 60))
+        assertEquals("3\u00A0h 10\u00A0min", PlanFormat.duration(3 * 3600 + 10 * 60 + 20))
+        assertEquals("1\u00A0h 0\u00A0min", PlanFormat.duration(3599)) // auf Minuten gerundet
+        assertEquals("850\u00A0m", PlanFormat.distance(850))
+        assertEquals("34,7\u00A0km", PlanFormat.distance(34_724))
     }
 
     /**

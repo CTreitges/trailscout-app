@@ -26,6 +26,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -33,6 +35,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.ctreitges.locuscraft.R
@@ -62,6 +65,9 @@ sealed interface RecordingUi {
 
 private val BigButtonHeight = TsDimens.heroButtonHeight
 private val BigButtonText = 22.sp
+private val VALUE_GAP = 4.dp
+
+internal const val RECORDING_VALUES_TAG = "recording_values"
 
 /**
  * Aufgeklappte Aufzeichnung: drei große Live-Werte, darunter Pause/Weiter und Stopp. Bei großer Schrift rollen Werte und
@@ -105,10 +111,10 @@ fun RecordingPanel(
 
 @Composable
 private fun RecordingValues(state: RecordingUi.Active, onProblemAction: (ProblemAction) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        LiveValue(stringResource(R.string.recording_duration), LiveFormat.duration(state.values.durationMillis), Modifier.weight(1f))
-        LiveValue(stringResource(R.string.recording_distance), LiveFormat.distance(state.values.distanceM), Modifier.weight(1f))
-        LiveValue(stringResource(R.string.recording_speed), LiveFormat.speed(state.values.speedKmh), Modifier.weight(1f))
+    ValueColumns {
+        LiveValue(stringResource(R.string.recording_duration), LiveFormat.duration(state.values.durationMillis))
+        LiveValue(stringResource(R.string.recording_distance), LiveFormat.distance(state.values.distanceM))
+        LiveValue(stringResource(R.string.recording_speed), LiveFormat.speed(state.values.speedKmh))
     }
     state.problem?.let { RecordingProblemRow(it, state.paused, onProblemAction, Modifier.padding(top = 8.dp)) }
     if (state.gap != null && !state.paused) {
@@ -193,9 +199,32 @@ internal fun RecordingProblemRow(problem: RecordingProblem, paused: Boolean, onA
     }
 }
 
+/**
+ * Gleich breite Spalten nebeneinander. Passt auch nur ein Wert samt Einheit nicht in eine Zeile seiner Spalte, stehen
+ * alle untereinander. Es zählt die gemessene Breite: 112,34 km sind schon bei Schrift 130 % zu breit.
+ */
+// Context7: Jetpack Compose — eigenes Layout, maxIntrinsicWidth = Breite ohne Zeilenumbruch.
 @Composable
-private fun LiveValue(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+private fun ValueColumns(values: @Composable () -> Unit) {
+    Layout(values, Modifier.fillMaxWidth().testTag(RECORDING_VALUES_TAG)) { cells, constraints ->
+        val gap = VALUE_GAP.roundToPx()
+        val column = (constraints.maxWidth - gap * (cells.size - 1)) / cells.size
+        val beside = cells.all { it.maxIntrinsicWidth(Constraints.Infinity) <= column }
+        val placed = cells.map { it.measure(Constraints.fixedWidth(if (beside) column else constraints.maxWidth)) }
+        val height = if (beside) placed.maxOf { it.height } else placed.sumOf { it.height } + gap * (placed.size - 1)
+        layout(constraints.maxWidth, height) {
+            var next = 0
+            for (cell in placed) {
+                if (beside) cell.placeRelative(next, 0) else cell.placeRelative(0, next)
+                next += gap + if (beside) column else cell.height
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveValue(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
     }

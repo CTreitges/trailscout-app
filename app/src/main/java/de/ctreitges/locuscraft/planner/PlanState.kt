@@ -6,6 +6,7 @@ import de.ctreitges.locuscraft.routing.Route
 import de.ctreitges.locuscraft.routing.RouteResult
 import de.ctreitges.locuscraft.routing.TileName
 import de.ctreitges.locuscraft.track.GeoPoint
+import de.ctreitges.locuscraft.track.Measure
 import de.ctreitges.locuscraft.track.TrackStats
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -101,10 +102,10 @@ object PlanFormat {
     /** „45 min“ bzw. „3 h 10 min“ (gerundet auf Minuten). */
     fun duration(seconds: Int): String {
         val minutes = (seconds + 30) / 60
-        return if (minutes < 60) "$minutes min" else "${minutes / 60} h ${minutes % 60} min"
+        return if (minutes < 60) Measure.of(minutes, "min") else "${Measure.of(minutes / 60, "h")} ${Measure.of(minutes % 60, "min")}"
     }
 
     /** „850 m“ unter 1 km, sonst „12,3 km“. */
     fun distance(meters: Int): String =
-        if (meters < 1000) "$meters m" else String.format(Locale.GERMANY, "%.1f km", meters / 1000.0)
+        if (meters < 1000) Measure.of(meters, "m") else Measure.of(String.format(Locale.GERMANY, "%.1f", meters / 1000.0), "km")
 }

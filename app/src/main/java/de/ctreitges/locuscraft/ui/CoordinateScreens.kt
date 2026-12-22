@@ -174,19 +174,22 @@ internal fun planFromMenu(coords: CoordinatesController, planner: PlannerControl
 
 /**
  * Weggelegtes Ziel: Sobald der Planer einen Start hat, wird es sein Ziel. Nimmt „Rückgängig“ den Start zurück, wartet es
- * wieder; endet der Planer ohne Start, ist es wieder markiert.
+ * wieder; endet der Planer ohne Start, ist es wieder markiert. Wer Ziel und Start löscht, bekommt es nicht zurück.
  */
 internal fun settleHeldTarget(coords: CoordinatesController, planner: PlannerController) {
     val held = coords.held ?: return
+    val takenAt = coords.heldTakenAt
     when {
+        // Weggelegt für eine Navigation: Der Plan kommt samt „Rückgängig“ wieder.
+        planner.suspended -> Unit
         !planner.active -> coords.returnHeld()
-        planner.plan.points.isEmpty() -> coords.heldTaken = false
+        planner.plan.points.isEmpty() -> if (takenAt != null && planner.undoSteps <= takenAt) coords.heldTakenAt = null
         // Plan im Ganzen geladen: „Rückgängig“ führt nicht mehr zum leeren Plan.
         !planner.canUndo -> coords.dropHeld()
-        !coords.heldTaken -> {
+        takenAt == null -> {
             // Zwei Punkte: Der Plan hat schon ein anderes Ziel.
             if (planner.plan.points.size == 1) planner.completeStart(held)
-            coords.heldTaken = true
+            coords.heldTakenAt = planner.undoSteps - 1
         }
     }
 }

@@ -3,6 +3,7 @@ package de.ctreitges.locuscraft.ui.components
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -57,23 +58,39 @@ const val SUCCESS_MESSAGE_MS = 10_000L
  * Meldung direkt an ihrem Auslöser. Nur ein Erfolg ohne Knopf verschwindet von selbst; Hinweis, Fehler und alles mit
  * Knopf bleiben bis „Schließen“, bis zur Aktion oder bis der Bildschirm die Meldung ersetzt. Wird vorgelesen (Fehler
  * sofort, sonst nach dem laufenden Satz). [onDismiss] setzt die Meldung im Bildschirm auf null; [onAction] räumt sie
- * nicht selbst weg. Eine neue Meldung mit gleichem Text beginnt von vorn: volle Frist, wieder vorgelesen.
+ * nicht selbst weg. Eine neue Meldung mit gleichem Text beginnt von vorn: volle Frist, wieder vorgelesen. [onTimeout]
+ * unterscheidet das Verschwinden von selbst vom Tipp auf „Schließen“. Mit [textScroll] rollt bei wenig Platz nur der
+ * Text, die Knöpfe bleiben stehen.
  */
 @Composable
-fun TsMessageBar(message: TsMessage?, onDismiss: () -> Unit, modifier: Modifier = Modifier, onAction: () -> Unit = {}) {
+fun TsMessageBar(
+    message: TsMessage?,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    onAction: () -> Unit = {},
+    onTimeout: () -> Unit = onDismiss,
+    textScroll: Modifier? = null,
+) {
     if (message == null) return
-    key(message) { MessageContent(message, onDismiss, modifier, onAction) }
+    key(message) { MessageContent(message, onDismiss, modifier, onAction, onTimeout, textScroll) }
 }
 
 @Composable
-private fun MessageContent(message: TsMessage, onDismiss: () -> Unit, modifier: Modifier, onAction: () -> Unit) {
-    val dismiss by rememberUpdatedState(onDismiss)
+private fun MessageContent(
+    message: TsMessage,
+    onDismiss: () -> Unit,
+    modifier: Modifier,
+    onAction: () -> Unit,
+    onTimeout: () -> Unit,
+    textScroll: Modifier?,
+) {
+    val timeout by rememberUpdatedState(onTimeout)
     val accessibility = LocalAccessibilityManager.current
     LaunchedEffect(message) {
         if (message.kind == TsMessageKind.SUCCESS && message.actionLabel == null) {
             delay(accessibility?.calculateRecommendedTimeoutMillis(SUCCESS_MESSAGE_MS, containsIcons = true, containsText = true, containsControls = true)
                 ?: SUCCESS_MESSAGE_MS)
-            dismiss()
+            timeout()
         }
     }
     val colors = MaterialTheme.colorScheme
@@ -84,20 +101,25 @@ private fun MessageContent(message: TsMessage, onDismiss: () -> Unit, modifier: 
     }
     Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.medium, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 4.dp)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.semantics(mergeDescendants = true) {
-                    liveRegion = if (message.kind == TsMessageKind.ERROR) LiveRegionMode.Assertive else LiveRegionMode.Polite
-                },
-            ) {
-                Icon(painterResource(message.kind.icon), contentDescription = stringResource(message.kind.label), modifier = Modifier.size(24.dp))
-                Text(message.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            }
+            if (textScroll == null) MessageText(message) else Box(Modifier.weight(1f, fill = false).then(textScroll)) { MessageText(message) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.End)) {
                 MessageButton(stringResource(R.string.base_message_close), onDismiss)
                 if (message.actionLabel != null) MessageButton(message.actionLabel, onAction)
             }
         }
+    }
+}
+
+@Composable
+private fun MessageText(message: TsMessage) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            liveRegion = if (message.kind == TsMessageKind.ERROR) LiveRegionMode.Assertive else LiveRegionMode.Polite
+        },
+    ) {
+        Icon(painterResource(message.kind.icon), contentDescription = stringResource(message.kind.label), modifier = Modifier.size(24.dp))
+        Text(message.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
     }
 }
 

@@ -165,7 +165,6 @@
     <string name="map_point_hint">Punkt setzen: lange auf die Karte tippen.</string>
     <string name="library_open">Bibliothek</string>
     <string name="library_title">Bibliothek</string>
-    <string name="library_back">Zur Karte</string>
     <string name="library_empty">Noch nichts gespeichert. Tracks: auf der Karte „Aufzeichnen“ tippen. Punkte: lange auf die Karte tippen.</string>
     <string name="library_no_folder">Ohne Ordner</string>
     <string name="library_counts">Tracks: %1$d · Punkte: %2$d</string>
@@ -219,7 +218,6 @@
     <string name="point_folder_default">Meine Punkte</string>
     <string name="point_cancel">Abbrechen</string>
     <string name="point_delete">Punkt löschen</string>
-    <string name="point_delete_question">Punkt „%1$s“ löschen?</string>
     <string name="point_default_name">Punkt %1$s</string>
     <string name="point_saved">Punkt gespeichert: %1$s</string>
     <string name="point_saved_hidden">Punkt gespeichert: %1$s. Der Ordner „%2$s“ ist ausgeblendet, darum fehlt der Punkt auf der Karte.</string>
@@ -288,7 +286,6 @@
     <string name="library_import">Datei übernehmen (GPX, KML, KMZ)</string>
     <string name="share">Teilen</string>
     <string name="share_folder">Ordner teilen</string>
-    <string name="share_track">Track teilen: %1$s</string>
     <string name="share_title">Als welche Datei teilen?</string>
     <string name="share_gpx">GPX – für Locus und die meisten Apps</string>
     <string name="share_kml">KML – für Google Earth</string>
@@ -347,7 +344,7 @@
     <string name="planner_hiking">Wandern</string>
     <string name="planner_bike">Rad</string>
     <string name="planner_computing">Route wird berechnet …</string>
-    <string name="planner_summary">%1$s · ca. %2$s · %3$d m bergauf</string>
+    <string name="planner_summary">%1$s · ca. %2$s · %3$d\u00A0m bergauf</string>
     <string name="planner_off_road">Gestrichelt: %1$s abseits von Wegen (Luftlinie).</string>
     <string name="planner_missing">Für dieses Gebiet fehlen die Routing-Daten: %1$s.</string>
     <string name="planner_broken">Die Routing-Daten für diese Route sind kaputt oder veraltet: %1$s. Bitte neu laden.</string>
@@ -460,7 +457,7 @@
     <string name="elevation_tap_hint">Ins Profil tippen: zeigt die Stelle auf der Karte.</string>
     <string name="elevation_description">Höhenprofil über %1$s, von %2$d bis %3$d Meter</string>
     <string name="elevation_show_highest">Höchsten Punkt auf der Karte zeigen</string>
-    <string name="elevation_spot">Höhenprofil: %1$s ab Start · %2$d m hoch</string>
+    <string name="elevation_spot">Höhenprofil: %1$s ab Start · %2$d\u00A0m hoch</string>
     <!-- GPS-/Kompass-Bildschirm (M3b Teil 2) -->
     <string name="compass_open">GPS &amp; Kompass</string>
     <string name="compass_title">GPS &amp; Kompass</string>
@@ -604,9 +601,9 @@
     <string name="panel_voice">Ansagen</string>
     <string name="panel_plan_empty">Start antippen oder „Ab hier“ für deinen Standort</string>
     <string name="panel_plan_destination">Jetzt das Ziel auf der Karte antippen</string>
-    <string name="panel_plan_summary">%1$s · %2$s · %3$d m bergauf</string>
-    <string name="panel_plan_missing">Routing-Daten fehlen (bis 450 MB je Gebiet)</string>
-    <string name="panel_plan_broken">Routing-Daten sind kaputt (bis 450 MB je Gebiet)</string>
+    <string name="panel_plan_summary">%1$s · %2$s · %3$d\u00A0m bergauf</string>
+    <string name="panel_plan_missing">Routing-Daten fehlen (bis 450\u00A0MB je Gebiet)</string>
+    <string name="panel_plan_broken">Routing-Daten sind kaputt (bis 450\u00A0MB je Gebiet)</string>
     <string name="panel_plan_same">Start und Ziel sind dieselbe Stelle. Setze einen Zwischenpunkt oder ein anderes Ziel.</string>
     <string name="panel_undo">Rückgängig</string>
     <string name="panel_from_here">Ab hier</string>
@@ -725,7 +722,7 @@
 
     <string name="help_guide_title">Sich führen lassen</string>
     <string name="help_guide_1">Geplante Route: Tippe im Planer auf „%1$s“. Die App sagt dir, wo du abbiegen musst.</string>
-    <string name="help_guide_2">Gespeicherte Tour: Öffne „%1$s“, „%2$s“, „%3$s“. Tippe auf die Tour und dann auf „%4$s“.</string>
+    <string name="help_guide_2">Gespeicherte Tour: Öffne „%1$s“, „%2$s“, „%3$s“. Tippe auf die Tour, dann bei „%4$s“ auf „%5$s“ oder „%6$s“.</string>
     <string name="help_guide_3">Bei einer Tour sagt die App das Abbiegen nur an, wenn sie den Weg nachrechnen kann. Sonst folgst du der Linie.</string>
     <string name="help_guide_4">Vom Weg abgekommen? Die App warnt dich und zeigt, wie du zurückkommst. Bei einer Route rechnet sie einen neuen Weg aus.</string>
     <string name="help_guide_5">Route von Christof: Öffne die Datei aus der Nachricht mit TrailScout. Tippe auf „%1$s“. Sie liegt dann in der „%2$s“.</string>
@@ -757,11 +754,11 @@
 
     <string name="help_tours_title">Meine Touren und Dateien</string>
     <string name="help_tours_1">Öffne „%1$s“, „%2$s“, „%3$s“. Dort liegen deine Touren und Punkte in Ordnern.</string>
-    <string name="help_tours_2">Der Schalter „%1$s“ blendet einen Ordner auf der Karte ein oder aus. Gelöscht wird dabei nichts.</string>
-    <string name="help_tours_3">Tippe auf eine Tour und dann auf „%1$s“. So siehst du den ganzen Weg.</string>
-    <string name="help_tours_4">Verschicken: Tippe bei der Tour auf „%1$s“. GPX (Datei mit dem Weg) passt für Karten-Apps, ein Bild für alle anderen.</string>
+    <string name="help_tours_2">Der Schalter „%1$s“ blendet einen Ordner auf der Karte ein oder aus, das Auge eine einzelne Tour. Gelöscht wird dabei nichts.</string>
+    <string name="help_tours_3">Tippe auf eine Tour. Dann geht eine Seite auf. Dort zeigt „%1$s“ den ganzen Weg.</string>
+    <string name="help_tours_4">Verschicken: Tippe auf die Tour, dann oben auf die drei Punkte und „%1$s“. GPX (Datei mit dem Weg) passt für Karten-Apps, ein Bild für alle anderen.</string>
     <string name="help_tours_5">Datei bekommen? Öffne sie aus der Nachricht mit TrailScout. Oder tippe auf „%1$s“, „%2$s“, „%3$s“.</string>
-    <string name="help_tours_6">Tour löschen: Tippe auf die Tour und dann auf „%1$s“.</string>
+    <string name="help_tours_6">Tour löschen: Tippe auf die Tour, dann oben auf die drei Punkte und „%1$s“. Aus Versehen? Tippe gleich danach auf „%2$s“.</string>
     <string name="help_tours_t1">Eine Tour fehlt in der Liste? Vielleicht ist ein Filter an. Tippe auf „%1$s“.</string>
     <string name="help_tours_t2">Die Tour fehlt auf der Karte? Schalte bei ihrem Ordner „%1$s“ ein.</string>
     <string name="help_tours_t3">Die Datei geht nicht auf? TrailScout liest GPX, KML und KMZ (Dateien mit Wegen und Punkten). Lass sie dir neu schicken.</string>
@@ -962,6 +959,18 @@
     <string name="lib_undo_failed_title">Noch nicht wieder da</string>
     <string name="lib_undo_failed">„%1$s“ ließ sich nicht zurückholen. Die App hat sich alles gemerkt, aber nur, solange sie offen bleibt. Beende sie nicht. Schaffe Platz auf dem Handy und versuche es noch einmal.</string>
     <string name="lib_undo_discard">Endgültig löschen</string>
+    <string name="lib_track_page">Track</string>
+    <string name="lib_follow_start">Vom Anfang</string>
+    <string name="lib_follow_end">Vom Ende</string>
+    <string name="lib_open_planner">Im Planer öffnen</string>
+    <string name="lib_folder_more">Mehr zum Ordner %1$s</string>
+    <string name="lib_rename">Umbenennen</string>
+    <string name="lib_rename_title">Ordner umbenennen</string>
+    <string name="lib_rename_label">Name des Ordners</string>
+    <string name="lib_rename_taken">Diesen Ordner gibt es schon. Wähle einen anderen Namen.</string>
+    <string name="lib_rename_empty">Gib einen Namen ein.</string>
+    <string name="lib_rename_gone">Den Ordner gibt es nicht mehr.</string>
+    <string name="lib_delete_folder_title">Ordner löschen?</string>
     <string name="lib_preparing_title">Führung wird vorbereitet</string>
     <string name="lib_preparing_text">Die App rechnet den Weg nach, damit sie das Abbiegen ansagen kann. Das kann etwas dauern.</string>
 
@@ -977,7 +986,7 @@
     <string name="rtui_search_spoken">Runde suchen</string>
     <string name="rtui_round_close_spoken">Rundtour beenden</string>
     <string name="rtui_wish">%1$s · %2$s · %3$s</string>
-    <string name="rtui_km">%1$d km</string>
+    <string name="rtui_km">%1$d\u00A0km</string>
     <string name="rtui_any">Egal</string>
     <string name="rtui_any_line">Richtung egal</string>
     <string name="rtui_direction_line">nach %1$s</string>
@@ -1179,4 +1188,7 @@
     <!-- Fehler aus den Prüfberichten (TF-FIXES) -->
     <string name="fix_nearby_access_unknown">Ob ein Ort für alle zugänglich ist, steht oft nicht in der Karte. Achte vor Ort auf Schilder.</string>
     <string name="fix_nearby_old_position">Dein Standort ist nicht aktuell. Die Entfernungen gelten für die Stelle, an der du zuletzt warst.</string>
+
+    <!-- Plan, Ziel und Meldungen (TF-FIXES2) -->
+    <string name="fix2_point_location_off">Der Standort ist am Handy ausgeschaltet. Für „Punkt hier“ muss er an sein.</string>
 </resources>
