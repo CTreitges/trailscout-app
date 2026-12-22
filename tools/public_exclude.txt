@@ -1,0 +1,11 @@
+# Pfade, die tools/public_export.py nicht ins öffentliche Repo schreibt.
+# Je Zeile ein Pfad ab der Repo-Wurzel; ein Ordner gilt mit allem darin. Keine Platzhalter.
+.mcp.json
+CLAUDE.md
+docs/feature-inventory.md
+docs/reviews/
+docs/roadmap.md
+research/
+tools/check_docs.py
+tools/extra_patterns.tsv
+tools/test_check_docs.py

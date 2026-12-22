@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Eigenes TrailScout-Zeichen (docs/design/map-screen.md §5.1). Erzeugt aus tools/ts_icons_ref/svg mit tools/ts_icons.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@color/ts_onSurface"
+        android:pathData="M 9 2 v 4 h 5 a 7 7 0 0 1 0 14 h -3 v -3 h 3 a 4 4 0 0 0 0 -8 H 9 v 4 L 2.5 7.5 z" />
+    <path
+        android:fillColor="@color/ts_primary"
+        android:pathData="M 2.5 18.5 a 3.5 3.5 0 1 0 7 0 a 3.5 3.5 0 1 0 -7 0 z" />
+</vector>

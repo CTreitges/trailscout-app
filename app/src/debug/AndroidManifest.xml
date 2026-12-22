@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <!--
+          ui-test-manifest bringt für die Oberflächen-Tests (createComposeRule) eine leere ComponentActivity mit
+          exported=true in die Debug-APK, die aufs Handy kommt. Robolectric braucht nur den Eintrag, nicht den Export.
+        -->
+        <activity
+            android:name="androidx.activity.ComponentActivity"
+            android:exported="false"
+            tools:replace="android:exported" />
+        <!--
+          ui-tooling (debugImplementation, für die Vorschau im Editor) bringt eine PreviewActivity mit exported=true mit.
+          Sie ruft per Reflection auf, was im Intent steht; in der Debug-APK auf dem Handy könnte jede App sie starten
+          (TS-SEC-03). Gebraucht würde der Export nur für „Vorschau auf dem Gerät starten“ aus dem Editor; das nutzt
+          dieses Projekt nicht (Build nur in der CI).
+        -->
+        <activity
+            android:name="androidx.compose.ui.tooling.PreviewActivity"
+            android:exported="false"
+            tools:replace="android:exported" />
+        <!--
+          Build-Spike M2a (A3): Routing-Probe nur im Debug-Build. Exportiert, damit `adb shell am start` sie öffnen kann;
+          die Berechtigung DUMP hat die adb-Shell, aber keine normale App — andere Apps können sie nicht starten.
+        -->
+        <activity
+            android:name="de.ctreitges.locuscraft.debug.RoutingProbeActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+        <!-- Mengentest M2a Teil 3: Planer mit vorgegebenen Punkten öffnen; geschützt wie die Routing-Probe. -->
+        <activity
+            android:name="de.ctreitges.locuscraft.debug.PlannerProbeActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Spike Mapsforge (S1): nackte Kartenansicht mit einer OAM-Karte aus dem App-Ordner; geschützt wie die Routing-Probe. -->
+        <activity
+            android:name="de.ctreitges.locuscraft.debug.MapsforgeProbeActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

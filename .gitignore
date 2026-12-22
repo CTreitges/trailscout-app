@@ -1,0 +1,35 @@
+# Lokale Arbeitsdaten bleiben außerhalb von Git
+/*/deep/
+
+# --- project-init 2026-11-30 ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*.apk
+*.apks
+*.xapk
+.claude/settings.local.json
+.claude/allow-main
+.idea/
+.vscode/
+*.log
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+# Android
+local.properties
+keystore.properties
+key.properties
+signing.properties
+.gradle/
+build/
+.kotlin/
+keystore/
+.playwright-mcp/

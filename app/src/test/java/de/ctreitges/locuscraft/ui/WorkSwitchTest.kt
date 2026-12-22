@@ -1,0 +1,324 @@
+package de.ctreitges.locuscraft.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ctreitges.locuscraft.offline.NearbyKind
+import de.ctreitges.locuscraft.track.GeoPoint
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Jeder Weg in den Planer, während gemessen oder eine Rundtour gewählt wird (map-screen.md §2.4): nie zwei Arbeiten
+ * zugleich, Rückfrage vor dem Verlust, und die Zurück-Taste trifft die Arbeit, die in der Leiste steht.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "w411dp-h923dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class WorkSwitchTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private var bench by mutableStateOf(WorkBench())
+    private val here = WorkBench.HERE
+    private val place = WorkBench.PLACE
+    private val a = GeoPoint(50.34, 6.95)
+    private val b = GeoPoint(50.35, 6.95)
+
+    private enum class Before { ONE_PLACE, TWO_PLACES, ROUND_CHOOSING, ROUND_SEARCHING }
+
+    /** Weg in den Planer: die Handgriffe und die Punkte, die danach im Plan stehen. */
+    private inner class Way(val plan: List<GeoPoint>, val go: () -> Unit)
+
+    private val fromSearch = Way(listOf(here, place)) {
+        openSearch()
+        tap("Route hierher")
+    }
+    private val fromNearby = Way(listOf(here, place)) {
+        openNearby()
+        tapInList("Route hierher")
+    }
+    private val targetAsStart = Way(listOf(place)) {
+        bench.coords.showFound(place, WorkBench.PLACE_NAME)
+        inBar("Als Start")
+    }
+    private val targetAsGoal = Way(listOf(here, place)) {
+        bench.coords.showFound(place, WorkBench.PLACE_NAME)
+        inBar("Route hierher")
+    }
+    private val menu = Way(emptyList()) { bench.planRoute() }
+    private val menuWithTarget = Way(listOf(here, place)) {
+        bench.coords.showFound(place, WorkBench.PLACE_NAME)
+        bench.planRoute()
+    }
+
+    private val fromLibrary = Way(listOf(here, place)) { bench.openInPlanner(listOf(here, place)) }
+
+    private fun openSearch() {
+        bench.search.openSearch()
+        rule.onNode(hasSetTextAction()).performTextReplacement(WorkBench.PLACE_NAME)
+        tap("Suchen")
+        rule.onAllNodesWithText(WorkBench.PLACE_NAME)[1].performScrollTo().performClick() // [0] ist das Suchfeld
+    }
+
+    private fun openNearby() {
+        bench.nearby.show(NearbyKind.FOOD)
+        tapInList(WorkBench.PLACE_NAME)
+    }
+
+    private fun tap(text: String) = rule.onNodeWithText(text).performScrollTo().performClick()
+    private fun tapInList(text: String) {
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+        rule.onNodeWithText(text).performClick()
+    }
+    private fun inBar(text: String) = rule.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(hasTestTag(MAP_BAR_TAG))).performClick()
+    private fun assertShown(text: String) = rule.onNodeWithText(text, substring = true).assertIsDisplayed()
+    private fun assertAbsent(text: String) = rule.onNodeWithText(text, substring = true).assertDoesNotExist()
+    private fun back() {
+        rule.waitForIdle() // erst dann gehört die Taste dem, was jetzt zu sehen ist
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+    }
+
+    private fun show() = rule.setContent { bench.Screen() }
+
+    private fun start(before: Before) {
+        bench = WorkBench()
+        bench.calculator.rounds += sampleRound(here, 9_400, 0)
+        when (before) {
+            Before.ONE_PLACE -> {
+                bench.works.toMeasure()
+                bench.tapMap(a)
+            }
+            Before.TWO_PLACES -> {
+                bench.works.toMeasure()
+                listOf(a, b).forEach(bench::tapMap)
+            }
+            Before.ROUND_CHOOSING -> {
+                bench.works.toRound()
+                bench.tapMap(a)
+            }
+            Before.ROUND_SEARCHING -> {
+                bench.works.toRound()
+                bench.round.search()
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    private fun active() = listOfNotNull(
+        "Planer".takeIf { bench.planner.active }, "Messen".takeIf { bench.measure.active }, "Rundtour".takeIf { bench.round.active },
+    )
+
+    /** Aus jeder Arbeit heraus: höchstens eine Rückfrage, danach nur der Planer, und Zurück lässt seine Strecke stehen. */
+    private fun leadsToThePlannerAlone(way: Way) {
+        show()
+        for (before in Before.entries) {
+            start(before)
+            way.go()
+            if (before == Before.TWO_PLACES) {
+                assertEquals("$before: erst fragen", listOf("Messen"), active())
+                assertShown("Messen beenden?")
+                tapDialog("Messen beenden")
+            } else {
+                assertAbsent("Messen beenden?")
+            }
+            assertEquals("$before: nie zwei zugleich", listOf("Planer"), active())
+            bench.finish()
+            assertEquals("$before: ein spätes Ergebnis ändert daran nichts", listOf("Planer"), active())
+            assertEquals("$before: Punkte im Plan", way.plan, bench.planner.plan.points)
+            assertEquals("$before: Marken auf der Karte", way.plan, bench.drawn.marks)
+            back()
+            if (way.plan.isEmpty()) {
+                assertEquals("$before: der leere Planer ist zu, nichts taucht wieder auf", emptyList<String>(), active())
+                continue
+            }
+            assertShown("Geplante Route verwerfen?")
+            assertEquals("$before: Zurück löscht die Strecke nicht", way.plan, bench.drawn.marks)
+            tapDialog("Weiter planen")
+            assertEquals("$before", listOf("Planer"), active())
+            assertEquals("$before", way.plan, bench.drawn.marks)
+        }
+    }
+
+    private fun tapDialog(text: String) = rule.onNode(hasText(text) and hasClickAction()).performClick()
+
+    @Test
+    fun routeFromTheSearch() = leadsToThePlannerAlone(fromSearch)
+
+    @Test
+    fun routeFromNearby() = leadsToThePlannerAlone(fromNearby)
+
+    @Test
+    fun targetAsStart() = leadsToThePlannerAlone(targetAsStart)
+
+    @Test
+    fun routeToTheTarget() = leadsToThePlannerAlone(targetAsGoal)
+
+    @Test
+    fun planRouteFromTheMenu() = leadsToThePlannerAlone(menu)
+
+    @Test
+    fun planRouteFromTheMenuTakesTheTargetAlong() = leadsToThePlannerAlone(menuWithTarget)
+
+    @Test
+    fun openingASavedLineFromTheLibrary() = leadsToThePlannerAlone(fromLibrary)
+
+    /** Zurück nach „Route hierher“ an einem Treffer gehört dem Planer, der in der Leiste steht. */
+    @Test
+    fun backAfterARouteFromAFoundPlaceKeepsTheRoute() {
+        show()
+        for (way in listOf(fromSearch, fromNearby)) for (before in listOf(Before.ONE_PLACE, Before.ROUND_CHOOSING, Before.ROUND_SEARCHING)) {
+            start(before)
+            way.go()
+            bench.finish()
+            back()
+            assertEquals("$before: Strecke noch auf der Karte", listOf(here, place), bench.drawn.marks)
+            assertShown("Geplante Route verwerfen?")
+        }
+    }
+
+    /** „Weiter messen“: Treffer bzw. Ziel bleiben offen, das Maß auch; Zurück schließt eins nach dem anderen. */
+    @Test
+    fun keepMeasuringLosesNothing() {
+        show()
+        for ((name, way) in listOf("Suche" to fromSearch, "In der Nähe" to fromNearby, "Ziel" to targetAsGoal, "Als Start" to targetAsStart)) {
+            start(Before.TWO_PLACES)
+            way.go()
+            assertShown("Messen beenden?")
+            tapDialog("Weiter messen")
+            assertEquals(name, listOf("Messen"), active())
+            assertEquals(name, listOf(a, b), bench.drawn.marks)
+            back()
+            assertEquals("$name: Zurück schließt zuerst, was darüber liegt", listOf("Messen"), active())
+            assertShown("1,1 km · Luftlinie")
+            back()
+            assertEquals(name, emptyList<String>(), active())
+        }
+    }
+
+    /** Ohne Standort gibt es keinen Plan: Der Treffer steht mit dem Grund da, die Arbeit darunter läuft weiter. */
+    @Test
+    fun foundPlaceWithoutLocationKeepsTheWork() {
+        show()
+        for ((name, way) in listOf("Suche" to fromSearch, "In der Nähe" to fromNearby)) for (before in Before.entries) {
+            start(before)
+            val work = active()
+            val marks = bench.drawn.marks
+            if (way === fromSearch) openSearch() else openNearby()
+            bench.here = null
+            if (way === fromSearch) tap("Route hierher") else tapInList("Route hierher")
+            assertAbsent("Messen beenden?")
+            assertEquals("$name, $before", work, active())
+            assertTrue("$name, $before: Hinweis", bench.coords.notice == CoordinateNotice.NO_START)
+            back()
+            assertEquals("$name, $before: Zurück schließt nur das Ziel", work, active())
+            assertEquals("$name, $before", marks, bench.drawn.marks)
+        }
+    }
+
+    /** Ohne Standort über Ziel-Leiste und Menü: nie zwei zugleich; „Als Start“ braucht keinen Standort. */
+    @Test
+    fun targetAndMenuWithoutLocationNeverRunTwoAtOnce() {
+        show()
+        for (way in listOf(targetAsStart, targetAsGoal, menu, menuWithTarget)) for (before in Before.entries) {
+            start(before)
+            bench.here = null
+            way.go()
+            if (before == Before.TWO_PLACES) tapDialog("Messen beenden")
+            bench.finish()
+            val goal = way === targetAsGoal
+            assertEquals("$before", if (goal) emptyList() else listOf("Planer"), active())
+            if (goal) assertTrue("$before: Hinweis", bench.coords.notice == CoordinateNotice.NO_START)
+            if (way === menuWithTarget) assertEquals("$before: das Ziel wartet auf einen Start", place, bench.coords.held)
+            assertEquals("$before", if (way === targetAsStart) way.plan else emptyList(), bench.drawn.marks)
+        }
+    }
+
+    /** „Punkt auf der Karte“ legt sich davor: Tippen und Zurück gehören dem Fadenkreuz, die Arbeit darunter bleibt. */
+    @Test
+    fun crosshairOverTheWorkLosesNothing() {
+        show()
+        for (before in Before.entries) {
+            start(before)
+            val work = active()
+            val marks = bench.drawn.marks
+            bench.mapPoint.open()
+            assertShown("Punkt auf der Karte")
+            bench.tapMap(place)
+            assertEquals("$before: Tippen setzt keine Stelle", marks, bench.drawn.marks)
+            back()
+            assertFalse("$before: Zurück schließt das Fadenkreuz", bench.mapPoint.active)
+            assertEquals("$before", work, active())
+            assertEquals("$before", marks, bench.drawn.marks)
+        }
+    }
+
+    @Test
+    fun startingAWorkEndsTheCrosshair() {
+        show()
+        val starts = listOf<Pair<String, () -> Unit>>(
+            "Rundtour" to { bench.works.toRound() }, "Messen" to { bench.works.toMeasure() }, "Planer" to { bench.planRoute() },
+        )
+        for ((name, start) in starts) {
+            bench = WorkBench()
+            bench.mapPoint.open()
+            start()
+            assertFalse("$name: das Fadenkreuz läge darüber", bench.mapPoint.active)
+            assertEquals(listOf(name), active())
+            assertAbsent("Schieb die Karte unter das Kreuz")
+        }
+    }
+
+    @Test
+    fun longPressSetsNoPointDuringAWork() {
+        show()
+        for (before in Before.entries) {
+            start(before)
+            bench.longPress(place)
+            assertEquals("$before", emptyList<GeoPoint>(), bench.placed)
+        }
+        bench = WorkBench()
+        bench.longPress(place)
+        assertEquals("ohne Arbeit wie bisher", listOf(place), bench.placed)
+    }
+
+    /** Beim Messen und bei der Rundtour selbst: Zurück trifft genau sie, eine Suche hält es nur an. */
+    @Test
+    fun backEndsTheShownWork() {
+        show()
+        for (before in Before.entries) {
+            start(before)
+            back()
+            if (before == Before.ROUND_SEARCHING) {
+                assertEquals("die Auswahl bleibt", listOf("Rundtour"), active())
+                assertFalse(bench.round.state == RoundState.Searching)
+                back()
+            }
+            assertEquals("$before", emptyList<String>(), active())
+            assertEquals("$before", emptyList<GeoPoint>(), bench.drawn.marks)
+        }
+    }
+}

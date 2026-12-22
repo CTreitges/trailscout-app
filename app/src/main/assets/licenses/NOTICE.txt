@@ -1,0 +1,37 @@
+TrailScout — Fremdbestandteile
+
+Kartendaten: © OpenStreetMap-Mitwirkende, ODbL 1.0 (openstreetmap.org/copyright); aufbereitet von Protomaps.
+Kartenstil (style/light.json): erzeugt mit @protomaps/basemaps 5.7.2.
+  Gestaltung: Geraldine Sarmiento für Protomaps LLC, CC0 1.0.
+  Code: Copyright 2019-2023 Protomaps LLC, Kelso Cartography, BSD-3-Clause.
+Symbole (sprites/): protomaps/basemaps-assets, abgeleitet von tangrams/icons, MIT.
+Schriften (glyphs/): Noto Sans, SIL Open Font License 1.1 (siehe fonts-OFL.txt).
+Kartenbibliothek: MapLibre Native, BSD-2-Clause.
+Kartenbibliothek für OpenAndroMaps-Karten (.map): Mapsforge 0.25.0 (github.com/mapsforge/mapsforge),
+  GNU Lesser General Public License 3.0 (siehe mapsforge-LGPL-3.0.txt und mapsforge-GPL-3.0.txt); eingebauter Kartenstil aus mapsforge-themes,
+  ebenfalls LGPL-3.0. Mapsforge nutzt AndroidSVG (github.com/BigBadaboom/androidsvg), Apache License 2.0
+  (siehe material-symbols-Apache-2.0.txt für den Lizenztext).
+OpenAndroMaps-Karten und der Elevate-Stil sind nicht Teil der App: der Nutzer lädt sie selbst von openandromaps.org
+  (Karten © OpenStreetMap-Mitwirkende, ODbL 1.0, aufbereitet von OpenAndroMaps; Elevate von Tobias Kühn,
+  CC BY-NC-SA 4.0).
+
+Offline-Routing: BRouter 1.7.10 (github.com/abrensch/brouter), MIT (siehe brouter-MIT.txt).
+  Routing-Profile (brouter/profiles2/hiking-mountain.brf, trekking.brf) und lookups.dat aus demselben Release, MIT.
+Routing-Daten (rd5-Kacheln von brouter.de): © OpenStreetMap-Mitwirkende, ODbL 1.0.
+Höhendaten (lädt der Nutzer selbst): Mapzen Terrain Tiles, von TrailScout verändert (Bergschatten, gemittelte Höhen).
+  Produced using Copernicus data and information funded by the European Union - EU-DEM layers.
+  Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration.
+  United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
+  Austria terrain data © offene Daten Österreichs - Digitales Geländemodell (DGM) Österreich.
+  Norway terrain data © Kartverket.
+  United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved.
+  ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science
+  Foundation awards 1043681, 1559691, and 1542736.
+  Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017.
+  Canada terrain data contains information licensed under the Open Government Licence - Canada.
+  Mexico terrain data source: INEGI, Continental relief, 2016.
+  New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand
+  Government (All rights reserved).
+Bediensymbole (res/drawable/ic_*.xml außer ic_launcher_*, ic_share_foreground/-monochrome, ic_stat_trailscout):
+  Material Symbols Rounded, google/material-design-icons, Apache License 2.0 (siehe material-symbols-Apache-2.0.txt).
+App-Icon, Teilen-Ziel-Icon und Benachrichtigungs-Symbol: eigene Gestaltung (TrailScout).

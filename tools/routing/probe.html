@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Routing Probe</title>
+<!-- Context7: MapLibre GL JS + PMTiles (protomaps/pmtiles js/examples/maplibre.html); Muster wie tools/hiking/probe.html -->
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<style>
+  html, body, #map { margin: 0; height: 100%; background: #f4f1ea; }
+  #legend { position: absolute; top: 10px; left: 10px; background: #fff; padding: 8px 12px;
+            font: 15px/1.45 sans-serif; border-radius: 6px; box-shadow: 0 1px 4px #0004; max-width: 360px; }
+  .swatch { display: inline-block; width: 26px; height: 6px; vertical-align: middle; margin-right: 6px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #fff;
+         box-shadow: 0 0 0 1px #333; vertical-align: middle; margin: 0 8px 0 8px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="legend">
+  <b>Probe Routing Eifel (BRouter 1.7.10, offline)</b><br>
+  <span class="swatch" style="background:#7b2cbf"></span><span id="hike-label">Wandern</span><br>
+  <span class="swatch" style="background:#0077b6"></span><span id="bike-label">Rad</span><br>
+  <span class="dot" style="background:#ffb703"></span>Abbiege-Hinweis<br>
+  <span class="swatch" style="background:#2b6cb0;height:3px"></span>markierte Wanderwege (ADR 0002)<br>
+  <small>Daten © OpenStreetMap-Mitwirkende (ODbL) · Basiskarte Protomaps · Routen BRouter (MIT)</small>
+</div>
+<script>
+const params = new URLSearchParams(location.search);
+const TILES = params.get("tiles") || "http://127.0.0.1:8077";
+const ROUTES = [
+  { id: "hike", file: "hike.gpx", color: "#7b2cbf", name: "Wandern Nürburg → Hohe Acht" },
+  { id: "bike", file: "bike.gpx", color: "#0077b6", name: "Rad Adenau → Daun" },
+];
+const NS = "http://www.topografix.com/GPX/1/1";
+
+// GPX von BRouter (timode=3): <trkpt> = Linie, <rtept> mit <turn> = Abbiege-Hinweis
+async function loadRoute(route) {
+  const xml = new DOMParser().parseFromString(await (await fetch(route.file)).text(), "application/xml");
+  const coords = [...xml.getElementsByTagNameNS(NS, "trkpt")]
+    .map(p => [Number(p.getAttribute("lon")), Number(p.getAttribute("lat"))]);
+  const hints = [...xml.getElementsByTagNameNS(NS, "rtept")]
+    .filter(p => p.getElementsByTagNameNS(NS, "turn").length > 0)
+    .map(p => ({ type: "Feature", properties: { desc: p.getElementsByTagNameNS(NS, "desc")[0]?.textContent || "" },
+                 geometry: { type: "Point", coordinates: [Number(p.getAttribute("lon")), Number(p.getAttribute("lat"))] } }));
+  const header = (xml.firstChild && xml.firstChild.nodeType === Node.COMMENT_NODE) ? xml.firstChild.data : "";
+  const km = (Number((header.match(/track-length = (\d+)/) || [])[1]) / 1000).toFixed(1);
+  const up = (header.match(/filtered ascend = (\d+)/) || [])[1];
+  const time = (header.match(/time=([^-]+)/) || [])[1]?.trim();
+  document.getElementById(route.id + "-label").textContent =
+    `${route.name}: ${km} km, ↑ ${up} m, ${time} · ${hints.length} Hinweise`;
+  return { coords, hints };
+}
+
+async function main() {
+  const style = await (await fetch("style/light.json")).json();
+  const base = location.origin;
+  style.glyphs = base + "/glyphs/{fontstack}/{range}.pbf";
+  style.sprite = base + "/sprites/light";
+  style.sources.protomaps.url = TILES + "/eifel.json";
+  style.sources.hiking = { type: "vector", url: TILES + "/eifel-hiking.json",
+                           attribution: "Wanderrouten © OpenStreetMap-Mitwirkende" };
+  const labels = style.layers.findIndex(l => l.id === "address_label");
+  style.layers.splice(labels, 0,
+    { id: "hiking_routes", type: "line", source: "hiking", "source-layer": "routes",
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": ["get", "color"], "line-opacity": 0.55,
+               "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1, 14, 3] } });
+
+  const loaded = await Promise.all(ROUTES.map(loadRoute));
+  const bounds = new maplibregl.LngLatBounds();
+  loaded.forEach(r => r.coords.forEach(c => bounds.extend(c)));
+  const map = new maplibregl.Map({ container: "map", style, bounds, fitBoundsOptions: { padding: 60 },
+                                   attributionControl: { compact: false } });
+  map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
+  map.on("load", () => {
+    ROUTES.forEach((route, i) => {
+      const { coords, hints } = loaded[i];
+      map.addSource(route.id, { type: "geojson",
+        data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } } });
+      map.addLayer({ id: route.id + "_casing", type: "line", source: route.id,
+        layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": 8 } });
+      map.addLayer({ id: route.id + "_line", type: "line", source: route.id,
+        layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": route.color, "line-width": 5 } });
+      map.addSource(route.id + "_hints", { type: "geojson", data: { type: "FeatureCollection", features: hints } });
+      map.addLayer({ id: route.id + "_hints", type: "circle", source: route.id + "_hints",
+        paint: { "circle-radius": 4, "circle-color": "#ffb703", "circle-stroke-color": "#333", "circle-stroke-width": 1 } });
+    });
+  });
+  map.on("idle", () => { document.body.dataset.ready = "1"; });
+  window.probeMap = map;
+}
+main();
+</script>
+</body>
+</html>

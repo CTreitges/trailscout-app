@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TrailScout-Launcher-Hintergrund (eigenes Motiv, docs/design/ux-spec.md §5.2): flache Vollfläche in dunklem
+     dunkles Türkis (ts_primaryContainer). Viewport 108 dp (adaptive Ebene). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/ts_primaryContainer"
+        android:pathData="M0,0 H108 V108 H0 Z" />
+</vector>

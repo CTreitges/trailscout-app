@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ============================================================================
+         TrailScout-Design-Tokens (docs/design/ux-spec.md §2, fest dunkel). Präfix ts_ = TrailScout.
+         Regeln wie WhisperLoom-UX-Spec §3.1, Akzent = WhisperLoom-Türkis (loom_primary-Familie), sonst eigene Werte, Flächen grünlich-grau.
+         EINZIGE Farb-Wahrheit: Compose liest diese Werte per colorResource() in darkColorScheme + LocalTsColors;
+         Das Manifest-Theme nutzt @color/ts_*; die Benachrichtigung setColor(ts_primary / ts_recording).
+         Änderung hier -> TsPalette in ui/theme/Color.kt mit nachziehen (TrailScoutThemeTest prüft das),
+         Kontraste prüft PaletteContrastTest (T2).
+         Kartenstil (assets/style/light.json) und Karten-Layer haben eigene Farben und bleiben hell.
+         ============================================================================ -->
+
+    <!-- M3-Rollen -->
+    <color name="ts_background">#0F1311</color>
+    <color name="ts_surface">#0F1311</color>
+    <color name="ts_surfaceContainerLowest">#0A0D0B</color>
+    <color name="ts_surfaceContainerLow">#161B18</color>
+    <color name="ts_surfaceContainer">#1B211D</color>
+    <color name="ts_surfaceContainerHigh">#252C27</color>
+    <color name="ts_surfaceContainerHighest">#2F3731</color>
+    <color name="ts_surfaceBright">#353E38</color>
+    <color name="ts_onSurface">#E3E9E3</color>
+    <color name="ts_onSurfaceVariant">#BAC5BC</color>
+    <color name="ts_outline">#8A968D</color>
+    <color name="ts_outlineVariant">#3B463E</color>
+    <color name="ts_primary">#6FD9C7</color>
+    <color name="ts_onPrimary">#00382F</color>
+    <color name="ts_primaryContainer">#0F5B50</color>
+    <color name="ts_onPrimaryContainer">#B4F2E6</color>
+    <color name="ts_secondary">#D3C6A4</color>
+    <color name="ts_onSecondary">#37301A</color>
+    <color name="ts_secondaryContainer">#4D462F</color>
+    <color name="ts_onSecondaryContainer">#EFE3C2</color>
+    <color name="ts_tertiary">#9DCBF5</color>
+    <color name="ts_onTertiary">#00324F</color>
+    <color name="ts_tertiaryContainer">#1E4A6B</color>
+    <color name="ts_onTertiaryContainer">#CFE5FF</color>
+    <color name="ts_error">#FFB4AB</color>
+    <color name="ts_onError">#690005</color>
+    <color name="ts_errorContainer">#93000A</color>
+    <color name="ts_onErrorContainer">#FFDAD6</color>
+
+    <!-- Zusatz-Tokens (LocalTsColors): Aufnahme, Erfolg, Warnung, ausgegraute Knöpfe -->
+    <color name="ts_recording">#FF4D4D</color>
+    <color name="ts_onRecording">#1A0508</color>
+    <color name="ts_recordingContainer">#4A0F12</color>
+    <color name="ts_recordingText">#FF8A80</color>
+    <color name="ts_success">#7FDCA0</color>
+    <color name="ts_onSuccess">#00391D</color>
+    <color name="ts_successContainer">#123D25</color>
+    <color name="ts_onSuccessContainer">#B5F3CA</color>
+    <color name="ts_warning">#FFC85C</color>
+    <color name="ts_onWarning">#3D2C00</color>
+    <color name="ts_warningContainer">#4A3600</color>
+    <color name="ts_onWarningContainer">#FFE3A8</color>
+    <!-- Ausgegraute Knöpfe: M3 nimmt onSurface 38 % auf 12 % (≈ 2,9:1); hier deckend und ≥ 4,5:1. -->
+    <color name="ts_disabledContainer">#252C27</color>
+    <color name="ts_disabledContent">#8A968D</color>
+</resources>

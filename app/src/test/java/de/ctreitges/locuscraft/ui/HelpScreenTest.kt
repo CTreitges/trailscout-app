@@ -1,0 +1,205 @@
+package de.ctreitges.locuscraft.ui
+
+import android.content.res.Resources
+import android.os.Bundle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ctreitges.locuscraft.guide.Announcer
+import de.ctreitges.locuscraft.guide.VoiceStatus
+import de.ctreitges.locuscraft.help.HelpController
+import de.ctreitges.locuscraft.help.HelpPlace
+import de.ctreitges.locuscraft.help.HelpReader
+import de.ctreitges.locuscraft.help.HelpTopic
+import de.ctreitges.locuscraft.help.page
+import de.ctreitges.locuscraft.navigation.Announcement
+import de.ctreitges.locuscraft.ui.components.show
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Hilfe: jede Seite zeigt ihre Texte mit Knopfnamen, Zurück führt an die richtige Stelle, Vorlesen spricht die ganze Seite. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "w411dp-h914dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class HelpScreenTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private class FakeVoice(val onStatus: (VoiceStatus) -> Unit, val onIdle: () -> Unit) : Announcer {
+        val said = mutableListOf<String>()
+        var shutDown = false
+        override fun say(announcements: List<Announcement>) {
+            said += announcements.map { it.text }
+        }
+        override fun shutdown() {
+            shutDown = true
+        }
+    }
+
+    /** Lebenszyklus der App; „verlassen“ ist ON_STOP. */
+    private val app = object : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry(this)
+    }
+    private val voices = mutableListOf<FakeVoice>()
+    private val help = newHelp()
+    private var navigating by mutableStateOf(false)
+    private val resources: Resources = ApplicationProvider.getApplicationContext<android.content.Context>().resources
+
+    private fun newHelp() = HelpController(HelpReader(app.lifecycle) { onStatus, onIdle -> FakeVoice(onStatus, onIdle).also { voices += it } })
+
+    private fun show(fontScale: Float = 1f) = rule.show(fontScale) { if (help.isOpen) HelpScreen(help, navigating) }
+
+    private fun row(text: String) = rule.onNode(hasText(text) and hasClickAction())
+
+    private fun walkThroughAllPages() {
+        HelpTopic.entries.forEach { topic ->
+            val page = topic.page()
+            row(resources.getString(page.title)).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
+            (page.steps + page.notes + page.trouble).forEach { line ->
+                val text = line.resolve(resources)
+                assertFalse("Platzhalter übrig: $text", "%" in text)
+                rule.onNode(hasText(text)).performScrollTo().assertIsDisplayed()
+            }
+            rule.onNodeWithContentDescription("Zurück").performClick()
+        }
+        rule.onNodeWithText("Tippe auf ein Thema.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun everyPageOpensFromTheOverviewAndShowsItsTexts() {
+        help.openOverview()
+        show()
+        walkThroughAllPages()
+    }
+
+    @Test
+    fun everyPageIsReachableAtLargeFont() {
+        help.openOverview()
+        show(fontScale = 2f)
+        walkThroughAllPages()
+    }
+
+    @Test
+    fun buttonNamesComeFromTheButtons() {
+        help.open(HelpPlace.RECORDING_PANEL)
+        show()
+        rule.onNodeWithText("Tippe auf „Aufzeichnen“ und wähle „Wandern“ oder „Rad“.").assertIsDisplayed()
+    }
+
+    @Test
+    fun questionMarkOpensThePageAndBackReturnsToTheScreen() {
+        help.open(HelpPlace.PARKING)
+        show()
+        rule.onNodeWithText("Punkte und Parkplatz").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Zurück").performClick()
+        rule.runOnIdle { assertFalse(help.isOpen) }
+    }
+
+    /** Prüfer TF-HELP: Wer aus „Im Notfall“ zum Telefon wechselt, hätte die Stimme sonst im Notruf. */
+    @Test
+    fun readingStopsWhenTheAppIsLeft() {
+        rule.runOnUiThread { app.lifecycle.currentState = Lifecycle.State.RESUMED }
+        help.open(HelpPlace.EMERGENCY)
+        show()
+        rule.onNodeWithText("Vorlesen").performClick()
+        rule.runOnUiThread { app.lifecycle.currentState = Lifecycle.State.CREATED }
+        assertTrue("Stimme spricht weiter", voices.single().shutDown)
+        rule.onNodeWithText("Vorlesen").assertIsDisplayed()
+    }
+
+    @Test
+    fun readsTheWholePageAndFreesTheVoiceAtTheEnd() {
+        help.open(HelpPlace.EMERGENCY)
+        show()
+        rule.onNodeWithText("Vorlesen").performClick()
+        rule.onNodeWithText("Stimme wird vorbereitet …").assertIsDisplayed()
+        val voice = voices.single()
+        val spoken = voice.said.single()
+        assertTrue(spoken, spoken.startsWith("Im Notfall.\nSchritt 1: Ruf 112 an."))
+        assertTrue(spoken, "Klappt nicht?" in spoken && spoken.endsWith("bleib erreichbar."))
+        rule.runOnIdle { voice.onStatus(VoiceStatus.READY) }
+        rule.onNodeWithText("Vorlesen beenden").assertIsDisplayed()
+        rule.runOnIdle { voice.onIdle() }
+        rule.onNodeWithText("Vorlesen").assertIsDisplayed()
+        assertTrue(voice.shutDown)
+    }
+
+    /** Android nimmt höchstens 4000 Zeichen je Ansage an, sonst bliebe die Seite stumm. */
+    @Test
+    fun everyPageFitsIntoOneAnnouncement() {
+        val tooLong = HelpTopic.entries.associateWith { it.page().spoken(resources).length }.filterValues { it >= 4000 }
+        assertTrue("$tooLong", tooLong.isEmpty())
+    }
+
+    @Test
+    fun leavingThePageStopsReading() {
+        help.openOverview()
+        help.choose(HelpTopic.MAP)
+        show()
+        rule.onNodeWithText("Vorlesen").performClick()
+        rule.onNodeWithContentDescription("Zurück").performClick()
+        rule.runOnIdle {
+            assertTrue(voices.single().shutDown)
+            assertTrue("zurück zur Übersicht", help.isOpen)
+            assertNull(help.topic)
+        }
+    }
+
+    @Test
+    fun missingVoiceIsExplained() {
+        help.open(HelpPlace.PLANNER)
+        show()
+        rule.onNodeWithText("Vorlesen").performClick()
+        rule.runOnIdle { voices.single().onStatus(VoiceStatus.MISSING) }
+        rule.onNodeWithText("Keine deutsche Stimme gefunden. Lade sie in den Android-Einstellungen unter „Sprachausgabe“.").assertIsDisplayed()
+        rule.onNodeWithText("Vorlesen").assertIsDisplayed()
+    }
+
+    /** Sonst wartet „links abbiegen“, bis die Hilfeseite zu Ende gesprochen ist. */
+    @Test
+    fun navigationStopsReadingAndBlocksIt() {
+        help.open(HelpPlace.MAP_ROTATION)
+        show()
+        rule.onNodeWithText("Vorlesen").performClick()
+        navigating = true
+        rule.onNodeWithText("Vorlesen geht erst wieder nach der Navigation, damit du keine Ansage verpasst.").assertIsDisplayed()
+        rule.onNodeWithText("Vorlesen").assertIsNotEnabled()
+        assertTrue(voices.single().shutDown)
+    }
+
+    @Test
+    fun openPageSurvivesRotation() {
+        help.openOverview()
+        help.choose(HelpTopic.BACKUP)
+        val saved = Bundle().also(help::saveState)
+        val restored = newHelp().apply { restoreState(saved) }
+        assertEquals(HelpTopic.BACKUP, restored.topic)
+        restored.back()
+        assertTrue("erst die Übersicht", restored.isOpen)
+        restored.back()
+        assertFalse(restored.isOpen)
+    }
+}

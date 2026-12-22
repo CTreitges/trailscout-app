@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TrailScout-Launcher-Vordergrund (eigenes Motiv, docs/design/ux-spec.md §5): Berg mit zweitem Gipfel, Pfad in
+     Kehren zum Gipfel, Fahne auf dem Gipfel. Nur absolute Befehle (M L C Z), alle Punkte samt halber Strichstärke
+     innerhalb der Safe-Zone (Kreis Radius 33 um 54/54) — geprüft von LauncherIconSafeZoneTest. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Berg -->
+    <path
+        android:fillColor="@color/ts_primary"
+        android:pathData="M28,74 L48,42 L58,57 L65,47 L80,74 Z" />
+    <!-- Pfad in Kehren -->
+    <path
+        android:strokeColor="@color/ts_onPrimary"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M44,74 C52,70 56,68 50,64 C45,60 46,57 52,55 C55,54 50,50 48,46" />
+    <!-- Fahnenstange -->
+    <path
+        android:strokeColor="@color/ts_secondary"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M48,42 L48,29" />
+    <!-- Fahne -->
+    <path
+        android:fillColor="@color/ts_secondary"
+        android:pathData="M48,29 L59,32.5 L48,36 Z" />
+</vector>

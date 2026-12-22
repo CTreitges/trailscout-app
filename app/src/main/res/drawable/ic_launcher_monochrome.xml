@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TrailScout-Monochrom-Ebene (Themed Icons, API 33+): Berg und Fahne in einer Farbe, ohne Pfad (wäre in
+     einer Farbe unsichtbar); Fahnenstange etwas kräftiger. Das System tönt die Farbe. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M28,74 L48,42 L58,57 L65,47 L80,74 Z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M48,42 L48,29" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M48,29 L59,32.5 L48,36 Z" />
+</vector>

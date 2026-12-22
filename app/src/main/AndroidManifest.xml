@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Standort-Pfeil (F11); grob + fein zusammen anfragen, damit „ungefähr“ wählbar bleibt. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Track-Aufzeichnung (F16–F20): Vordergrunddienst Typ location, Benachrichtigung mit Pause/Stopp. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!--
+      Routing-Daten von brouter.de laden (M2a, ADR 0003) und Ortssuche bei photon.komoot.io (M2b, nur der Suchtext,
+      Bedrohungsmodell R9, R11–R17). Nur HTTPS: Klartext ist ab targetSdk 28 ohnehin gesperrt (R7, R11). Sonst nutzt
+      die App kein Netz; Karte und Routing laufen offline.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- TS-INTERNET: „Keine Internetverbindung“ nur, wenn das Gerät wirklich kein geprüftes Netz hat. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Deutsche Ansagen (M2b): ab Android 11 muss die App die Sprachausgabe-Dienste sehen dürfen (Context7: TextToSpeech). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/TrailScoutTheme">
+        <activity
+            android:name=".MainActivity"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!--
+          GPX/KML/KMZ übernehmen (F30/F32/F33): „Teilen“ und „Öffnen mit“. Das Format erkennt die App am Inhalt; die
+          MIME-Typen hier bestimmen nur, wo sie zur Auswahl steht (Dateimanager melden GPX oft als octet-stream/xml).
+          ZIP: OpenAndroMaps-Karten und der Elevate-Stil von openandromaps.org; der Inhalt entscheidet, ob es eine KMZ
+          ist oder an den Karten-Import geht. OAM-eigene Installationsschemata werden bewusst nicht registriert.
+          Drehen und Dunkelmodus bauen den Bildschirm nicht neu auf (die gelesene Datei bleibt im Speicher).
+        -->
+        <activity
+            android:name=".io.ImportActivity"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:icon="@mipmap/ic_share_target"
+            android:label="@string/import_label"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/gpx+xml" />
+                <data android:mimeType="application/gpx" />
+                <data android:mimeType="application/vnd.google-earth.kml+xml" />
+                <data android:mimeType="application/vnd.google-earth.kmz" />
+                <data android:mimeType="application/xml" />
+                <data android:mimeType="text/xml" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/gpx+xml" />
+                <data android:mimeType="application/gpx" />
+                <data android:mimeType="application/vnd.google-earth.kml+xml" />
+                <data android:mimeType="application/vnd.google-earth.kmz" />
+                <data android:mimeType="application/xml" />
+                <data android:mimeType="text/xml" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+            </intent-filter>
+        </activity>
+        <!-- Export per „Teilen“: nur cache/export/ ist freigegeben, nur lesend und nur für die geteilte Datei. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.export"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/export_paths" />
+        </provider>
+        <service
+            android:name=".recording.RecordingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+        <!-- Navigation und „Track folgen“ (M2b): eigener Dienst, läuft parallel zur Aufzeichnung. -->
+        <service
+            android:name=".guide.NavigationService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+    </application>
+</manifest>

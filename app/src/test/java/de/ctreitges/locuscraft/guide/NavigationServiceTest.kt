@@ -1,0 +1,142 @@
+package de.ctreitges.locuscraft.guide
+
+import android.Manifest
+import android.app.Application
+import android.content.Intent
+import android.location.Location
+import android.location.LocationManager
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ctreitges.locuscraft.navigation.GuidanceRules
+import de.ctreitges.locuscraft.navigation.GuidanceTarget
+import de.ctreitges.locuscraft.routing.Route
+import de.ctreitges.locuscraft.routing.RoutePoint
+import de.ctreitges.locuscraft.routing.RoutingProfile
+import de.ctreitges.locuscraft.settings.AppSettings
+import de.ctreitges.locuscraft.settings.SettingsStore
+import de.ctreitges.locuscraft.track.GeoPoint
+import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
+import java.time.Duration
+
+/**
+ * Review PR #23: ein zweiter Start ohne neues Ziel (Doppeltippen) beendete die gerade gestartete Navigation, und der
+ * Ende-Zeitgeber einer erreichten Route stoppte eine danach gestartete neue Führung.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35])
+class NavigationServiceTest {
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val start = GeoPoint(50.3434, 6.9524)
+
+    /** 10 m nach Norden: der erste Fix am Start liegt schon im Zielbereich. */
+    private val shortRoute = Route(
+        profile = RoutingProfile.HIKING,
+        waypoints = listOf(start, GeoPoint(50.34349, 6.9524)),
+        points = listOf(RoutePoint(50.3434, 6.9524, null, 0.0), RoutePoint(50.34349, 6.9524, null, 8.0)),
+        lengthM = 10, durationS = 8, ascentM = 0, hints = emptyList(),
+    )
+    private val track = GuidanceTarget.FollowTrack(
+        "Runde",
+        listOf(start, GeoPoint(50.3450, 6.9524), GeoPoint(50.3470, 6.9524)),
+        GuidanceRules.FOOT,
+    )
+
+    @Before
+    fun allow() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
+
+    @After
+    fun clear() {
+        SettingsStore.save(app, AppSettings())
+        NavigationHub.pending = null
+        NavigationHub.publish(null)
+    }
+
+    private fun startIntent() = Intent(app, NavigationService::class.java).setAction(NavigationService.ACTION_START)
+
+    private fun begin(target: GuidanceTarget): ServiceController<NavigationService> {
+        NavigationHub.pending = target
+        return Robolectric.buildService(NavigationService::class.java, startIntent()).create().startCommand(0, 1)
+    }
+
+    private fun fix(p: GeoPoint) {
+        val location = Location(LocationManager.GPS_PROVIDER).apply {
+            latitude = p.lat
+            longitude = p.lon
+            accuracy = 5f
+            time = System.currentTimeMillis()
+        }
+        shadowOf(app.getSystemService(LocationManager::class.java)).simulateLocation(location)
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun secondStartWithoutNewTargetKeepsTheRunningGuidance() {
+        val service = begin(track)
+        assertNotNull(NavigationHub.state.value)
+        service.withIntent(startIntent()).startCommand(0, 2) // Doppeltippen: Ziel schon abgeholt
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNotNull("zweiter Start ohne Ziel beendet nichts", NavigationHub.state.value)
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
+    }
+
+    @Test
+    fun newGuidanceAfterArrivalIsNotStoppedByTheOldTimer() {
+        val service = begin(GuidanceTarget.FollowRoute(shortRoute))
+        fix(start)
+        assertTrue("Ziel erreicht", NavigationHub.state.value?.view?.finished == true)
+        NavigationHub.pending = track
+        service.withIntent(startIntent()).startCommand(0, 2)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(15))
+        val state = NavigationHub.state.value
+        assertNotNull("Track folgen läuft weiter", state)
+        assertTrue(state!!.view.isTrack)
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
+    }
+
+    @Test
+    fun arrivalEndsTheServiceButKeepsTheMessage() {
+        val service = begin(GuidanceTarget.FollowRoute(shortRoute))
+        fix(start)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(15))
+        assertTrue(shadowOf(service.get()).isStoppedBySelf)
+        assertTrue("„Ziel erreicht“ bleibt bis zum Schließen", NavigationHub.state.value?.view?.finished == true)
+    }
+
+    private fun navLog(): List<String> = ShadowLog.getLogsForTag("LcNav").map { it.msg }
+
+    /** M3b Teil 3: Sprachausgabe an (Vorgabe) → die Start-Ansage geht an die Stimme. */
+    @Test
+    fun withVoiceOnTheStartIsAnnounced() {
+        ShadowLog.clear()
+        begin(track)
+        fix(start)
+        assertTrue(navLog().toString(), navLog().any { it.startsWith("Ansage START") })
+        assertFalse(navLog().toString(), navLog().any { it.startsWith("Stumm") })
+    }
+
+    /** Sprachausgabe aus → nichts an die Stimme (auch kein Warnton), die Ansage steht nur im Log. */
+    @Test
+    fun withVoiceOffTheNavigationStaysSilent() {
+        SettingsStore.save(app, AppSettings(voice = false))
+        ShadowLog.clear()
+        begin(track)
+        fix(start)
+        assertTrue(navLog().toString(), navLog().any { it.startsWith("Stumm (Sprachausgabe aus) START") })
+        assertFalse(navLog().toString(), navLog().any { it.startsWith("Ansage ") })
+        assertTrue("Führung läuft trotzdem", NavigationHub.state.value != null)
+    }
+}

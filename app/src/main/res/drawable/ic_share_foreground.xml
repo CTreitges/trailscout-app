@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TrailScout-Teilen-Ziel („In TrailScout übernehmen“, eigenes Motiv, docs/design/ux-spec.md §5): Berg wie im
+     Launcher, kleiner und nach links; rechts Pfeil nach unten in eine Ablage (Datei kommt in die App).
+     Safe-Zone geprüft von LauncherIconSafeZoneTest. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/ts_primary"
+        android:pathData="M28,72 L44,46 L52,58 L57,51 L68,72 Z" />
+    <path
+        android:strokeColor="@color/ts_secondary"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M78,36 L78,54 M72,48 L78,54 L84,48 M72,62 L84,62" />
+</vector>

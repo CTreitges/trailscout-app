@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Framework-Theme (kein AppCompat), fest dunkel wie WhisperLoom: kein weißer Rahmen vor dem ersten
+         Compose-Frame, helle Symbole in Status- und Navigationsleiste. Die Farben setzt danach TrailScoutTheme. -->
+    <style name="TrailScoutTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ts_background</item>
+        <item name="android:colorPrimary">@color/ts_primary</item>
+        <item name="android:colorAccent">@color/ts_primary</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

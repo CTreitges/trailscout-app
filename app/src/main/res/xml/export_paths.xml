@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Context7: Android „FileProvider paths“ — nur einen engen Ordner freigeben, nicht „.“ oder „/“. -->
+<paths>
+    <cache-path name="export" path="export/" />
+    <!-- Foto-Punkt: Ziel der Kamera-App (nur cache/camera/shot.jpg wird je Aufnahme freigegeben). -->
+    <cache-path name="camera" path="camera/" />
+</paths>
