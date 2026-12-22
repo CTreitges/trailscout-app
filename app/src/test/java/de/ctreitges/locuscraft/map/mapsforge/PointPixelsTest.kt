@@ -14,6 +14,7 @@ import de.ctreitges.locuscraft.points.PointSymbol
 import de.ctreitges.locuscraft.points.PointSymbolBitmap
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mapsforge.core.model.BoundingBox
@@ -38,10 +39,22 @@ class PointPixelsTest {
     private val point = PointEntity(id = 1, name = "", lat = center.lat, lon = center.lon, symbol = "PIN", createdAtMillis = 1)
 
     /** Zwischen Zeichen und weißem Rand liegt nur die Füllfarbe: 35 % der Symbolgröße über der Mitte. */
-    private fun Bitmap.showsSymbolAt(x: Int, y: Int): Boolean {
-        val pixel = getPixel(x, y - (MapsforgeStage.ICON_PX * 0.35).toInt())
-        // Spielraum für ein Bild mit weniger Farbstufen (RGB 565).
-        return listOf<(Int) -> Int>(Color::red, Color::green, Color::blue).all { abs(it(pixel) - it(symbolColor)) <= 8 }
+    private fun Bitmap.showsSymbolAt(x: Int, y: Int) = isSymbolColor(getPixel(x, y - ABOVE_CENTER))
+
+    /** Spielraum für ein Bild mit weniger Farbstufen (RGB 565). */
+    private fun isSymbolColor(pixel: Int) =
+        listOf<(Int) -> Int>(Color::red, Color::green, Color::blue).all { abs(it(pixel) - it(symbolColor)) <= 8 }
+
+    /** Für die Meldung bei Rot: trennt „woanders gezeichnet“ von „gar nicht gezeichnet“. */
+    private fun Bitmap.report(what: String, x: Int, y: Int): String {
+        val pixels = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+        val hits = pixels.indices.filter { isSymbolColor(pixels[it]) }
+        val frame = if (hits.isEmpty()) "keiner" else {
+            "x ${hits.minOf { it % width }} bis ${hits.maxOf { it % width }}, y ${hits.minOf { it / width }} bis ${hits.maxOf { it / width }}"
+        }
+        return "$what: Ansicht $width × $height, Symbolmitte erwartet bei ($x, $y), Farbe bei ($x, ${y - ABOVE_CENTER}) " +
+            "#%08X statt #%08X; Bildpunkte in Symbolfarbe im ganzen Bild: ${hits.size}, Rahmen: $frame"
+                .format(getPixel(x, y - ABOVE_CENTER), symbolColor)
     }
 
     /** Die Ebene allein, ohne Zeichen-Thread und MapView. */
@@ -73,17 +86,25 @@ class PointPixelsTest {
     @Test
     fun showPointsBringsTheSymbolToTheScreen() {
         val stage = MapsforgeStage()
-        val x = MapsforgeStage.WIDTH / 2
-        val y = MapsforgeStage.HEIGHT / 2
         try {
             stage.drawOn()
-            assertFalse("vorher", stage.screen.showsSymbolAt(x, y))
+            val at = stage.onScreen(center)
+            val x = at.x.toInt()
+            val y = at.y.toInt()
+            fun check(what: String, ok: Boolean) {
+                if (!ok) fail(stage.screen.report(what, x, y))
+            }
+            check("vorher", !stage.screen.showsSymbolAt(x, y))
             stage.layers.showPoints(listOf(point))
-            assertTrue("danach", stage.drawUntil { stage.screen.showsSymbolAt(x, y) })
+            check("danach", stage.drawUntil { stage.screen.showsSymbolAt(x, y) })
             stage.layers.showPoints(emptyList())
-            assertTrue("wieder weg", stage.drawUntil { !stage.screen.showsSymbolAt(x, y) })
+            check("wieder weg", stage.drawUntil { !stage.screen.showsSymbolAt(x, y) })
         } finally {
             stage.close()
         }
+    }
+
+    private companion object {
+        const val ABOVE_CENTER = (MapsforgeStage.ICON_PX * 0.35).toInt()
     }
 }

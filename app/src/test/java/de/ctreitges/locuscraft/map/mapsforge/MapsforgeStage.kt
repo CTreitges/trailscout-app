@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.mapsforge.core.model.BoundingBox
+import org.mapsforge.core.model.LatLong
 import org.mapsforge.core.model.Point
 import org.mapsforge.core.model.Rotation
 import org.mapsforge.core.util.MercatorProjection
@@ -29,7 +30,7 @@ import org.robolectric.Shadows.shadowOf
 import java.time.Duration
 
 /**
- * Der echte Kartenmotor ohne Kartendatei in einem Fenster von [WIDTH] × [HEIGHT] Bildpunkten: langes Tippen kommt als
+ * Der echte Kartenmotor ohne Kartendatei, so groß wie das Fenster des Test-Handys: langes Tippen kommt als
  * Berührung an, die Ebenen zeichnet Mapsforge im eigenen Thread. [inspect] sieht jedes Bild, nachdem alle Ebenen gezeichnet
  * sind; der zweite Wert rechnet eine Stelle der Karte in Bildpunkte dieses Bildes um.
  */
@@ -41,12 +42,15 @@ internal class MapsforgeStage(private val inspect: (canvas: Canvas, at: (GeoPoin
     private var pressed: GeoPoint? = null
     val layers get() = engine.layers
 
-    /** Was auf dem Bildschirm steht; [render] zeichnet es neu. */
-    val screen: Bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+    /** Was auf dem Bildschirm steht, so groß wie die Kartenansicht; [render] zeichnet es neu. */
+    var screen: Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        private set
+
+    /** Wo [point] auf [screen] liegt, vom Kartenmotor gerechnet. */
+    fun onScreen(point: GeoPoint): Point = view.mapViewProjection.toPixels(LatLong(point.lat, point.lon), true)
 
     init {
         activity.setContentView(view)
-        view.layout(0, 0, WIDTH, HEIGHT)
         idle()
         engine.setPosition(MapPosition(CENTER, 14.0, 0.0))
         idle()
@@ -73,6 +77,9 @@ internal class MapsforgeStage(private val inspect: (canvas: Canvas, at: (GeoPoin
 
     private fun render() {
         idle()
+        if (screen.width != view.width || screen.height != view.height) {
+            screen = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        }
         screen.eraseColor(0)
         view.draw(Canvas(screen))
     }
@@ -111,8 +118,6 @@ internal class MapsforgeStage(private val inspect: (canvas: Canvas, at: (GeoPoin
     }
 
     companion object {
-        const val WIDTH = 1080
-        const val HEIGHT = 2000
         const val ICON_PX = 120
         val CENTER = GeoPoint(50.3356, 6.9475)
     }
