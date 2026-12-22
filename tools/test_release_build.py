@@ -122,6 +122,122 @@ def test_both_apks_are_uploaded_only_after_tests_and_check():
     assert 0 < jobs["sign"].rindex("tools/apk_check.py") < jobs["sign"].index("actions/upload-artifact")
 
 
+def ways_to_store_an_apk_after_a_failure(workflow: str) -> list[str]:
+    """Stellen in build.yml, durch die ein roter Lauf trotzdem eine nicht unterschriebene APK ablegen könnte."""
+    android = workflow_jobs(workflow)["android"]
+    found = []
+    needs = value(android.split("\n    steps:\n", 1)[0], "needs")
+    if "docs-tools" not in re.findall(r"[\w-]+", needs or ""):
+        found.append("android wartet nicht auf docs-tools")
+    if "continue-on-error" in re.sub(r"^\s*#.*$", "", workflow, flags=re.M):
+        found.append("continue-on-error")
+    # Der ganze Befehl samt Folgezeilen: genau ein Aufruf ohne Zusatz wie `|| true`, der den Fehler verschluckt.
+    commands = [" ".join(run.split()) for step in steps_of(android)
+                for run in re.findall(r"^(?:        )?run:(.*(?:\n {9,}.*)*)", step, flags=re.M) if "gradlew" in run]
+    if len(commands) != 1 or not re.fullmatch(r"\./gradlew( [\w-]+)+", commands[0]):
+        found.append("Gradle-Aufruf")
+    for step in steps_of(android):
+        # always(), failure() und cancelled() heben auf, dass ein Schritt nur nach lauter grünen läuft.
+        if value(step, "name") in ("unsigned-apks", "unsigned-release-apk") and "(" in (value(step, "if") or ""):
+            found.append(f"Bedingung an {value(step, 'name')}")
+    return found
+
+
+def test_a_failed_run_stores_no_apk():
+    assert ways_to_store_an_apk_after_a_failure(WORKFLOW) == []
+
+
+GRADLE_CALL = "run: ./gradlew assembleDebug assembleRelease testDebugUnitTest --stacktrace"
+
+
+@pytest.mark.parametrize("old, new, found", [
+    pytest.param("    needs: [docs-tools, key]\n", "    needs: [key]\n", "android wartet nicht auf docs-tools", id="needs-without-docs-tools"),
+    pytest.param("    needs: [docs-tools, key]\n", "", "android wartet nicht auf docs-tools", id="no-needs"),
+    pytest.param("  android:\n", "  android:\n    continue-on-error: true\n", "continue-on-error", id="job-goes-on"),
+    pytest.param("  docs-tools:\n", "  docs-tools:\n    continue-on-error: true\n", "continue-on-error", id="docs-tools-goes-on"),
+    pytest.param(GRADLE_CALL, GRADLE_CALL + "\n        continue-on-error: true", "continue-on-error", id="gradle-step-goes-on"),
+    pytest.param("      - name: Room-Schemas eingecheckt und aktuell\n",
+                 "      - name: Room-Schemas eingecheckt und aktuell\n        continue-on-error: true\n", "continue-on-error",
+                 id="later-step-goes-on"),
+    pytest.param(GRADLE_CALL, GRADLE_CALL + " || true", "Gradle-Aufruf", id="or-true"),
+    pytest.param(GRADLE_CALL, GRADLE_CALL + " || :", "Gradle-Aufruf", id="or-colon"),
+    pytest.param(GRADLE_CALL, GRADLE_CALL + "\n          || true", "Gradle-Aufruf", id="or-true-on-the-next-line"),
+    pytest.param(SIGN_INPUT, SIGN_INPUT.replace(WITH_KEY, "always() && " + WITH_KEY), "Bedingung an unsigned-apks", id="always-both-apks"),
+    pytest.param(UNSIGNED_RELEASE, UNSIGNED_RELEASE.replace(SWITCHED_ON, "always() && " + SWITCHED_ON),
+                 "Bedingung an unsigned-release-apk", id="always-release-apk"),
+])
+def test_every_way_to_store_an_apk_after_a_failure_is_reported(old, new, found):
+    assert WORKFLOW.count(old) == 1
+    assert ways_to_store_an_apk_after_a_failure(WORKFLOW.replace(old, new)) == [found]
+
+
+def test_steps_that_only_print_numbers_may_ignore_errors():
+    assert "|| true" in WORKFLOW
+    printing = "      - run: grep -ho 'ZAHL[^<]*' bericht.xml || true\n"
+    changed = WORKFLOW.replace("      - name: Kontrast-Test T2", printing + "      - name: Kontrast-Test T2", 1)
+    assert changed != WORKFLOW
+    assert ways_to_store_an_apk_after_a_failure(changed) == []
+
+
+TESTS = REPO / "app" / "src" / "test" / "java" / "de" / "ctreitges" / "locuscraft"
+TEST_FUNCTION = re.compile(r"@Test\b(?:\([^)]*\))?(?:\s|//[^\n]*|@\w+(?:\([^)]*\))?)*fun\s+(\w+)\(")
+
+
+def reports_read_by(step: str) -> list[str]:
+    """Testklassen, deren Bericht ein Beleg-Schritt liest (`ui.SearchUiTest`), auch über `for c in …` und `$(n …)`."""
+    named = [c for group in re.findall(r"for c in ([^;]+);", step) for c in group.split()] + re.findall(r"\$\(n ([\w.]+)\)", step)
+    found = []
+    for report in re.findall(r"TEST-de\.ctreitges\.locuscraft\.([\w.$*]+)\.xml", step):
+        found += [re.sub(r"\$\w+", name, report) for name in named] if "$" in report else [report]
+    return found
+
+
+def sources_of(report: str) -> list[str]:
+    """Quelltext der Klasse (`*` = alle im Paket). Eine Datei kann mehrere Klassen enthalten (CompassTest.kt)."""
+    package, _, name = report.rpartition(".")
+    texts = [file.read_text(encoding="utf-8") for file in (TESTS / package.replace(".", "/")).glob("*.kt")]
+    return [text for text in texts if name == "*" or re.search(rf"^class {name}\b", text, flags=re.M)]
+
+
+def missing_evidence(workflow: str) -> list[str]:
+    """Was die Beleg-Schritte verlangen und der Testquelltext nicht hat: Klassen, und Tests in den gelesenen Klassen."""
+    missing = []
+    for step in steps_of(workflow_jobs(workflow)["android"]):
+        tests = set()
+        for report in reports_read_by(step):
+            sources = sources_of(report)
+            if not sources:
+                missing.append(report)
+            for source in sources:
+                tests |= set(TEST_FUNCTION.findall(source))
+        missing += [name for name in re.findall(r'name="([^"]*)"', step) if name not in tests]
+    return missing
+
+
+def test_the_evidence_steps_name_only_tests_that_exist():
+    # Lauf 51068617242: Bau und alle Tests grün, aber ein umbenannter Test ließ den Beleg-Schritt scheitern, also keine APK.
+    assert missing_evidence(WORKFLOW) == []
+    # Kein Schritt, der einen bestimmten Bericht liest, rutscht ungeprüft durch.
+    reading = [step for step in steps_of(workflow_jobs()["android"]) if "TEST-" in step]
+    assert reading and all(reports_read_by(step) for step in reading)
+
+
+@pytest.mark.parametrize("old, new, missing", [
+    pytest.param("onlyKnownFilesUseTheNetwork", "onlySearchAndTileDownloadUseTheNetwork", "onlySearchAndTileDownloadUseTheNetwork", id="old-name"),
+    # Den Test gibt es, aber in einer Klasse, deren Bericht der Schritt nicht liest.
+    pytest.param('name="containerSizedLibrary"', 'name="onlyKnownFilesUseTheNetwork"', "onlyKnownFilesUseTheNetwork", id="other-class"),
+    # Eine Hilfsfunktion ohne @Test steht in keinem Bericht.
+    pytest.param("onlyKnownFilesUseTheNetwork", "code", "code", id="no-test"),
+    pytest.param("locuscraft.ui.SearchUiTest.xml", "locuscraft.ui.SearchTest.xml", "ui.SearchTest", id="class-by-path"),
+    pytest.param("backup.SafeSaveTest", "backup.SaveTest", "backup.SaveTest", id="class-in-a-loop"),
+    pytest.param("$(n DeviationTest)", "$(n OffRouteTest)", "navigation.OffRouteTest", id="class-as-an-argument"),
+    pytest.param("locuscraft.search.*.xml", "locuscraft.finder.*.xml", "finder.*", id="empty-package"),
+])
+def test_a_renamed_test_or_class_is_reported(old, new, missing):
+    assert WORKFLOW.count(old) == 1
+    assert missing in missing_evidence(WORKFLOW.replace(old, new))
+
+
 def test_signed_apks_are_kept_for_three_days_only():
     # Im öffentlichen Repo kann jeder angemeldete Nutzer Artefakte laden.
     uploads = workflow_jobs()["sign"].split("actions/upload-artifact@")[1:]

@@ -102,17 +102,17 @@ jobs:
           xml=app/build/test-results/testDebugUnitTest/TEST-de.ctreitges.locuscraft.navigation.NavigationRealRouteTest.xml
           grep -ho 'N4 Echte Route:[^<]*' "$xml"
           ! grep -q '<skipped' "$xml"
-      - name: Such-Tests (M2b S2, Anfrage nur mit Suchtext)
+      - name: Such- und Netz-Tests (M2b S2, Suchanfrage nur mit Suchtext, Netz nur in bekannten Dateien)
         run: |
           d=app/build/test-results/testDebugUnitTest
           files="$(ls $d/TEST-de.ctreitges.locuscraft.search.*.xml) $d/TEST-de.ctreitges.locuscraft.ui.SearchUiTest.xml"
           if grep -lE '<(failure|error|skipped)' $files; then echo "Such-Test rot oder übersprungen"; exit 1; fi
           # Die Datenschutz-Belege müssen dabei sein (sonst zählt die Zeile nicht): Anfrage-Inhalt, Netz-Grenze, Aufrufstelle.
-          for t in 'name="requestCarriesOnlyTheSearchText"' 'name="onlySearchAndTileDownloadUseTheNetwork"' 'name="appHandsTheClientOverWithoutWrapping"'; do
+          for t in 'name="requestCarriesOnlyTheSearchText"' 'name="onlyKnownFilesUseTheNetwork"' 'name="appHandsTheClientOverWithoutWrapping"'; do
             grep -q "$t" $files || { echo "fehlt: $t"; exit 1; }
           done
           total=$(cat $files | grep -c '<testcase')
-          echo "S2 Suche: $total Tests grün, Anfrage enthält nur den Suchtext"
+          echo "S2 Suche: $total Tests grün, Suchanfrage enthält nur den Suchtext, Netz-Klassen nur in den bekannten Dateien"
       - name: Sicherungs-Tests (M3a B, mit Mengentest)
         run: |
           d=app/build/test-results/testDebugUnitTest
