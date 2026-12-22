@@ -651,9 +651,6 @@
     <string name="help_name_nearby">In der Nähe</string>
     <string name="help_name_search_online">Im Internet suchen</string>
     <string name="help_name_back_start">Zurück zum Start</string>
-    <string name="help_name_parking">Parkplatz</string>
-    <string name="help_name_parking_set">Hier parke ich</string>
-    <string name="help_name_parking_go">Zum Auto</string>
     <string name="help_name_weather">Wetter</string>
     <string name="help_name_weather_get">Wetter holen</string>
     <string name="help_name_no_turns">Ohne Abbiege-Ansagen</string>
@@ -843,6 +840,7 @@
     <string name="safe_place_partial">Eine Karte lässt sich nicht ganz lesen. Es kann einen näheren Ort geben.</string>
     <string name="safe_old">Achtung: Das ist kein aktueller Standort. Er wurde am %1$s gemessen. Vielleicht bist du jetzt woanders.</string>
     <string name="safe_text_old">Achtung, alter Standort vom %1$s.</string>
+    <string name="safe_text_approximate">Achtung, nur ungefährer Standort. Er kann weit daneben liegen.</string>
     <string name="safe_too_inexact">Der Standort ist gerade zu ungenau, um Rettungspunkt und Defibrillator zu nennen.</string>
     <string name="safe_rescue_title">Nächster Rettungspunkt</string>
     <string name="safe_rescue_number">Nummer %1$s</string>
@@ -1139,6 +1137,35 @@
     <string name="wui_time_yesterday">gestern %1$s</string>
     <string name="wui_time_tomorrow">morgen %1$s</string>
     <string name="wui_time_date">%1$s, %2$s</string>
+
+    <!-- Parkplatz (TF-SAFE2) -->
+    <string name="parking_title">Parkplatz</string>
+    <string name="parking_set">Hier parke ich</string>
+    <string name="parking_go">Zum Auto</string>
+    <string name="parking_compass">Richtung im Kompass</string>
+    <string name="parking_collected">Auto abgeholt</string>
+    <string name="parking_folder">Parkplatz</string>
+    <string name="parking_point_name">Parkplatz %1$s</string>
+    <string name="parking_reading">Wird geladen …</string>
+    <string name="parking_intro">Stell dich neben dein Auto und tippe auf „Hier parke ich“. Nach der Tour findest du es so wieder.</string>
+    <string name="parking_accuracy">Dein Standort ist auf %1$s genau.</string>
+    <string name="parking_accuracy_unknown">unbekannt viele Meter</string>
+    <string name="parking_no_fix">Noch kein aktueller Standort. Warte kurz im Freien. In einer Tiefgarage geht es nicht, dann nimm die Einfahrt.</string>
+    <string name="parking_go_no_fix">Noch kein aktueller Standort. Warte kurz im Freien, dann geht „Zum Auto“.</string>
+    <string name="parking_too_inexact">Dein Standort ist gerade nur auf %1$s genau. Das reicht hier nicht. Warte kurz im Freien.</string>
+    <string name="parking_go_no_map">„Zum Auto“ braucht eine Karte. Der Kompass geht auch ohne.</string>
+    <string name="parking_needs_precise">Für den Parkplatz braucht die App den genauen Standort. In den Einstellungen: Berechtigungen → Standort → „Genauen Standort verwenden“.</string>
+    <string name="parking_since">Gemerkt am %1$s</string>
+    <string name="parking_way">%1$s von dir aus Richtung %2$s</string>
+    <string name="parking_saved">Parkplatz gemerkt. Er steht auch als Punkt in der Bibliothek.</string>
+    <string name="parking_saved_hidden">Parkplatz gemerkt. Der Ordner „%1$s“ ist ausgeblendet, darum fehlt der Punkt auf der Karte.</string>
+    <string name="parking_save_failed">Der Parkplatz ließ sich nicht speichern. Versuche es noch einmal.</string>
+    <string name="parking_collected_hint">„Auto abgeholt“ macht Platz für den nächsten Parkplatz. Der Punkt bleibt in der Bibliothek.</string>
+    <string name="parking_collected_done">Erledigt. Der alte Punkt bleibt in der Bibliothek.</string>
+    <string name="parking_replace_title">Neue Route planen?</string>
+    <string name="parking_replace_text">Du hast schon eine Route geplant. Die neue beginnt an deinem Standort und ersetzt sie. „Rückgängig“ im Planer holt die alte zurück.</string>
+    <string name="parking_replace">Neue Route</string>
+    <string name="parking_replace_keep">Alte behalten</string>
 
     <!-- Punkt auf der Karte: Fadenkreuz in der Kartenmitte (TF-MAPPOINT) -->
     <string name="mappoint_open">Punkt auf der Karte</string>

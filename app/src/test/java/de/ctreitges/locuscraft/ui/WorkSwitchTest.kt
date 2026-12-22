@@ -20,6 +20,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ctreitges.locuscraft.offline.NearbyKind
+import de.ctreitges.locuscraft.library.PointEntity
+import de.ctreitges.locuscraft.routing.RoutingProfile
 import de.ctreitges.locuscraft.track.GeoPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,6 +62,17 @@ class WorkSwitchTest {
         openNearby()
         tapInList("Route hierher")
     }
+    /** „Zum Auto“ auf der Parkplatz-Seite. */
+    private val toTheCar = Way(listOf(here, place)) {
+        bench.parking.open()
+        goToTheCar()
+    }
+
+    private fun goToTheCar() {
+        val car = PointEntity(id = 1, name = "Parkplatz", lat = place.lat, lon = place.lon, symbol = "PARKING", folderId = null, createdAtMillis = 0)
+        rule.runOnIdle { routeToCar(car, here, bench.parking, bench.coords, bench.routeFromHere) {} }
+    }
+
     private val targetAsStart = Way(listOf(place)) {
         bench.coords.showFound(place, WorkBench.PLACE_NAME)
         inBar("Als Start")
@@ -172,6 +185,9 @@ class WorkSwitchTest {
     fun routeFromNearby() = leadsToThePlannerAlone(fromNearby)
 
     @Test
+    fun routeToTheCar() = leadsToThePlannerAlone(toTheCar)
+
+    @Test
     fun targetAsStart() = leadsToThePlannerAlone(targetAsStart)
 
     @Test
@@ -227,15 +243,109 @@ class WorkSwitchTest {
             start(before)
             val work = active()
             val marks = bench.drawn.marks
-            if (way === fromSearch) openSearch() else openNearby()
-            bench.here = null
-            if (way === fromSearch) tap("Route hierher") else tapInList("Route hierher")
+            goWithoutLocation(way)
             assertAbsent("Messen beenden?")
             assertEquals("$name, $before", work, active())
             assertTrue("$name, $before: Hinweis", bench.coords.notice == CoordinateNotice.NO_START)
             back()
             assertEquals("$name, $before: Zurück schließt nur das Ziel", work, active())
             assertEquals("$name, $before", marks, bench.drawn.marks)
+        }
+    }
+
+    private val found get() = listOf("Suche" to fromSearch, "In der Nähe" to fromNearby)
+
+    private fun startWithPlan(vararg points: GeoPoint, putAway: Boolean = false) {
+        bench = WorkBench()
+        bench.planner.load(points.toList(), RoutingProfile.HIKING)
+        if (putAway) bench.planner.suspendForNavigation()
+        bench.finish()
+        rule.waitForIdle()
+    }
+
+    /** Der Standort geht verloren, während der Treffer offen ist. */
+    private fun goWithoutLocation(way: Way) {
+        if (way === fromSearch) openSearch() else openNearby()
+        bench.here = null
+        routeHere(way)
+    }
+
+    private fun routeHere(way: Way) = if (way === fromSearch) tap("Route hierher") else tapInList("Route hierher")
+
+    /** Prüfer TF-FIND: „Route hierher“ ersetzte bei offenem Plan still das letzte Ziel und begann am alten Start. */
+    @Test
+    fun foundPlaceAsksBeforeReplacingAPlanAndThenStartsHere() {
+        show()
+        for ((name, way) in found) for (putAway in listOf(false, true)) {
+            startWithPlan(a, b, putAway = putAway)
+            way.go()
+            assertEquals("$name, weggelegt $putAway: erst fragen", listOf(a, b), bench.planner.plan.points)
+            assertShown("Neue Route planen?")
+            tapDialog("Alte behalten")
+            assertEquals("$name: alter Plan unverändert", listOf(a, b), bench.planner.plan.points)
+            assertTrue("$name: Treffer bleibt offen", bench.search.open || bench.nearby.isOpen)
+            routeHere(way)
+            tapDialog("Neue Route")
+            assertEquals("$name: ab dem Standort", way.plan, bench.planner.plan.points)
+            assertEquals(name, listOf("Planer"), active())
+            assertTrue("$name: Suche zu", !bench.search.open && !bench.nearby.isOpen)
+            rule.runOnIdle { bench.planner.undo() }
+            assertEquals("$name: Rückgängig holt den alten Plan", listOf(a, b), bench.planner.plan.points)
+        }
+    }
+
+    /** „Zum Auto“: Seite und markiertes Ziel gehen erst mit der neuen Route zu. */
+    @Test
+    fun theCarAsksBeforeReplacingAPlanAndThenClosesItsPage() {
+        show()
+        startWithPlan(a, b)
+        bench.parking.open()
+        bench.coords.showFound(a, "Ziel")
+        goToTheCar()
+        tapDialog("Alte behalten")
+        assertEquals(listOf(a, b), bench.planner.plan.points)
+        assertTrue("Seite bleibt", bench.parking.isOpen)
+        assertEquals("Ziel bleibt", a, bench.coords.target)
+        goToTheCar()
+        tapDialog("Neue Route")
+        assertEquals(listOf(here, place), bench.planner.plan.points)
+        assertTrue("Seite zu", !bench.parking.isOpen)
+        assertEquals("altes Ziel liegt nicht über der Route", null, bench.coords.target)
+    }
+
+    /** Ohne Standort: Ein fertiger Plan bleibt, wie er ist; nur einem einzelnen Start fehlt das Ziel. */
+    @Test
+    fun foundPlaceWithoutLocationOnlyCompletesALoneStart() {
+        show()
+        for ((name, way) in found) {
+            startWithPlan(a, b)
+            goWithoutLocation(way)
+            assertEquals("$name: Ziel nicht still ersetzt", listOf(a, b), bench.planner.plan.points)
+            assertEquals(name, place, bench.coords.target)
+            assertTrue("$name: Hinweis", bench.coords.notice == CoordinateNotice.NO_START)
+            startWithPlan(a)
+            goWithoutLocation(way)
+            assertEquals("$name: einzelner Start", listOf(a, place), bench.planner.plan.points)
+        }
+    }
+
+    /** Beim Messen mit weggelegtem Plan fragt nur eine der beiden Rückfragen. */
+    @Test
+    fun measuringOverAPlanPutAwayAsksOnlyOnce() {
+        show()
+        for ((name, way) in found) {
+            startWithPlan(a, b, putAway = true)
+            bench.works.toMeasure()
+            listOf(a, b).forEach(bench::tapMap)
+            rule.waitForIdle()
+            way.go()
+            assertAbsent("Neue Route planen?")
+            tapDialog("Messen beenden")
+            assertAbsent("Neue Route planen?")
+            assertEquals(name, listOf("Planer"), active())
+            assertEquals(name, way.plan, bench.planner.plan.points)
+            rule.runOnIdle { bench.planner.undo() }
+            assertEquals("$name: Rückgängig holt den alten Plan", listOf(a, b), bench.planner.plan.points)
         }
     }
 

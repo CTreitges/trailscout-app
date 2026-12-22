@@ -134,17 +134,32 @@ internal fun routeToTarget(coords: CoordinatesController, planner: PlannerContro
 }
 
 /**
- * „Route hierher“ an einem Treffer: Route vom Standort im Planer. Ohne Start wird der Treffer das markierte Ziel mit dem
- * Hinweis, dass ein Start fehlt (Rückgabe false).
+ * „Route hierher“ an einem Treffer: Route vom Standort nach der Regel von [RouteFromHere]. Ohne Standort bekommt nur ein
+ * einzelner Start im Planer sein Ziel; sonst bleibt alles, wie es ist, und der Treffer wird das markierte Ziel mit dem
+ * Hinweis, dass ein Start fehlt. [then] folgt danach, mit false bei fehlendem Start, und gar nicht bei „Alte behalten“.
  */
-internal fun routeToPlace(point: GeoPoint, name: String?, coords: CoordinatesController, planner: PlannerController, here: GeoPoint?): Boolean {
-    if (planner.useAsDestination(point, here)) {
+internal fun routeToPlace(
+    point: GeoPoint,
+    name: String?,
+    coords: CoordinatesController,
+    planner: PlannerController,
+    route: RouteFromHere,
+    here: GeoPoint?,
+    then: (routed: Boolean) -> Unit,
+) {
+    val routed = {
         coords.routed()
-        return true
+        then(true)
     }
-    coords.showFound(point, name)
-    coords.noStart()
-    return false
+    when {
+        here != null -> route.start(point, here, routed)
+        planner.active && planner.plan.points.size == 1 && planner.useAsDestination(point, here = null) -> routed()
+        else -> {
+            coords.showFound(point, name)
+            coords.noStart()
+            then(false)
+        }
+    }
 }
 
 /**

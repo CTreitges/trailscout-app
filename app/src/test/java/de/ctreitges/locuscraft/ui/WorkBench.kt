@@ -21,6 +21,8 @@ import de.ctreitges.locuscraft.offline.NearbyKind
 import de.ctreitges.locuscraft.offline.NearbyPlace
 import de.ctreitges.locuscraft.offline.NearbyResult
 import de.ctreitges.locuscraft.offline.PlaceKind
+import de.ctreitges.locuscraft.points.FakeParkingPoints
+import de.ctreitges.locuscraft.points.ParkingSpot
 import de.ctreitges.locuscraft.planner.OffRoad
 import de.ctreitges.locuscraft.planner.PlanState
 import de.ctreitges.locuscraft.planner.RoundResult
@@ -137,6 +139,8 @@ internal class WorkBench(
     val mapPoint = MapPointController(onPlace = { placed += it })
     val coords = CoordinatesController(onMarked = { mapPoint.close() })
     val works = WorkSwitch(planner, round, measure, mapPoint)
+    val routeFromHere = RouteFromHere(planner, works)
+    val parking = ParkingController(context.resources, CoroutineScope(Dispatchers.Unconfined), ParkingSpot(context), FakeParkingPoints())
     private val direct = CoroutineScope(Dispatchers.Unconfined)
     val search = SearchController(
         direct, { SearchResult.Hits(emptyList()) }, io = Dispatchers.Unconfined,
@@ -186,10 +190,7 @@ internal class WorkBench(
     }
 
     /** „Route hierher“ an einem Treffer wie in `FindOverlay`. */
-    private fun routeToFound(place: Place) = works.routeTo(place.point, { here }) {
-        closeFind()
-        routeToPlace(place.point, place.name, coords, planner, here)
-    }
+    private fun routeToFound(place: Place) = routeToPlace(place.point, place.name, coords, planner, routeFromHere, here) { closeFind() }
 
     /** Langes Tippen wie in `MainActivity.listenForPointTaps`. */
     fun longPress(point: GeoPoint) = mapPoint.longPress(point, planning = works.active)
@@ -270,6 +271,7 @@ internal class WorkBench(
         if (overlay) Find()
         PlannerDialogs(planner)
         WorkSwitchDialog(works)
+        RouteFromHereDialog(routeFromHere)
     }
 
     companion object {

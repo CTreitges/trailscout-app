@@ -65,14 +65,12 @@ private fun MainActivity.showFound(place: Place) {
 }
 
 /** Hinführen: Route vom Standort im Planer; ohne Standort der Treffer auf der Karte mit dem Hinweis, dass ein Start fehlt. */
-private fun MainActivity.routeToFound(place: Place) = works.routeTo(place.point, location::lastPosition) {
+private fun MainActivity.routeToFound(place: Place) {
     val here = location.lastPosition()
-    closeFind()
-    messages.say(null)
-    if (routeToPlace(place.point, place.name.ifEmpty { null }, coords, planner, here)) {
-        camera.showAll(listOfNotNull(here, place.point))
-    } else {
-        camera.jumpTo(place.point, place.zoom)
+    routeToPlace(place.point, place.name.ifEmpty { null }, coords, planner, routeFromHere, here) { routed ->
+        closeFind()
+        messages.say(null)
+        if (routed) camera.showAll(listOfNotNull(here, place.point)) else camera.jumpTo(place.point, place.zoom)
     }
 }
 

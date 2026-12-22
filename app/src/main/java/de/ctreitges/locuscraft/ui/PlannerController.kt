@@ -281,18 +281,17 @@ class PlannerController(
      * false = kein Start möglich (kein Punkt, Standort unbekannt) — Planer bleibt, wie er war.
      */
     fun useAsDestination(point: GeoPoint, here: GeoPoint?): Boolean {
-        val next = planTo(point, here) ?: return false
+        val from = if (suspended && here != null) RoutePlan(profile = plan.profile) else plan
+        val next = from.destinationAt(point, here) ?: return false
         if (!active) open()
         update(next)
         return true
     }
 
-    /** Ob [useAsDestination] gelänge; ändert nichts. */
-    fun canRouteTo(point: GeoPoint, here: GeoPoint?): Boolean = planTo(point, here) != null
-
-    private fun planTo(point: GeoPoint, here: GeoPoint?): RoutePlan? {
-        val from = if (suspended && here != null) RoutePlan(profile = plan.profile) else plan
-        return from.destinationAt(point, here)
+    /** Neuer Weg von [here] nach [point], egal was geplant war; das holt „Rückgängig“ zurück. Fragen muss der Aufrufer. */
+    fun routeFrom(here: GeoPoint, point: GeoPoint) {
+        if (!active) open()
+        update(RoutePlan(listOf(here, point), plan.profile))
     }
 
     /** Ziel zum eben gesetzten Start: Beide sind für „Rückgängig“ ein Schritt. */
