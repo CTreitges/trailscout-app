@@ -2,9 +2,14 @@ package de.ctreitges.locuscraft.ui
 
 import android.content.res.Resources
 import android.os.Bundle
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,12 +22,15 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.guide.Announcer
 import de.ctreitges.locuscraft.guide.VoiceStatus
 import de.ctreitges.locuscraft.help.HelpController
@@ -32,6 +40,7 @@ import de.ctreitges.locuscraft.help.HelpTopic
 import de.ctreitges.locuscraft.help.page
 import de.ctreitges.locuscraft.navigation.Announcement
 import de.ctreitges.locuscraft.ui.components.assertFullyReadable
+import de.ctreitges.locuscraft.ui.components.needlesslySplitWords
 import de.ctreitges.locuscraft.ui.components.show
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -126,6 +135,47 @@ class HelpScreenTest {
             rule.onNodeWithText(line.resolve(resources), useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertFullyReadable()
         }
         rule.onNodeWithText(resources.getString(page.notesTitle!!), useUnmergedTree = true).performScrollTo().assertFullyReadable()
+    }
+
+    private fun layoutOf(text: String): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithText(text, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        return results.single()
+    }
+
+    /** Alle Seiten, nicht nur die Karte: „Pfeilspitze unten rechts“ steht auch in „Erste Schritte“ und „Wenn etwas nicht klappt“. */
+    @Test
+    fun noPageSplitsAWordThatFitsOnALine() {
+        help.openOverview()
+        show(fontScale = 2f)
+        val split = HelpTopic.entries.flatMap { topic ->
+            rule.runOnIdle { help.choose(topic) }
+            val page = topic.page()
+            (page.steps + page.notes + page.trouble).flatMap { line ->
+                val layout = layoutOf(line.resolve(resources))
+                assertFalse("$topic läuft über", layout.didOverflowHeight)
+                layout.needlesslySplitWords().map { "$topic: $it" }
+            }
+        }
+        assertTrue("Unnötig getrennt: $split", split.isEmpty())
+    }
+
+    /** Gegenprobe über viele Breiten: Der Ausgleich des Absatzes trennt passende Wörter, der Stil der Hilfe nie. */
+    @Test
+    fun helpStyleKeepsWordsWholeAtEveryWidth() {
+        val text = resources.getString(R.string.help_map_3)
+        var width by mutableStateOf(200.dp)
+        var balanced by mutableStateOf(true)
+        rule.show(2f) {
+            val style = MaterialTheme.typography.bodyLarge
+            Text(text, Modifier.width(width), style = if (balanced) style.hyphenated() else style.wholeWords())
+        }
+        fun splits(paragraph: Boolean) = (200..380 step 4).flatMap {
+            rule.runOnIdle { width = it.dp; balanced = paragraph }
+            layoutOf(text).needlesslySplitWords().map { word -> "$it dp: $word" }
+        }
+        assertTrue("Die Prüfung erkennt keine Trennung", splits(paragraph = true).isNotEmpty())
+        assertEquals(emptyList<String>(), splits(paragraph = false))
     }
 
     @Test

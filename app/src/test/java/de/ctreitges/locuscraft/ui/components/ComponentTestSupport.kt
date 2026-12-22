@@ -34,6 +34,19 @@ internal fun ComposeContentTestRule.awaitElevation() {
 
 internal val isHeading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 
+/** Wörter, die getrennt sind, obwohl sie allein in eine Zeile passen. Nach „-“ und „/“ darf eine Zeile enden. */
+internal fun TextLayoutResult.needlesslySplitWords(): List<String> {
+    val text = layoutInput.text.text
+    fun ends(c: Char) = c.isWhitespace() || c == '-' || c == '/'
+    return (0 until lineCount - 1).map { getLineEnd(it) }.filter { !ends(text[it - 1]) && !ends(text[it]) }.mapNotNull { at ->
+        val start = (at downTo 1).firstOrNull { ends(text[it - 1]) } ?: 0
+        val end = (at until text.length).firstOrNull { ends(text[it]) } ?: text.length
+        val width = (start until end).sumOf { getBoundingBox(it).width.toDouble() }
+        // Knapp passend zählt nicht: Android rechnet den Überhang der Buchstaben mit.
+        text.substring(start, end).takeIf { width < size.width - 2 }
+    }
+}
+
 /**
  * Text ganz lesbar: nichts gekürzt, nichts über den Rand, kein Wort mitten im Wort umgebrochen.
  *
