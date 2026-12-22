@@ -11,7 +11,27 @@ GRADLE = (REPO / "app" / "build.gradle.kts").read_text(encoding="utf-8")
 
 WITH_KEY = "needs.key.outputs.present == 'true'"
 WITHOUT_KEY = "needs.key.outputs.present != 'true'"
-# Was ohne Schlüssel hochgeladen werden darf: Name und genau dieser Pfad, beides ohne APK.
+# Schalter für die lokale Unterschrift (docs/setup.md §5), Standard aus.
+SWITCHED_ON = WITHOUT_KEY + " && vars.TS_UNSIGNED_APK == 'true'"
+# Die einzigen Uploads mit APKs außerhalb von `sign`, Zeile für Zeile. Ohne Schlüssel nur die Release-Fassung: Die
+# Debug-Fassung trägt Gradles Wegwerf-Unterschrift und wäre für jeden installierbar, der das Artefakt lädt.
+SIGN_INPUT = f"""\
+        if: {WITH_KEY}
+        with:
+          name: unsigned-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 1"""
+UNSIGNED_RELEASE = f"""\
+        if: {SWITCHED_ON}
+        with:
+          name: unsigned-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 1"""
+# Was immer hochgeladen werden darf: Name und genau dieser Pfad, beides ohne APK.
 WITHOUT_APK = {"unit-test-results": "app/build/test-results/testDebugUnitTest", "room-schemas": "app/schemas"}
 
 
@@ -33,13 +53,17 @@ def value(text: str, key: str) -> str | None:
     return found and found[1]
 
 
-def uploads_without_the_key(workflow: str) -> list[str]:
-    """Uploads, die auch ohne Schlüssel liefen und nicht in WITHOUT_APK stehen."""
+def forbidden_uploads(workflow: str) -> list[str]:
+    """Uploads außer denen aus `sign` (Job nur mit Schlüssel), den zwei erlaubten APK-Formen und WITHOUT_APK."""
     found = []
     for job, text in workflow_jobs(workflow).items():
         job_condition = value(text.split("\n    steps:\n", 1)[0], "if")
         for step in steps_of(text):
-            if not re.search(r"uses:.*upload", step) or WITH_KEY in (job_condition, value(step, "if")):
+            if not re.search(r"uses:.*upload", step):
+                continue
+            if job_condition == WITH_KEY and value(step, "if") is None:
+                continue
+            if job == "android" and step.partition("\n")[2].rstrip() in (SIGN_INPUT, UNSIGNED_RELEASE):
                 continue
             name = value(step, "name")
             if name not in WITHOUT_APK or value(step, "path") != WITHOUT_APK[name]:
@@ -110,10 +134,14 @@ def test_the_guard_for_the_public_repo_learns_the_visibility():
     assert "TS_REPO_PRIVATE: ${{ github.event.repository.private }}" in workflow_jobs()["docs-tools"]
 
 
-def test_without_the_key_no_apk_is_stored():
+def test_without_the_key_no_apk_is_stored_unless_the_switch_is_on():
     # PR aus einem Fork oder Kopie des Repos: auch die nicht unterschriebenen APKs könnte sonst jeder angemeldete Nutzer laden.
     assert [p.name for p in (REPO / ".github" / "workflows").iterdir()] == ["build.yml"]
-    assert uploads_without_the_key(WORKFLOW) == []
+    assert forbidden_uploads(WORKFLOW) == []
+    for allowed in (SIGN_INPUT, UNSIGNED_RELEASE):
+        assert WORKFLOW.count(allowed + "\n") == 1
+    # Der Schalter wirkt nur an diesem Upload und im Text des Hinweises.
+    assert WORKFLOW.count("vars.") == 2
 
 
 @pytest.mark.parametrize("step, found", [
@@ -122,21 +150,72 @@ def test_without_the_key_no_apk_is_stored():
     ("with:\n          name: room-schemas\n          path: app/build/outputs", ["docs-tools: room-schemas"]),
     ("with:\n          name: room-schemas\n          path: |\n            app/schemas\n            app/build", ["docs-tools: room-schemas"]),
     ("if: " + WITHOUT_KEY + "\n        with:\n          name: neu\n          path: a.apk", ["docs-tools: neu"]),
-    ("if: " + WITH_KEY + "\n        with:\n          name: neu\n          path: a.apk", []),
+    ("if: " + WITH_KEY + "\n        with:\n          name: neu\n          path: a.apk", ["docs-tools: neu"]),
+    (UNSIGNED_RELEASE.lstrip(), ["docs-tools: unsigned-release-apk"]),
 ])
 def test_a_new_upload_without_the_condition_is_reported(step, found):
     upload = f"      - uses: actions/upload-artifact@x\n        {step}\n"
-    assert uploads_without_the_key(WORKFLOW.replace("\n  key:\n", f"\n{upload}  key:\n", 1)) == found
+    assert forbidden_uploads(WORKFLOW.replace("\n  key:\n", f"\n{upload}  key:\n", 1)) == found
+
+
+RELEASE_PATH = "path: app/build/outputs/apk/release/*.apk"
+
+
+@pytest.mark.parametrize("old, new", [
+    pytest.param(RELEASE_PATH, "path: app/build/outputs/apk/debug/*.apk", id="debug-path"),
+    pytest.param(RELEASE_PATH, "path: app/build/outputs/apk/*/*.apk", id="path-for-both"),
+    pytest.param(RELEASE_PATH, "path: |\n            app/build/outputs/apk/release/*.apk\n            app/build/outputs/apk/debug/*.apk",
+                 id="second-path"),
+    pytest.param(SWITCHED_ON, "always()", id="always"),
+    pytest.param(SWITCHED_ON, "always() && " + SWITCHED_ON, id="always-and-switch"),
+    pytest.param(f"        if: {SWITCHED_ON}\n", "", id="no-condition"),
+    pytest.param(SWITCHED_ON, WITHOUT_KEY, id="without-switch"),
+    pytest.param(SWITCHED_ON, "vars.TS_UNSIGNED_APK == 'true'", id="without-key-check"),
+    pytest.param(SWITCHED_ON, SWITCHED_ON.replace("&&", "||"), id="or"),
+    pytest.param(SWITCHED_ON, SWITCHED_ON.replace("== 'true'", "!= 'false'"), id="on-by-default"),
+    pytest.param("vars.TS_UNSIGNED_APK", "vars.TS_UNSIGNED", id="other-variable"),
+    pytest.param("retention-days: 1", "retention-days: 3", id="kept-longer"),
+    pytest.param("          retention-days: 1", "", id="kept-for-the-default-time"),
+])
+def test_every_other_form_of_the_unsigned_upload_is_reported(old, new):
+    assert UNSIGNED_RELEASE.count(old) == 1
+    changed = WORKFLOW.replace(UNSIGNED_RELEASE, UNSIGNED_RELEASE.replace(old, new))
+    assert changed != WORKFLOW
+    assert forbidden_uploads(changed) == ["android: unsigned-release-apk"]
+
+
+@pytest.mark.parametrize("old, new, found", [
+    pytest.param(SIGN_INPUT, SIGN_INPUT.replace(WITH_KEY, SWITCHED_ON), ["android: unsigned-apks"], id="upload-of-both-apks"),
+    pytest.param(f"    if: {WITH_KEY}\n    runs-on", f"    if: {SWITCHED_ON}\n    runs-on",
+                 ["sign: app-release", "sign: app-debug"], id="job-sign"),
+    pytest.param("        with:\n          name: app-debug", f"        if: {SWITCHED_ON}\n        with:\n          name: app-debug",
+                 ["sign: app-debug"], id="upload-in-sign"),
+])
+def test_the_switch_is_reported_anywhere_else(old, new, found):
+    assert WORKFLOW.count(old) == 1
+    assert forbidden_uploads(WORKFLOW.replace(old, new)) == found
 
 
 def test_without_the_key_everything_is_built_and_tested_and_the_run_says_so():
     steps = steps_of(workflow_jobs()["android"])
     # Nur das Ablegen und der Hinweis hängen am Schlüssel, kein Bau- oder Testschritt; der Job selbst läuft immer.
-    assert [s for s in steps if "needs.key" in s] == steps[-2:]
-    assert (value(steps[-2], "if"), value(steps[-1], "if")) == (WITH_KEY, WITHOUT_KEY)
-    assert 'run: echo "::notice::Keine APK abgelegt, Schlüssel fehlt."' in steps[-1]
+    assert [s for s in steps if "needs.key" in s] == steps[-3:]
+    assert [value(s, "if") for s in steps[-3:]] == [WITH_KEY, SWITCHED_ON, WITHOUT_KEY]
     assert value(workflow_jobs()["android"].split("\n    steps:\n", 1)[0], "if") is None
     assert any("./gradlew assembleDebug assembleRelease testDebugUnitTest" in s for s in steps)
+
+
+@pytest.mark.parametrize("switch, notice", [
+    ("false", "Keine APK abgelegt, Schlüssel fehlt."),
+    ("true", "Unsignierte Release-APK abgelegt (Schalter TS_UNSIGNED_APK), nicht installierbar ohne Signatur"),
+])
+def test_the_notice_says_whether_an_apk_was_stored(switch, notice):
+    step = steps_of(workflow_jobs()["android"])[-1]
+    # Derselbe Vergleich wie am Upload: GitHub beachtet dabei Groß- und Kleinschreibung nicht, die Shell schon.
+    assert value(step, "SWITCH") == "${{ vars.TS_UNSIGNED_APK == 'true' }}"
+    script = re.sub(r"^          ", "", step.split("run: |\n", 1)[1], flags=re.M)
+    result = subprocess.run(["bash", "-e", "-c", script], capture_output=True, encoding="utf-8", env={"SWITCH": switch})
+    assert (result.returncode, result.stdout) == (0, f"::notice::{notice}\n")
 
 
 def test_no_secret_reaches_the_log():

@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -27,6 +28,7 @@ import de.ctreitges.locuscraft.ui.library.DeletedItem
 import de.ctreitges.locuscraft.ui.library.TAP_PAUSE_MS
 import de.ctreitges.locuscraft.ui.library.UndoDelete
 import de.ctreitges.locuscraft.ui.library.Undoable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 
 /** Was auf der Karte gemeldet werden kann, in der Reihenfolge des Vorrangs (map-screen.md §2.6). */
@@ -54,9 +56,9 @@ data class NoticeConditions(
 )
 
 /**
- * Eine Meldung, solange sie zu sehen ist. Ihre Knöpfe nehmen erst [TAP_PAUSE_MS] nach dem Erscheinen Tipps an ([ready]),
- * gleich, was vorher da stand: Ein zweiter Tipp auf die alte Meldung trifft nie den Knopf der neuen. Darum bei jedem
- * Erscheinen ein neues Objekt.
+ * Eine Meldung, solange sie ansteht. Ihre Knöpfe nehmen erst [TAP_PAUSE_MS], nachdem sie zu sehen ist, Tipps an ([ready],
+ * setzt nur [MessageTouch]), gleich, was vorher da stand: Ein zweiter Tipp auf die alte Meldung oder auf den Bildschirm
+ * darüber trifft nie den Knopf der neuen. Darum bei jedem Erscheinen ein neues Objekt.
  */
 sealed class Shown {
     /** Der Vorgang, den „Rückgängig“ an dieser Meldung zurücknimmt. */
@@ -199,18 +201,7 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
 
     /** Die sichtbare Meldung; sie bleibt dasselbe Objekt, solange sich an ihr nichts ändert. */
     @Composable
-    fun shown(conditions: NoticeConditions): ShownNotice? = visible(conditions).also { Unlock(it) }
-
-    /** Die eine Stelle, an der eine Meldung antippbar wird. */
-    @Composable
-    private fun Unlock(shown: Shown?) = LaunchedEffect(shown) {
-        if (shown == null) return@LaunchedEffect
-        delay(TAP_PAUSE_MS)
-        shown.ready = true
-    }
-
-    @Composable
-    private fun visible(conditions: NoticeConditions): ShownNotice? {
+    fun shown(conditions: NoticeConditions): ShownNotice? {
         val active = active(conditions)
         // Hinweise, deren Grund weg ist, dürfen beim nächsten Mal wieder erscheinen.
         LaunchedEffect(active) { closed = closed intersect active }
@@ -248,7 +239,12 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
         MapNotice.APPROXIMATE -> stringResource(R.string.location_approximate)
     }
 
-    /** „Schließen“ oder abgelaufene Frist. */
+    /** Eine Bestätigung ohne Knopf stand lange genug da; das gilt auch, wenn sie dabei verdeckt war. */
+    fun expire(shown: ShownNotice) {
+        if (isStanding(shown)) event = null
+    }
+
+    /** „Schließen“ getippt. */
     fun close(shown: ShownNotice, conditions: NoticeConditions, effects: NoticeEffects) {
         if (!shown.ready) return
         when (shown.notice) {
@@ -305,7 +301,7 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
             expired = true
         }
         val shown = latest?.takeUnless { expired } ?: waitingDeletion()
-        return remember(shown) { shown?.let { RecentMessage(it.message.text, it.undo) } }.also { Unlock(it) }
+        return remember(shown) { shown?.let { RecentMessage(it.message.text, it.undo) } }
     }
 
     private companion object {
@@ -314,22 +310,31 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
 }
 
 /**
- * Frist für „Rückgängig“ an Gelöschtem: Erst wenn der Knopf an [shown] so lange am Stück zu sehen und anzutippen war,
- * ruft das [onOver]. [visible] = die Meldung steht unverdeckt da. Dialoge, Menüs und andere Apps nehmen dem Fenster den
- * Fokus; dann läuft die Frist nicht, danach beginnt sie von vorn.
+ * Die eine Stelle, an der eine Meldung antippbar wird und an der die Frist für Gelöschtes läuft. Antippbar heißt: Sie steht
+ * unverdeckt da ([uncovered]) und ihr Fenster hat den Fokus; Dialoge, Menüs und andere Apps nehmen ihn. Fehlt eins davon,
+ * ist kein Knopf frei. Danach ruhen die Knöpfe wieder [TAP_PAUSE_MS] lang, und erst dann beginnt die Frist von vorn.
+ * War „Rückgängig“ an Gelöschtem so lange am Stück anzutippen, ruft das [onUndoOver].
  */
 @Composable
-internal fun UndoDeadline(shown: Shown?, visible: Boolean, onOver: (Undoable) -> Unit) {
+internal fun MessageTouch(shown: Shown?, uncovered: Boolean, onUndoOver: (Undoable) -> Unit) {
     // Context7: Compose UI — WindowInfo.isWindowFocused ist beobachtbar und false, solange ein Dialog-Fenster davor liegt.
-    val undo = shown?.undo
-    val tappable = shown?.ready == true && visible && LocalWindowInfo.current.isWindowFocused
+    val touchable = uncovered && LocalWindowInfo.current.isWindowFocused
     val accessibility = LocalAccessibilityManager.current
-    LaunchedEffect(undo, tappable) {
-        if (undo !is DeletedItem || !tappable) return@LaunchedEffect
-        // Mit Vorleser länger, wie bei TsMessageBar.
-        delay(accessibility?.calculateRecommendedTimeoutMillis(SUCCESS_MESSAGE_MS, containsIcons = true, containsText = true, containsControls = true)
-            ?: SUCCESS_MESSAGE_MS)
-        onOver(undo)
+    val undoOver by rememberUpdatedState(onUndoOver)
+    LaunchedEffect(shown, touchable) {
+        if (shown == null || !touchable) return@LaunchedEffect
+        try {
+            delay(TAP_PAUSE_MS)
+            shown.ready = true
+            val deleted = shown.undo as? DeletedItem ?: awaitCancellation()
+            // Mit Vorleser länger, wie bei TsMessageBar.
+            delay(accessibility?.calculateRecommendedTimeoutMillis(SUCCESS_MESSAGE_MS, containsIcons = true, containsText = true, containsControls = true)
+                ?: SUCCESS_MESSAGE_MS)
+            undoOver(deleted)
+            awaitCancellation()
+        } finally {
+            shown.ready = false
+        }
     }
 }
 

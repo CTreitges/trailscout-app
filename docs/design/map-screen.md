@@ -110,6 +110,7 @@ Damit sind Menü und Notfall beim Planen, Ziel und Messen mit zwei Tipps erreich
 ### 2.5 Zustand × Funktion
 
 Karte = sichtbare Kartenhöhe in dp bei Schrift 100 % / 200 %, nichts aufgeklappt. „→ aufgeklappt“ heißt: Zeile antippen, dann der Knopf. „–“ heißt: Die Funktion gibt es gerade nicht.
+Die 200-%-Werte bei Planen, Ziel und Messen sind in der App gemessen in CI-Lauf 51060793781 (22.12.2026). „(Entwurf)“ heißt: Der 200-%-Wert ist ein Entwurf, noch nicht gemessen.
 
 | Arbeit | Läuft | Karte | Pause/Weiter | Stopp | Navigation beenden | Menü | Notfall |
 |---|---|---|---|---|---|---|---|
@@ -119,47 +120,48 @@ Karte = sichtbare Kartenhöhe in dp bei Schrift 100 % / 200 %, nichts aufgeklapp
 | Karte | Navigieren | 644 / 607 | – | – | Restzeile → aufgeklappt | Leiste Mitte | Menü, Kopf |
 | Karte | Navigieren + Aufzeichnen | 644 / 607 | Pause: Platz links → aufgeklappt | Platz links → aufgeklappt | Restzeile → aufgeklappt | Leiste Mitte | Menü, Kopf |
 | Karte | Navigieren + Pausiert | 644 / 607 | Weiter: Platz links → aufgeklappt | Platz links → aufgeklappt | Restzeile → aufgeklappt | Leiste Mitte | Menü, Kopf |
-| Planen | nichts | 715 / 674 | – | – | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen | Aufzeichnen | 659 / 618 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen | Pausiert | 659 / 618 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen | Navigieren | 588 / 522 | – | – | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen | Navigieren + Aufzeichnen | 588 / 490 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen | Navigieren + Pausiert | 588 / 490 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen, Punkt gewählt | nichts | 715 / 674 | – | – | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen, Punkt gewählt | Aufzeichnen | 659 / 618 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen, Punkt gewählt | Pausiert | 659 / 618 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen, Punkt gewählt | Navigieren | 588 / 522 | – | – | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen, Punkt gewählt | Navigieren + Aufzeichnen | 588 / 490 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Planen, Punkt gewählt | Navigieren + Pausiert | 588 / 490 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
-| Ziel | nichts | 706 / 664 | – | – | – | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
-| Ziel | Aufzeichnen | 650 / 608 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
-| Ziel | Pausiert | 650 / 608 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
-| Ziel | Navigieren | 579 / 512 | – | – | Laufzeile → aufgeklappt | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
-| Ziel | Navigieren + Aufzeichnen | 579 / 480 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
-| Ziel | Navigieren + Pausiert | 579 / 480 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
+| Planen | nichts | 715 / 668 | – | – | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen | Aufzeichnen | 659 / 612 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen | Pausiert | 659 / 577 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen | Navigieren | 588 / 516 | – | – | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen | Navigieren + Aufzeichnen | 588 / 481 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen | Navigieren + Pausiert | 588 / 481 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen, Punkt gewählt | nichts | 715 / 674 (Entwurf) | – | – | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen, Punkt gewählt | Aufzeichnen | 659 / 618 (Entwurf) | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen, Punkt gewählt | Pausiert | 659 / 618 (Entwurf) | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen, Punkt gewählt | Navigieren | 588 / 522 (Entwurf) | – | – | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen, Punkt gewählt | Navigieren + Aufzeichnen | 588 / 490 (Entwurf) | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Planen, Punkt gewählt | Navigieren + Pausiert | 588 / 490 (Entwurf) | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Planzeile → Fußreihe | Planzeile → Fußreihe |
+| Ziel | nichts | 706 / 623 | – | – | – | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
+| Ziel | Aufzeichnen | 650 / 567 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
+| Ziel | Pausiert | 650 / 532 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
+| Ziel | Navigieren | 579 / 471 | – | – | Laufzeile → aufgeklappt | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
+| Ziel | Navigieren + Aufzeichnen | 579 / 436 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
+| Ziel | Navigieren + Pausiert | 579 / 436 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | „Mehr“ → Fußreihe | „Mehr“ → Fußreihe |
 | Messen | nichts | 715 / 703 | – | – | – | Messzeile → Fußreihe | Messzeile → Fußreihe |
 | Messen | Aufzeichnen | 659 / 647 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Messzeile → Fußreihe | Messzeile → Fußreihe |
-| Messen | Pausiert | 659 / 647 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Messzeile → Fußreihe | Messzeile → Fußreihe |
+| Messen | Pausiert | 659 / 612 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Messzeile → Fußreihe | Messzeile → Fußreihe |
 | Messen | Navigieren | 588 / 551 | – | – | Laufzeile → aufgeklappt | Messzeile → Fußreihe | Messzeile → Fußreihe |
-| Messen | Navigieren + Aufzeichnen | 588 / 519 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Messzeile → Fußreihe | Messzeile → Fußreihe |
-| Messen | Navigieren + Pausiert | 588 / 519 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Messzeile → Fußreihe | Messzeile → Fußreihe |
-| Punkt auf der Karte | nichts | 715 / 703 | – | – | – | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
-| Punkt auf der Karte | Aufzeichnen | 659 / 647 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
-| Punkt auf der Karte | Pausiert | 659 / 647 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
-| Punkt auf der Karte | Navigieren | 588 / 551 | – | – | Laufzeile → aufgeklappt | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
-| Punkt auf der Karte | Navigieren + Aufzeichnen | 588 / 519 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
-| Punkt auf der Karte | Navigieren + Pausiert | 588 / 519 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
+| Messen | Navigieren + Aufzeichnen | 588 / 516 | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Messzeile → Fußreihe | Messzeile → Fußreihe |
+| Messen | Navigieren + Pausiert | 588 / 516 | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Messzeile → Fußreihe | Messzeile → Fußreihe |
+| Punkt auf der Karte | nichts | 715 / 703 (Entwurf) | – | – | – | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
+| Punkt auf der Karte | Aufzeichnen | 659 / 647 (Entwurf) | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
+| Punkt auf der Karte | Pausiert | 659 / 647 (Entwurf) | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | – | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
+| Punkt auf der Karte | Navigieren | 588 / 551 (Entwurf) | – | – | Laufzeile → aufgeklappt | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
+| Punkt auf der Karte | Navigieren + Aufzeichnen | 588 / 519 (Entwurf) | Pause: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
+| Punkt auf der Karte | Navigieren + Pausiert | 588 / 519 (Entwurf) | Weiter: Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Laufzeile → aufgeklappt | Arbeitszeile → Fußreihe | Arbeitszeile → Fußreihe |
 
 - Die Dauer der Aufnahme ist in jeder Zeile mit laufender oder pausierter Aufzeichnung ohne Tipp zu sehen: bei Karte im linken Platz, sonst in der Laufzeile. Ebenso die Strecke, außer bei „Pausiert“ im linken Platz und bei „Navigieren + Pausiert“ in der Laufzeile; dann steht sie aufgeklappt an der Stelle des Tempos.
-- Navigieren + Aufzeichnen lässt in jeder Arbeit mindestens 579 dp Karte (Soll 560). Bei 200 % sind es mindestens 480.
+- Navigieren + Aufzeichnen lässt in jeder Arbeit mindestens 579 dp Karte (Soll 560). Bei 200 % sind es mindestens 436 (Ziel).
 - Mehrzeilige Meldung in der Planzeile (Daten fehlen) mit Navigieren + Aufzeichnen: 588 / 453. Je weiterer Zeile 22 (100 %) bis 37 dp (200 %) weniger.
 - Passt die Laufzeile bei großer Schrift nicht in eine Zeile, stehen Aufnahme und Navigation untereinander, Zahl und Wort nie getrennt.
+- „Pausiert“ ohne Navigation lässt bei 200 % 35 dp weniger Karte als „Aufzeichnen“: Neben Symbol und Wort „Pausiert“ bricht „0:12:34 · 1,20 km“ in 2 Zeilen um. Am Ziel stehen dazu die Koordinaten in 2 Zeilen. Pausiert: gerechnet, Beleg im APK-Lauf (Nummer folgt).
 
 ### 2.6 Meldungen
 
 Baustein ist `TsMessageBar` (ux-spec §6) mit seinen Regeln: Symbol, Text, „Schließen“, höchstens eine Aktion. Ein Erfolg ohne Aktion verschwindet nach 10 Sekunden, alles andere bleibt bis „Schließen“, bis zur Aktion oder bis zur nächsten Meldung.
 Lage in jedem Zustand gleich: links 12, rechts 80 (neben dem Folgen-Knopf), 56 über der Leiste (mit MapLibre-Karte 80, dort sitzen Logo und (i)); ist etwas aufgeklappt, 8 darüber. Höhe 88 bei 100 %, bis 149 bei 200 %. Längere Meldungen wachsen, bis über ihnen 240 dp Karte frei sind, danach rollen sie; mindestens 160 dp bekommen sie immer, Aufgeklapptes macht dafür Platz. Quer liegen sie höchstens bis unter die Statusleiste. Es steht nur eine Meldung da, die neue ersetzt die alte.
-Jede Meldung ist sofort zu sehen, ihre Knöpfe nehmen aber erst nach 1 Sekunde einen Tipp an, gleich, was vorher da stand. So trifft ein zweiter Tipp auf „Schließen“ nie „Rückgängig“ der nächsten. Die 10 Sekunden für Gelöschtes zählen erst danach.
+Die Knöpfe einer Meldung nehmen erst einen Tipp an, wenn sie 1 Sekunde lang unverdeckt zu sehen war und ihr Fenster den Fokus hatte. Geht ein Bildschirm, Dialog oder Menü darüber auf oder ist eine andere App vorn, ist kein Knopf frei; danach läuft die Sekunde neu. So trifft ein zweiter Tipp nie „Rückgängig“, weder nach „Schließen“ an der vorigen Meldung noch nach dem Knopf, der den Bildschirm darüber schließt. Die 10 Sekunden für Gelöschtes zählen erst ab da und beginnen nach jeder Verdeckung von vorn. Karte und Bibliothek nutzen dieselbe Regel (`MessageTouch`).
 
 | Meldung | Art | Aktion | Endet |
 |---|---|---|---|

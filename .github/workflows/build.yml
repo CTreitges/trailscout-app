@@ -203,6 +203,8 @@ jobs:
           git status --porcelain -- app/schemas | tee schema-diff.txt
           test ! -s schema-diff.txt
       # Artefakte kann im öffentlichen Repo jeder angemeldete Nutzer laden: APKs nur ablegen, wenn `sign` sie braucht.
+      # Zweiter Fall: ohne Schlüssel, aber mit Schalter TS_UNSIGNED_APK (Standard aus) die Release-Fassung zum lokalen
+      # Unterschreiben. Nie die Debug-Fassung: Gradles Wegwerf-Unterschrift macht sie für Fremde installierbar.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: needs.key.outputs.present == 'true'
         with:
@@ -212,9 +214,23 @@ jobs:
             app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.key.outputs.present != 'true' && vars.TS_UNSIGNED_APK == 'true'
+        with:
+          name: unsigned-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 1
       - name: Hinweis ohne Schlüssel
         if: needs.key.outputs.present != 'true'
-        run: echo "::notice::Keine APK abgelegt, Schlüssel fehlt."
+        env:
+          SWITCH: ${{ vars.TS_UNSIGNED_APK == 'true' }}
+        run: |
+          if [ "$SWITCH" = true ]; then
+            echo "::notice::Unsignierte Release-APK abgelegt (Schalter TS_UNSIGNED_APK), nicht installierbar ohne Signatur"
+          else
+            echo "::notice::Keine APK abgelegt, Schlüssel fehlt."
+          fi
   sign:
     # Eigener Job: Nur er sieht den Schlüssel, und er führt weder Gradle noch fremde Bibliotheken aus (TS-SEC-09).
     # Erst nach allen anderen: ein roter Lauf hinterlässt keine signierte APK (TS-SEC-05).
