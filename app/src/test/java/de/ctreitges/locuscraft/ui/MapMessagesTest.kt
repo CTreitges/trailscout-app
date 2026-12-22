@@ -91,6 +91,7 @@ class MapMessagesTest {
         val all = conditions.copy(follow = follow, running = recording is RecordingUi.Active)
         LaunchedEffect(follow, fix, access) { messages.onLocationChanged(follow, fix, access) }
         val notice = messages.shown(all)
+        MessageTouch(notice, uncovered = true, onUndoOver = messages::leave)
         val target = backTarget(back)
         BackHandler(enabled = target != null) { closeTop(target!!) }
         MapScreen(
@@ -100,6 +101,7 @@ class MapMessagesTest {
                 onFollow = { tapFollow() },
                 onMessageClose = { notice?.let { messages.close(it, all, effects) } },
                 onMessageAction = { notice?.let { messages.act(it, all, effects) } },
+                onMessageTimeout = { notice?.let(messages::expire) },
             ),
             insets = PaddingValues(top = 40.dp, bottom = 24.dp),
             work = work,

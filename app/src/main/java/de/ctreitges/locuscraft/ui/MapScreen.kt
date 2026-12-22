@@ -68,6 +68,8 @@ data class MapScreenActions(
     /** „Schließen“ an der Meldung oder abgelaufene Frist, und ihr zweiter Knopf. */
     val onMessageClose: () -> Unit = {},
     val onMessageAction: () -> Unit = {},
+    /** Eine Bestätigung ohne Knopf geht von selbst. */
+    val onMessageTimeout: () -> Unit = {},
     val onRecord: () -> Unit = {},
     val onPauseResume: () -> Unit = {},
     val onStop: () -> Unit = {},
@@ -270,7 +272,7 @@ private fun MapMessage(message: TsMessage, actions: MapScreenActions) {
     val scroll = key(message) { rememberScrollState() }
     Surface(shape = MaterialTheme.shapes.medium, shadowElevation = 6.dp, modifier = Modifier.testTag(MAP_MESSAGE_TAG)) {
         Column(Modifier.scrollbar(scroll).verticalScroll(scroll)) {
-            TsMessageBar(message, actions.onMessageClose, onAction = actions.onMessageAction)
+            TsMessageBar(message, actions.onMessageClose, onAction = actions.onMessageAction, onTimeout = actions.onMessageTimeout)
         }
     }
 }

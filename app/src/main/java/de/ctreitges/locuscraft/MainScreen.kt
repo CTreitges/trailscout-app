@@ -63,7 +63,7 @@ import de.ctreitges.locuscraft.ui.ProfileDialog
 import de.ctreitges.locuscraft.ui.RecordingUi
 import de.ctreitges.locuscraft.ui.RouteFromHereDialog
 import de.ctreitges.locuscraft.ui.Screen
-import de.ctreitges.locuscraft.ui.UndoDeadline
+import de.ctreitges.locuscraft.ui.MessageTouch
 import de.ctreitges.locuscraft.ui.WorkSwitchDialog
 import de.ctreitges.locuscraft.ui.actions
 import de.ctreitges.locuscraft.ui.backTarget
@@ -240,7 +240,7 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
         clearNotStarted = RecordingHub::clear,
         problem = onRecordingProblem,
     )
-    UndoDeadline(notice, visible = !overlay && !library.showsNotice) {
+    MessageTouch(notice, uncovered = !overlay && !library.showsNotice) {
         messages.leave(it)
         library.forgetUndo(it)
     }
@@ -266,6 +266,7 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
             onNeedle = { location.chooseRotation(MapRotation.onNeedle()) },
             onMessageClose = { notice?.let { messages.close(it, conditions, effects) } },
             onMessageAction = { notice?.let { messages.act(it, conditions, effects) } },
+            onMessageTimeout = { notice?.let(messages::expire) },
             onRecord = {
                 messages.recordNeedsPrecise = false
                 RecordingHub.clear()
