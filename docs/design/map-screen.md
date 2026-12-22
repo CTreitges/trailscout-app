@@ -159,7 +159,7 @@ Karte = sichtbare Kartenhöhe in dp bei Schrift 100 % / 200 %, nichts aufgeklapp
 
 Baustein ist `TsMessageBar` (ux-spec §6) mit seinen Regeln: Symbol, Text, „Schließen“, höchstens eine Aktion. Ein Erfolg ohne Aktion verschwindet nach 10 Sekunden, alles andere bleibt bis „Schließen“, bis zur Aktion oder bis zur nächsten Meldung.
 Lage in jedem Zustand gleich: links 12, rechts 80 (neben dem Folgen-Knopf), 56 über der Leiste (mit MapLibre-Karte 80, dort sitzen Logo und (i)); ist etwas aufgeklappt, 8 darüber. Höhe 88 bei 100 %, bis 149 bei 200 %. Längere Meldungen wachsen, bis über ihnen 240 dp Karte frei sind, danach rollen sie; mindestens 160 dp bekommen sie immer, Aufgeklapptes macht dafür Platz. Quer liegen sie höchstens bis unter die Statusleiste. Es steht nur eine Meldung da, die neue ersetzt die alte.
-Jede Meldung ist sofort zu sehen, ihre Knöpfe nehmen aber erst nach 1 Sekunde einen Tipp an, gleich, was vorher da stand. So trifft ein zweiter Tipp auf „Schließen“ nie „Rückgängig“ der nächsten. Die 10 Sekunden für Gelöschtes zählen erst danach.
+Die Knöpfe einer Meldung nehmen erst einen Tipp an, wenn sie 1 Sekunde lang unverdeckt zu sehen war und ihr Fenster den Fokus hatte. Geht ein Bildschirm, Dialog oder Menü darüber auf oder ist eine andere App vorn, ist kein Knopf frei; danach läuft die Sekunde neu. So trifft ein zweiter Tipp nie „Rückgängig“, weder nach „Schließen“ an der vorigen Meldung noch nach dem Knopf, der den Bildschirm darüber schließt. Die 10 Sekunden für Gelöschtes zählen erst ab da und beginnen nach jeder Verdeckung von vorn. Karte und Bibliothek nutzen dieselbe Regel (`MessageTouch`).
 
 | Meldung | Art | Aktion | Endet |
 |---|---|---|---|

@@ -24,15 +24,26 @@ internal fun ComposeContentTestRule.show(fontScale: Float, content: @Composable 
 
 internal val isHeading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 
-/** Text ganz lesbar: nichts gekürzt, nichts über den Rand, kein Wort mitten im Wort umgebrochen. */
+/**
+ * Text ganz lesbar: nichts gekürzt, nichts über den Rand, kein Wort mitten im Wort umgebrochen.
+ *
+ * Nicht über `hasVisualOverflow`: Die Semantik-Aktion legt den Text mit dem ganzen verfügbaren Platz neu an, `size` stammt aber vom
+ * Bildschirm. Jeder Text, der schmaler ist als sein Platz, gälte damit als zu breit (foundation 1.13.0,
+ * `ParagraphLayoutCache.slowCreateTextLayoutResultOrNull`). Darum zählt die Breite der Zeilen. Gegenprobe: [ReadableCheckTest].
+ */
 internal fun SemanticsNodeInteraction.assertFullyReadable() {
     val results = mutableListOf<TextLayoutResult>()
     performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
     val layout = results.single()
     val text = layout.layoutInput.text.text
-    assertFalse("„$text“ läuft über", layout.hasVisualOverflow)
-    for (line in 0 until layout.lineCount - 1) {
+    assertFalse("„$text“ läuft über", layout.didOverflowHeight)
+    for (line in 0 until layout.lineCount) {
         assertFalse("„$text“ gekürzt", layout.isLineEllipsized(line))
+        // Beide Maße sind nie kleiner als die sichtbare Zeile: rechts − links ist bei zentriertem Text auf ganze Pixel nach außen
+        // gerundet, `getLineWidth` zählt Leerzeichen am Zeilenende mit. Das kleinere ist genau genug, ganz ohne Toleranz.
+        val width = minOf(layout.getLineRight(line) - layout.getLineLeft(line), layout.multiParagraph.getLineWidth(line))
+        assertTrue("„$text“ läuft über: Zeile ${line + 1} ist $width breit, Platz ${layout.size.width}", width <= layout.size.width)
+        if (line == layout.lineCount - 1) break
         val end = layout.getLineEnd(line)
         assertTrue("„$text“ im Wort getrennt an Stelle $end", text[end - 1].isWhitespace() || text[end - 1] == '-' || text[end].isWhitespace())
     }

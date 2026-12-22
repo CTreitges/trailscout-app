@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
@@ -28,6 +29,7 @@ import de.ctreitges.locuscraft.library.TrackActivity
 import de.ctreitges.locuscraft.recording.RecordingRules
 import de.ctreitges.locuscraft.recording.SaveForm
 import de.ctreitges.locuscraft.ui.components.TsFormScaffold
+import de.ctreitges.locuscraft.ui.theme.TsDimens
 
 /**
  * Angaben zu einem Track: Name, Beschreibung, Aktivität, Ordner. Gemeinsames Formular für „Track bearbeiten“ (auch
@@ -120,12 +122,13 @@ internal fun FolderSuggestions(folders: List<String>, selected: String, onPick: 
     }
 }
 
-/** Große Auswahl-Chip; [icon] (Material Symbol) steht dekorativ vor dem Text. */
+/** Große Auswahl-Chip, bei jeder Schriftgröße mindestens 48 dp hoch; [icon] (Material Symbol) steht dekorativ vor dem Text. */
 @Composable
 internal fun BigChip(label: String, selected: Boolean, @DrawableRes icon: Int? = null, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,
+        modifier = Modifier.heightIn(min = TsDimens.minTouch),
         label = { Text(label, fontSize = 18.sp, modifier = Modifier.padding(vertical = 10.dp)) },
         leadingIcon = icon?.let { { Icon(painterResource(it), contentDescription = null, modifier = Modifier.size(20.dp)) } },
     )
