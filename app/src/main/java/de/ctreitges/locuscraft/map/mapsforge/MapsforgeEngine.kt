@@ -2,6 +2,7 @@ package de.ctreitges.locuscraft.map.mapsforge
 
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -25,13 +26,14 @@ import de.ctreitges.locuscraft.map.MapZoom
 import de.ctreitges.locuscraft.map.ScaleReporter
 import de.ctreitges.locuscraft.share.GeoBox
 import de.ctreitges.locuscraft.track.GeoPoint
+import org.mapsforge.core.graphics.Canvas
+import org.mapsforge.core.model.Dimension
 import org.mapsforge.core.model.LatLong
 import org.mapsforge.core.model.Rotation
 import org.mapsforge.core.util.MercatorProjection
 import org.mapsforge.map.android.graphics.AndroidGraphicFactory
 import org.mapsforge.map.android.util.AndroidUtil
 import org.mapsforge.map.datastore.MultiMapDataStore
-import org.mapsforge.map.layer.cache.TileCache
 import org.mapsforge.map.reader.MapFile
 import org.mapsforge.map.view.InputListener
 import java.io.File
@@ -61,8 +63,6 @@ class MapsforgeEngine(
 ) : MapEngine {
     private val mapView: GestureMapView
     private var renderer: SafeTileLayer? = null
-    private var store: MultiMapDataStore? = null
-    private var cache: TileCache? = null
     private var tapListener: MapTapListener? = null
     private val frameTimer = FrameTimer()
     private var styleFailureShown = false
@@ -147,18 +147,18 @@ class MapsforgeEngine(
                 Log.w(TAG, "Teil nicht lesbar: ${file.name}", e)
             }
         }
-        val id = MapsforgeTheme.cacheId(oam)
+        // Ein Ordner je Karte: Beim Drehen räumt die alte noch auf, während die neue schon Kacheln ablegt.
+        val id = "${MapsforgeTheme.cacheId(oam)}-${System.nanoTime()}"
         removeOtherCaches(id)
         val newCache = AndroidUtil.createTileCache(
             activity, activity.cacheDir, id, mapView.model.displayModel.tileSize, 1f, mapView.model.frameBufferModel.overdrawFactor, false,
         )
         val layer = SafeTileLayer(
             newCache, newStore, viewPosition, AndroidGraphicFactory.INSTANCE, MapsforgeTheme.of(oam.theme, oam.look),
-            hills = MapsforgeTheme.hills(oam.look, AndroidGraphicFactory.INSTANCE), onThemeError = ::onThemeError, onMemoryError = ::onMemoryError,
+            hills = MapsforgeTheme.hills(oam.look, AndroidGraphicFactory.INSTANCE), prepareCanvas = ::drawPixelByPixel,
+            onThemeError = ::onThemeError, onMemoryError = ::onMemoryError,
         )
         mapView.layerManager.layers.add(1, layer) // über dem Messbeginn, unter den eigenen Ebenen und der Tipp-Ebene
-        store = newStore
-        cache = newCache
         renderer = layer
         Log.i(TAG, "Karte: ${oam.files.joinToString { it.name }}, Stil ${oam.theme?.name ?: "eingebaut"}, ${oam.look}, Cache $id")
         // Kein asynchrones Laden wie bei MapLibre; erst nach dem Layout ist die Größe der Ansicht bekannt.
@@ -168,6 +168,16 @@ class MapsforgeEngine(
             location.attach()
             onReady()
         }
+    }
+
+    /**
+     * Kacheln Bildpunkt für Bildpunkt malen: Mapsforge verwendet alte Kachelbilder im ganzen Prozess wieder
+     * (`AndroidTileBitmap.reusableTileBitmaps`). Nach geänderter Anzeigegröße tragen sie noch die alte Dichte, und
+     * Android malte sie danach vergrößert oder verkleinert (Abnahme F25, DisplaySizeTest). Vor jedem Bild, denn
+     * `AndroidCanvas.setBitmap` setzt die Dichte der Leinwand zurück.
+     */
+    private fun drawPixelByPixel(canvas: Canvas) {
+        AndroidGraphicFactory.getCanvas(canvas).density = Bitmap.DENSITY_NONE
     }
 
     /** Speicherfehler in einem Karten-Thread: ins Log, und kurz darauf neu zeichnen (die Kachel fehlt bis dahin). */
@@ -185,17 +195,13 @@ class MapsforgeEngine(
         }
     }
 
-    /** Vorige Karte freigeben: Ebene entfernen, Kacheln und offene Dateien schließen. */
+    /** Vorige Karte freigeben: Ebene entfernen; Threads, Kacheln und offene Dateien räumt [SafeTileLayer.onDestroy] weg. */
     private fun releaseMap() {
         renderer?.let {
             mapView.layerManager.layers.remove(it)
             it.onDestroy()
         }
-        cache?.destroy()
-        store?.close()
         renderer = null
-        cache = null
-        store = null
     }
 
     /** Kachel-Caches anderer Karten oder Stile (Prozess beendet, bevor er aufräumen konnte) löschen: Platz bleibt begrenzt. */
@@ -325,8 +331,10 @@ class MapsforgeEngine(
     override fun onDestroy() {
         location.release()
         releaseMap()
+        // Mitten im Vergrößern abgebaut, zeichnete der LayerManager sonst für immer weiter und hielte die alte Activity:
+        // Er wartet auf das Ende der Fahrt, die niemand mehr beendet. Ohne Größe bekommt er kein neues Bild mehr.
+        mapView.frameBuffer.setDimension(Dimension(0, 0))
         mapView.destroyAll()
-        AndroidGraphicFactory.clearResourceMemoryCache()
     }
 
     companion object {

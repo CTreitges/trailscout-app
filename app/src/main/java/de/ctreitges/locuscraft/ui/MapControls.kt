@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
@@ -94,33 +96,43 @@ internal fun MapScaleBar(metersPerPixel: () -> Double, modifier: Modifier = Modi
 /**
  * Quellenangabe „© OpenStreetMap-Mitwirkende“: feste Größe und einzeilig, auch bei großer Systemschrift — sonst deckte
  * sie das Logo von MapLibre zu (Review PR #20). Sie muss lesbar bleiben, ist aber kein Bedientext.
+ * Mit [twoLines] stehen zwei enge Zeilen im selben Streifen (Abnahme F27).
  */
 @Composable
-internal fun MapAttribution(modifier: Modifier = Modifier, text: String = stringResource(R.string.map_attribution)) {
+internal fun MapAttribution(modifier: Modifier = Modifier, text: String = stringResource(R.string.map_attribution), twoLines: Boolean = false) {
     Text(
         text = text,
-        style = fixedMapText(),
+        style = fixedMapText(if (twoLines) 14.dp else 16.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
+        maxLines = if (twoLines) 2 else 1,
         modifier = modifier
-            .height(20.dp) // bleibt unter „Folgen“ (30 dp über der Unterkante)
+            .height(if (twoLines) 29.dp else 20.dp) // bleibt unter „Folgen“ und Maßstab (30 dp über der Unterkante), 1 dp fürs Runden
             .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.small)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .padding(horizontal = SOURCES_PADDING, vertical = if (twoLines) 0.dp else 2.dp),
     )
 }
 
+private val SOURCES_PADDING = 6.dp
+
 /**
  * Quellenangabe auf der Karte; Tippen zeigt den vollen Wortlaut (K20), dazu [fromFile], was die Kartendatei selbst nennt.
- * Die Schrift ist klein, die Trefferfläche nicht.
+ * Die Schrift ist klein, die Trefferfläche nicht. Passt der Text nicht in eine Zeile, stehen zwei ganz unten am Rand:
+ * Auf schmalen Bildschirmen fehlte sonst „OpenAndroMaps“ (Abnahme F27, MapSourcesTest).
  */
 @Composable
 internal fun MapSources(text: String, modifier: Modifier = Modifier, fromFile: String? = null) {
     var open by rememberSaveable { mutableStateOf(false) }
     val label = stringResource(R.string.shell2_sources_open)
-    Box(
+    val measurer = rememberTextMeasurer()
+    val style = fixedMapText()
+    BoxWithConstraints(
         contentAlignment = Alignment.BottomStart,
         modifier = modifier.heightIn(min = TsDimens.minTouch).clickable(onClickLabel = label, role = Role.Button) { open = true },
-    ) { MapAttribution(Modifier.padding(bottom = 5.dp), text) }
+    ) {
+        val room = constraints.maxWidth - 2 * with(LocalDensity.current) { SOURCES_PADDING.roundToPx() }
+        val twoLines = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width > room
+        MapAttribution(Modifier.padding(bottom = if (twoLines) 0.dp else 5.dp), text, twoLines)
+    }
     if (open) {
         AlertDialog(
             onDismissRequest = { open = false },
@@ -137,10 +149,10 @@ internal fun MapSources(text: String, modifier: Modifier = Modifier, fromFile: S
     }
 }
 
-/** 12 dp Schrift, 16 dp Zeile: Teil der Karte, wächst nicht mit der Systemschrift. */
+/** 12 dp Schrift, eine Zeile [line] hoch: Teil der Karte, wächst nicht mit der Systemschrift. */
 @Composable
-private fun fixedMapText(): TextStyle = with(LocalDensity.current) {
-    MaterialTheme.typography.labelMedium.copy(fontSize = 12.dp.toSp(), lineHeight = 16.dp.toSp())
+private fun fixedMapText(line: Dp = 16.dp): TextStyle = with(LocalDensity.current) {
+    MaterialTheme.typography.labelMedium.copy(fontSize = 12.dp.toSp(), lineHeight = line.toSp())
 }
 
 /** Dunkler Verlauf hinter der Statusleiste, damit deren weiße Symbole auf heller Karte lesbar bleiben. */

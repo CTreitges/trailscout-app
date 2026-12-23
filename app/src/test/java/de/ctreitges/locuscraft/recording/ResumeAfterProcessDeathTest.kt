@@ -34,6 +34,41 @@ class ResumeAfterProcessDeathTest {
     @After
     fun cleanup() {
         context.deleteDatabase(name)
+        context.deleteDatabase(KILLED)
+    }
+
+    /**
+     * Hartes Ende (Absturz der Karte, F23; Android beendet den Prozess): Niemand schließt die Datenbank. Was dann auf der
+     * Platte liegt, zeigt eine Kopie der Dateien, während sie noch offen ist — jeder Punkt muss schon darin stehen.
+     */
+    @Test
+    fun recordingSurvivesAKilledProcessUpToTheLastPoint() = runTest {
+        val running = AppDatabase.build(context, name)
+        val dao = running.trackDao()
+        val started = RecordingRules.start(t0, RecordingProfile.WALK, "Test")
+        val id = dao.insertTrack(started)
+        var state = RecordingRules.restore(started.copy(id = id), null)
+        for (i in 0..199) {
+            val s = sample(i * 10.0, t0 + i * 5_000L)
+            dao.insertPoint(RecordingRules.point(state, s))
+            state = state.copy(last = s)
+        }
+        for (part in listOf("", "-wal")) {
+            val file = context.getDatabasePath(name + part)
+            if (file.exists()) file.copyTo(context.getDatabasePath(KILLED + part), overwrite = true)
+        }
+        running.close()
+
+        val after = AppDatabase.build(context, KILLED)
+        val active = after.trackDao().activeTrack()!!
+        assertEquals(RestartAction.RESUME_RECORDING, RecordingRules.restartAction(active))
+        assertEquals("alle Punkte bis zum Ende", (0..199).map { t0 + it * 5_000L }, after.libraryDao().trackPoints(id).map { it.timeMillis })
+        val restored = RecordingRules.restore(active, after.trackDao().lastPoint(id))
+        val next = sample(2_000.0, t0 + 1_000_000)
+        assertTrue("zeichnet weiter auf", PointFilter.accept(restored.last, next, restored.profile))
+        after.trackDao().insertPoint(RecordingRules.point(restored, next))
+        assertEquals(201, after.libraryDao().trackPoints(id).size)
+        after.close()
     }
 
     @Test
@@ -87,5 +122,9 @@ class ResumeAfterProcessDeathTest {
         assertEquals(61_000L, saved.activeMillis)
         assertEquals(4, lib2.trackPoints(id).size)
         second.close()
+    }
+
+    private companion object {
+        const val KILLED = "killed-test.db"
     }
 }

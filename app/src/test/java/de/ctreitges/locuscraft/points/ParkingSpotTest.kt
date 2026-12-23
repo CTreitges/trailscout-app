@@ -270,4 +270,15 @@ class ParkingSpotTest {
         assertEquals("grobe Netz-Position", ParkingBlock.TOO_INEXACT, block(accuracyM = 1_500f))
         assertEquals(ParkingBlock.LOCATION_OFF, block(on = false, accuracyM = 1_500f))
     }
+
+    /** Je Zeile: Genauigkeit des Standorts, größter Abstand mit „Du stehst am Auto.“ und der nächste, bei dem wieder die Richtung dasteht. */
+    @Test
+    fun atTheCarFollowsTheAccuracyOfThePosition() {
+        for ((accuracy, last, next) in listOf(Triple(3f, 5.0, 5.1), Triple(null, 5.0, 5.1), Triple(12f, 12.0, 12.1), Triple(20f, 20.0, 20.1), Triple(50f, 20.0, 20.1))) {
+            assertTrue("$accuracy m genau, $last m weg", ParkingRules.atCar(last, accuracy))
+            assertFalse("$accuracy m genau, $next m weg", ParkingRules.atCar(next, accuracy))
+        }
+        assertTrue(ParkingRules.atCar(0.0, 50f))
+        assertFalse("zu ungenau, um da zu sein", ParkingRules.atCar(0.0, 50.1f))
+    }
 }

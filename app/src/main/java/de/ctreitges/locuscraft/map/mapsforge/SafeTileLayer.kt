@@ -45,6 +45,7 @@ internal class SafeTileLayer(
     private val theme: XmlRenderTheme,
     private val retryDelayMs: Long = RETRY_DELAY_MS,
     private val hills: HillsRenderConfig? = null,
+    private val prepareCanvas: (Canvas) -> Unit = {},
     private val onThemeError: (Throwable) -> Unit = {},
     private val onMemoryError: (OutOfMemoryError) -> Unit = {},
 ) : TileLayer<RendererJob>(tileCache, viewPosition, graphics.createMatrix(), false), Observer {
@@ -52,6 +53,7 @@ internal class SafeTileLayer(
     private var workers: MapWorkerPool? = null
     @Volatile private var themeFuture: RenderThemeFuture? = null
     private var themeFailures = 0
+    @Volatile private var closed = false
 
     @Synchronized
     override fun setDisplayModel(displayModel: DisplayModel?) {
@@ -82,20 +84,37 @@ internal class SafeTileLayer(
     }
 
     override fun onRemove() {
-        workers?.stop()
         tileCache.removeObserver(this)
         super.onRemove()
     }
 
+    /**
+     * Zeichen-Threads beenden, danach Kacheln, Stil, Kartendatei und Symbole loslassen — in einem eigenen Thread, denn
+     * `MapWorkerPool.stop` wartet bis zu 400 ms auf eine angefangene Kachel, dazu kommen bis zu 2000 Kachel-Dateien, und
+     * beim Drehen ist das hier der Haupt-Faden. Nur die Kacheln im Speicher gehen sofort: Die nächste Karte braucht ihn.
+     */
     override fun onDestroy() {
-        themeFuture?.decrementRefCount()
-        store.close()
         super.onDestroy()
+        closed = true
+        purgeMemory()
+        val release = Runnable {
+            ignoreMemoryError { workers?.stop() }
+            destroyTiles()
+            ignoreMemoryError { themeFuture?.decrementRefCount() }
+            ignoreMemoryError { store.close() }
+            ignoreMemoryError { LoadedSymbols.forget() }
+        }
+        try {
+            Thread(release, "map-teardown").start()
+        } catch (_: OutOfMemoryError) { // kein Platz für einen weiteren Thread
+            release.run()
+        }
     }
 
     /** Zeichnen im Karten-Thread (`LayerManager`), ebenfalls ohne `catch`: Dieses Bild bleibt ohne Grundkarte, die App läuft. */
     override fun draw(boundingBox: BoundingBox, zoomLevel: Byte, canvas: Canvas, topLeftPoint: Point, rotation: Rotation) {
         try {
+            prepareCanvas(canvas)
             super.draw(boundingBox, zoomLevel, canvas, topLeftPoint, rotation)
         } catch (e: OutOfMemoryError) {
             freeMemory(e)
@@ -105,9 +124,14 @@ internal class SafeTileLayer(
 
     /** Kacheln im Speicher freigeben; auf der Platte bleiben sie, darum baut sich die Karte schnell wieder auf. */
     private fun freeMemory(e: OutOfMemoryError) {
-        ignoreMemoryError { ((tileCache as? TwoLevelTileCache)?.firstLevelTileCache ?: tileCache).purge() }
+        purgeMemory()
         ignoreMemoryError { onMemoryError(e) }
     }
+
+    private fun purgeMemory() = ignoreMemoryError { ((tileCache as? TwoLevelTileCache)?.firstLevelTileCache ?: tileCache).purge() }
+
+    /** Einer nach dem anderen: Mapsforge bricht das Löschen ab, wenn eine Datei gerade in einem anderen Thread verschwindet. */
+    private fun destroyTiles() = ignoreMemoryError { synchronized(tileCache) { tileCache.destroy() } }
 
     /** Ist der Speicher ganz voll, scheitert auch das Aufräumen; der nächste Speicherfehler versucht es erneut. */
     private inline fun ignoreMemoryError(action: () -> Unit) {
@@ -126,6 +150,9 @@ internal class SafeTileLayer(
             freeMemory(e)
             pause(retryDelayMs)
             null
+        } finally {
+            // Erst nach dem Löschen fertig geworden: `put` hat den Kachel-Ordner neu angelegt, sonst bliebe er liegen.
+            if (closed) destroyTiles()
         }
     }
 

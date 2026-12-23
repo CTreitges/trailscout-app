@@ -226,7 +226,7 @@
     <string name="point_delete">Punkt löschen</string>
     <string name="point_default_name">Punkt %1$s</string>
     <string name="point_saved">Punkt gespeichert: %1$s</string>
-    <string name="point_saved_hidden">Punkt gespeichert: %1$s. Der Ordner „%2$s“ ist ausgeblendet, darum bleibt der Punkt nicht auf der Karte.</string>
+    <string name="point_saved_hidden">Punkt gespeichert: %1$s. Der Ordner „%2$s“ ist ausgeblendet, darum ist der Punkt nur vorübergehend auf der Karte.</string>
     <string name="point_deleted">Punkt gelöscht: %1$s</string>
     <string name="point_photo">Foto</string>
     <string name="point_photo_take">Foto aufnehmen</string>
@@ -1128,7 +1128,7 @@
     <string name="parking_since">Gemerkt am %1$s</string>
     <string name="parking_way">%1$s von dir aus Richtung %2$s</string>
     <string name="parking_saved">Parkplatz gemerkt. Er steht auch als Punkt in der Bibliothek.</string>
-    <string name="parking_saved_hidden">Parkplatz gemerkt. Der Ordner „%1$s“ ist ausgeblendet, darum bleibt der Punkt nicht auf der Karte.</string>
+    <string name="parking_saved_hidden">Parkplatz gemerkt. Der Ordner „%1$s“ ist ausgeblendet, darum ist der Punkt nur vorübergehend auf der Karte.</string>
     <string name="parking_save_failed">Der Parkplatz ließ sich nicht speichern. Versuche es noch einmal.</string>
     <string name="parking_collected_hint">„Auto abgeholt“ macht Platz für den nächsten Parkplatz. Der Punkt bleibt in der Bibliothek.</string>
     <string name="parking_collected_done">Erledigt. Der alte Punkt bleibt in der Bibliothek.</string>
@@ -1141,7 +1141,7 @@
     <string name="mappoint_open">Punkt auf der Karte</string>
     <string name="mappoint_place">Liegt richtig</string>
     <string name="mappoint_hint">Zieh den Ort ins Kreuz.</string>
-    <string name="mappoint_about">Nach „Liegt richtig“ gibst du dem Punkt einen Namen und tippst auf „Speichern“.</string>
+    <string name="mappoint_about">Schieb die Karte mit dem Finger, bis der Ort im Kreuz liegt. Nach „Liegt richtig“ gibst du dem Punkt einen Namen und tippst auf „Speichern“.</string>
     <string name="mappoint_needs_map">Erst eine Karte hinzufügen.</string>
 
     <!-- Fehler aus den Prüfberichten (TF-FIXES) -->
@@ -1168,7 +1168,7 @@
 
     <!-- Ausgeblendetes erkennen, vom Punkt zur Karte (TF-POINTVIS) -->
     <string name="vis_hidden">Ausgeblendet</string>
-    <string name="vis_point_folder_hidden">Dieser Ordner ist ausgeblendet. Der Punkt wird nicht auf der Karte bleiben.</string>
+    <string name="vis_point_folder_hidden">Dieser Ordner ist ausgeblendet. Der Punkt ist dann nur vorübergehend auf der Karte.</string>
     <string name="vis_shown_both">„%1$s“ und der Ordner „%2$s“ sind eingeblendet.</string>
     <string name="vis_ask_title">Einblenden?</string>
     <string name="vis_ask_item">„%1$s“ ist ausgeblendet. Beim Einblenden erscheint nur „%1$s“ auf der Karte.</string>
@@ -1200,4 +1200,7 @@
 
     <!-- Lade-Schlange „Daten für diese Gegend“ (P2-AREAQUEUE) -->
     <string name="areaqueue_busy">Es lädt gerade schon etwas anderes. Versuche es gleich noch einmal.</string>
+
+    <!-- P2-POINTFIX -->
+    <string name="pointfix_at_car">Du stehst am Auto.</string>
 </resources>
