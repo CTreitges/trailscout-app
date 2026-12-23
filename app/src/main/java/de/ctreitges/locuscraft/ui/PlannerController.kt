@@ -174,12 +174,13 @@ class PlannerController(
 
     /**
      * „Beenden“ bzw. Zurück: mit Punkten erst fragen (ungespeicherte Planung ginge verloren). [then] folgt nur, wenn
-     * wirklich beendet wird.
+     * wirklich beendet wird. Ein Teilen, das noch auf die Route wartet, entfällt: Sonst läge sein Blatt über der Frage.
      */
     fun requestClose(then: (() -> Unit)? = null) {
         afterClose = then
         if (plan.points.isEmpty()) return close()
         keepShownRoute()
+        sharing = false
         confirmClose = true
     }
 

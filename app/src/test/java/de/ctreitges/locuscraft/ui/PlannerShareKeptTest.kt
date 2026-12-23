@@ -1,5 +1,7 @@
 package de.ctreitges.locuscraft.ui
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -32,6 +34,8 @@ class PlannerShareKeptTest {
     private val tiles = WorkBench.tileDir("E5_N50")
     private var bench by mutableStateOf(WorkBench(tileDir = tiles))
     private val title get() = rule.onNodeWithText("Als welche Datei teilen?")
+    private val closeQuestion get() = rule.onNodeWithText("Geplante Route verwerfen?")
+    private lateinit var back: OnBackPressedDispatcher
 
     private fun finish() {
         rule.runOnIdle { bench.finish() }
@@ -45,7 +49,10 @@ class PlannerShareKeptTest {
 
     /** Radroute über drei Punkte, die Formatwahl steht offen; gibt ihre Linie zurück. */
     private fun chooseFormat(): List<GeoPoint> {
-        rule.show(1f) { bench.Screen() }
+        rule.show(1f) {
+            back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            bench.Screen()
+        }
         rule.runOnIdle { bench.planner.load(listOf(WorkBench.HERE, WorkBench.PLACE, GeoPoint(50.36, 6.99)), RoutingProfile.BIKE) }
         finish()
         rule.runOnIdle { bench.planner.sharing = true }
@@ -131,5 +138,43 @@ class PlannerShareKeptTest {
         finish()
         assertTrue("Route fehlt", bench.drawn.route.isNotEmpty())
         title.assertDoesNotExist()
+    }
+
+    /** Format gewählt und dann Zurück, solange die Route noch rechnet: Jetzt geht es um das Verwerfen, nicht mehr um das Teilen. */
+    private fun chooseAndGoBackWhileCalculating(): List<GeoPoint> {
+        val route = chooseFormat()
+        rotate()
+        pick("KMZ – KML gepackt")
+        rule.runOnIdle { back.onBackPressed() }
+        closeQuestion.assertExists()
+        return route
+    }
+
+    @Test
+    fun nothingIsSharedOverTheQuestionToDiscard() {
+        val route = chooseAndGoBackWhileCalculating()
+        finish()
+        assertEquals("Route fertig", route, bench.drawn.route)
+        closeQuestion.assertExists()
+        assertEquals("geteilt, während die Frage offen ist", emptyList<GeoFormat>(), bench.sharedAs)
+        pick("Weiter planen")
+        finish()
+        assertEquals("geteilt nach „Weiter planen“", emptyList<GeoFormat>(), bench.sharedAs)
+        // Wer jetzt teilen will, kann es wie immer.
+        rule.runOnIdle { bench.planner.sharing = true }
+        pick("KML – für Google Earth")
+        assertShared(route, GeoFormat.KML)
+    }
+
+    @Test
+    fun onlyTheQuestionToDiscardIsThereAfterTurningAgain() {
+        chooseAndGoBackWhileCalculating()
+        rotate()
+        closeQuestion.assertExists()
+        title.assertDoesNotExist()
+        finish()
+        closeQuestion.assertExists()
+        title.assertDoesNotExist()
+        assertEquals(emptyList<GeoFormat>(), bench.sharedAs)
     }
 }

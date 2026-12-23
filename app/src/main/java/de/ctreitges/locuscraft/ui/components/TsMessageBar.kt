@@ -153,25 +153,27 @@ private fun MessageButtons(modifier: Modifier, buttons: @Composable () -> Unit) 
  * `lineHeight` gerechnet: Bei großer Schrift behält Compose das Verhältnis zur Schriftgröße, die Zeile ist höher als `lineHeight.toPx()`.
  */
 @Composable
-internal fun oneLineOf(style: TextStyle): Modifier = OneLineElement(rememberTextMeasurer(cacheSize = 1).measure("A", style).size.height)
+internal fun oneLineOf(style: TextStyle): Modifier = leastHeight(rememberTextMeasurer(cacheSize = 1).measure("A", style).size.height)
+
+/** Meldet als kleinste Höhe höchstens [height] Pixel: Der Rest rollt. */
+internal fun leastHeight(height: Int): Modifier = LeastHeightElement(height)
 
 // Context7: Compose UI — LayoutModifierNode darf die Intrinsics unabhängig vom Messen angeben.
-private data class OneLineElement(val line: Int) : ModifierNodeElement<OneLineNode>() {
-    override fun create() = OneLineNode(line)
-    override fun update(node: OneLineNode) {
-        node.line = line
+private data class LeastHeightElement(val height: Int) : ModifierNodeElement<LeastHeightNode>() {
+    override fun create() = LeastHeightNode(height)
+    override fun update(node: LeastHeightNode) {
+        node.height = height
     }
 }
 
-/** [line] in Pixeln. */
-private class OneLineNode(var line: Int) : Modifier.Node(), LayoutModifierNode {
+private class LeastHeightNode(var height: Int) : Modifier.Node(), LayoutModifierNode {
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
         val placeable = measurable.measure(constraints)
         return layout(placeable.width, placeable.height) { placeable.place(0, 0) }
     }
 
     override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int =
-        minOf(measurable.minIntrinsicHeight(width), line)
+        minOf(measurable.minIntrinsicHeight(width), height)
 }
 
 @Composable

@@ -17,12 +17,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.MultiContentMeasurePolicy
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -30,10 +38,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.recording.LiveFormat
@@ -81,7 +91,14 @@ internal fun MapBar(
     )
 }
 
-/** Drei Plätze: Seiten gleich breit, Mitte gefüllt. [recording] ersetzt den linken Platz; ohne [left] oder [right] bleibt er leer. */
+/**
+ * Drei Plätze: Seiten gleich breit, Mitte gefüllt. [recording] ersetzt den linken Platz; ohne [left] oder [right] bleibt er leer.
+ *
+ * Die Mitte nimmt so viel Breite, wie ihr Text einzeilig braucht. Fehlt dadurch einem Wort der Seiten eine dritte Zeile, die es nicht gibt
+ * (320 dp und Schrift 200 %), bricht die Mitte zwischen ihren Wörtern um und gibt den Platz ab, solange ihr eigener Text dabei ganz zu
+ * lesen bleibt („Liegt richtig“ neben „Abbrechen“). Reicht das nicht („Abbrechen“ neben „Rückgängig“), steht sie in einer eigenen Reihe
+ * über den Seiten. Die Seiten bleiben dabei unten, wo sie waren.
+ */
 @Composable
 internal fun BarRow(
     left: BarPlace?,
@@ -92,46 +109,126 @@ internal fun BarRow(
 ) {
     val large = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
     val colors = MaterialTheme.colorScheme
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    val measurer = rememberTextMeasurer()
+    val (sideStyle, middleStyle) = slotStyle(fill = true) to slotStyle(fill = false)
+    val sideLabels = listOfNotNull(left?.label.takeIf { recording == null }, right?.label)
+    Layout(
+        contents = listOf(
+            {
+                when {
+                    recording != null -> recording(Modifier)
+                    left != null -> PlaceSlot(left, Modifier)
+                    else -> Spacer(Modifier)
+                }
+            },
+            {
+                PlaceSlot(
+                    middle,
+                    Modifier.clip(RoundedCornerShape(22.dp)).background(colors.primary),
+                    inside = Modifier.padding(horizontal = MIDDLE_EDGE),
+                    color = colors.onPrimary,
+                    fill = false,
+                )
+            },
+            { if (right != null) PlaceSlot(right, Modifier) else Spacer(Modifier) },
+        ),
         modifier = modifier.fillMaxWidth().heightIn(min = if (large) 92.dp else 80.dp).padding(vertical = 8.dp),
-    ) {
-        val side = Modifier.weight(1f)
-        when {
-            recording != null -> recording(side)
-            left != null -> PlaceSlot(left, side)
-            else -> Spacer(side)
-        }
-        PlaceSlot(
-            middle,
-            Modifier.leavingRoomFor(listOfNotNull(left?.label, right?.label), middle.label).clip(RoundedCornerShape(22.dp)).background(colors.primary),
-            inside = Modifier.padding(horizontal = MIDDLE_EDGE),
-            color = colors.onPrimary,
-            fill = false,
-        )
-        if (right != null) PlaceSlot(right, side) else Spacer(side)
-    }
+        measurePolicy = remember(measurer, sideLabels, sideStyle, middle.label, middleStyle) {
+            BarRowPolicy(measurer, sideLabels, sideStyle, middle.label, middleStyle)
+        },
+    )
 }
 
 /**
- * Die Mitte nimmt so viel Breite, wie ihr Text einzeilig braucht. Fehlt dadurch einem Wort in [sides] eine dritte Zeile, die es nicht
- * gibt (320 dp und Schrift 200 %: „Abbrechen“), bricht die Mitte zwischen ihren Wörtern um und gibt den Platz ab, solange ihr eigener
- * Text dabei ganz zu lesen bleibt.
+ * Teilt die Breite für [BarRow] auf. Fragt der Rahmen vorher nach der Höhe, gilt dieselbe Aufteilung wie beim Messen; die Vorgabe von
+ * Compose gäbe der Mitte dabei die ganze Breite und nennte eine falsche Höhe. Ohne Grenze für die Breite stehen alle Texte in einer Zeile.
  */
-@Composable
-private fun Modifier.leavingRoomFor(sides: List<String>, middle: String): Modifier {
-    val measurer = rememberTextMeasurer()
-    val (sideStyle, middleStyle) = slotStyle(fill = true) to slotStyle(fill = false)
-    fun cutOff(text: String, style: TextStyle, width: Int) =
-        measurer.measure(text, style, maxLines = SLOT_LINES, constraints = Constraints(maxWidth = width.coerceAtLeast(0))).didOverflowHeight
-    return layout { measurable, constraints ->
-        val narrow = measurable.minIntrinsicWidth(constraints.maxHeight) + MIDDLE_SPARE.roundToPx()
-        val beside = (constraints.maxWidth - measurable.maxIntrinsicWidth(constraints.maxHeight)) / 2
-        val wrap = narrow < constraints.maxWidth && sides.any { cutOff(it, sideStyle, beside) } &&
-            !cutOff(middle, middleStyle, narrow - MIDDLE_EDGE.roundToPx() * 2)
-        val place = measurable.measure(if (wrap) constraints.copy(maxWidth = narrow) else constraints)
-        layout(place.width, place.height) { place.place(0, 0) }
+// Context7: Jetpack Compose — MultiContentMeasurePolicy, min-/maxIntrinsicWidth = Breite des längsten Worts bzw. ohne Zeilenumbruch.
+private class BarRowPolicy(
+    private val measurer: TextMeasurer,
+    private val sideLabels: List<String>,
+    private val sideStyle: TextStyle,
+    private val middleLabel: String,
+    private val middleStyle: TextStyle,
+) : MultiContentMeasurePolicy {
+    override fun MeasureScope.measure(measurables: List<List<Measurable>>, constraints: Constraints): MeasureResult {
+        val parts = measurables.map { it.single() }
+        val (first, main, last) = parts
+        val width = boundedWidth(parts, constraints.maxWidth).coerceAtLeast(constraints.minWidth)
+        val free = Constraints(maxHeight = constraints.maxHeight)
+        val center = main.measure(free.copy(maxWidth = middleLimit(main, width)))
+        val ownRow = sidesCutOff(beside(width, center.width))
+        val rest = if (ownRow) width else width - center.width
+        val least = if (ownRow) leastHeight(parts, beside(width, center.width)).coerceAtMost(constraints.maxHeight) else 0
+        fun Measurable.measureSide(sideWidth: Int) = measure(free.copy(minWidth = sideWidth, maxWidth = sideWidth, minHeight = least))
+        val start = first.measureSide(rest / 2)
+        val end = last.measureSide(rest - rest / 2)
+
+        val sidesTop = if (ownRow) center.height + ROW_GAP.roundToPx() else 0
+        val sidesHeight = maxOf(start.height, end.height)
+        val total = maxOf(constraints.minHeight, if (ownRow) sidesTop + sidesHeight else maxOf(center.height, sidesHeight))
+        fun middleOf(top: Int, place: Placeable) = top + Alignment.CenterVertically.align(place.height, total - top)
+        return layout(width, total) {
+            start.placeRelative(0, middleOf(sidesTop, start))
+            if (ownRow) center.placeRelative((width - center.width) / 2, 0) else center.placeRelative(start.width, middleOf(0, center))
+            end.placeRelative(width - end.width, middleOf(sidesTop, end))
+        }
     }
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<List<IntrinsicMeasurable>>, width: Int) = height(measurables, width)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<List<IntrinsicMeasurable>>, width: Int) = height(measurables, width)
+
+    /** So schmal bleibt noch jedes Wort ganz: Mitte und Seiten in zwei Reihen. */
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<List<IntrinsicMeasurable>>, height: Int): Int {
+        val (first, main, last) = measurables.map { it.single() }
+        return maxOf(main.minIntrinsicWidth(height), 2 * maxOf(first.minIntrinsicWidth(height), last.minIntrinsicWidth(height)))
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<List<IntrinsicMeasurable>>, height: Int) =
+        boundedWidth(measurables.map { it.single() }, Constraints.Infinity)
+
+    /** Dieselben Schritte wie in [measure], nur ohne zu messen. */
+    private fun Density.height(measurables: List<List<IntrinsicMeasurable>>, maxWidth: Int): Int {
+        val parts = measurables.map { it.single() }
+        val (first, main, last) = parts
+        val width = boundedWidth(parts, maxWidth)
+        val limit = middleLimit(main, width)
+        val center = minOf(main.maxIntrinsicWidth(Constraints.Infinity), limit)
+        val centerHeight = main.minIntrinsicHeight(limit)
+        val ownRow = sidesCutOff(beside(width, center))
+        val rest = if (ownRow) width else width - center
+        val sidesHeight = maxOf(first.minIntrinsicHeight(rest / 2), last.minIntrinsicHeight(rest - rest / 2))
+        if (!ownRow) return maxOf(centerHeight, sidesHeight)
+        return centerHeight + ROW_GAP.roundToPx() + maxOf(sidesHeight, leastHeight(parts, beside(width, center)))
+    }
+
+    /** [maxWidth], ohne Grenze so viel, wie die drei Plätze mit einzeiligen Texten nebeneinander brauchen. */
+    private fun boundedWidth(parts: List<IntrinsicMeasurable>, maxWidth: Int): Int {
+        if (maxWidth != Constraints.Infinity) return maxWidth
+        val (first, main, last) = parts.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        return main + 2 * maxOf(first, last)
+    }
+
+    /** So breit darf die Mitte werden: [width], oder so schmal wie ihr längstes Wort, wenn dadurch die Seiten ganz zu lesen sind. */
+    private fun Density.middleLimit(main: IntrinsicMeasurable, width: Int): Int {
+        val wide = main.maxIntrinsicWidth(Constraints.Infinity)
+        val narrow = main.minIntrinsicWidth(Constraints.Infinity) + MIDDLE_SPARE.roundToPx()
+        val wraps = narrow < wide && sidesCutOff(beside(width, wide)) && !sidesCutOff(beside(width, narrow)) &&
+            !cutOff(middleLabel, middleStyle, narrow - MIDDLE_EDGE.roundToPx() * 2)
+        return if (wraps) narrow else width
+    }
+
+    /** Auch in zwei Reihen wird kein Platz niedriger, als er neben der Mitte wäre. */
+    private fun leastHeight(parts: List<IntrinsicMeasurable>, beside: Int) =
+        maxOf(parts[0].minIntrinsicHeight(beside), parts[2].minIntrinsicHeight(beside))
+
+    private fun beside(width: Int, middle: Int) = ((width - middle) / 2).coerceAtLeast(0)
+
+    private fun sidesCutOff(sideWidth: Int) = sideLabels.any { cutOff(it, sideStyle, sideWidth) }
+
+    private fun cutOff(text: String, style: TextStyle, width: Int) =
+        measurer.measure(text, style, maxLines = SLOT_LINES, constraints = Constraints(maxWidth = width.coerceAtLeast(0))).didOverflowHeight
 }
 
 @Composable
@@ -226,6 +323,9 @@ internal const val MAP_BAR_TAG = "map_bar"
 private const val DISABLED_ALPHA = 0.38f
 private const val SLOT_LINES = 2
 private val MIDDLE_EDGE = 22.dp
+
+/** Zwischen der Mitte und den Seiten, wenn sie in zwei Reihen stehen. */
+private val ROW_GAP = 8.dp
 
 /** Compose nennt die kleinste Breite eines Textes bei manchen Dichten einen Bildpunkt zu klein (538 dpi: 246 statt 247), dann bräche „richtig“ im Wort. */
 private val MIDDLE_SPARE = 4.dp
