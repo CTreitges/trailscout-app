@@ -34,6 +34,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -184,7 +185,7 @@ class NavigationService : Service() {
                     try {
                         val e = engine ?: RoutingFiles.engine(this@NavigationService).also { engine = it }
                         val attempt = brokenRouteNotes(this@NavigationService).attempt(TileName.tilesNear(request.waypoints))
-                        attempt.finished(e.route(request.waypoints, request.profile))
+                        attempt.finished(e.route(request.waypoints, request.profile)) { !isActive }
                     } catch (e: Exception) { // Profile nicht kopierbar o. Ä.: wie „kein Weg“
                         RouteResult.Failed(e.message ?: e.toString())
                     }

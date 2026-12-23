@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.help.HelpPlace
@@ -90,11 +92,12 @@ class ChoiceOption(val label: String, val selected: Boolean?, val hint: String? 
 // Material 3 ModalBottomSheet: skipPartiallyExpanded, damit das Blatt gleich ganz offen ist.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MenuSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun MenuSheet(onDismiss: () -> Unit, maxWidth: Dp = BottomSheetDefaults.SheetMaxWidth, content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetMaxWidth = maxWidth,
         containerColor = colors.surfaceContainer,
         contentColor = colors.onSurface,
         dragHandle = { Box(Modifier.padding(top = 10.dp).size(width = 32.dp, height = 4.dp).background(colors.outline, CircleShape)) },

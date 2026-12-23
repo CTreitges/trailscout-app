@@ -42,7 +42,8 @@ class BrokenTileMessagesTest {
     @Test
     fun aShortFileOrAWrongChecksumNamesNoArea() {
         val messages = TileFixture.unnamed.values.map(::messageFor)
-        assertEquals(listOf("file of size 51356 too short, should be 102712", "top index checksum error", "sub index checksum error"), messages)
+        val expected = listOf("file of size 51356 too short, should be 102712", "top index checksum error", "sub index checksum error", "checkum error")
+        assertEquals(expected, messages)
         messages.forEach { assertEquals(it, null, TileName.fromBrokenMessage(it)) }
     }
 

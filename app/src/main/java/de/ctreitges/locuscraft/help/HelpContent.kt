@@ -100,7 +100,7 @@ fun HelpTopic.page(): HelpPage = when (this) {
         numbered = false,
         trouble = listOf(
             plain(R.string.help_legend_t1, R.string.help_maps_title),
-            plain(R.string.help_legend_t2, R.string.settings_open, R.string.set_page_maps),
+            plain(R.string.help_legend_t2, R.string.shell_menu, R.string.shell_group_map, R.string.areasheet_title),
             plain(R.string.help_legend_t3),
         ),
     )
@@ -117,7 +117,10 @@ fun HelpTopic.page(): HelpPage = when (this) {
             step(R.drawable.ic_ts_maps, R.string.help_maps_5, R.string.shell_menu, R.string.shell_group_map, R.string.shell_choose_map),
             plain(R.string.help_maps_6, R.string.set_page_maps, R.string.maps_part_delete),
         ),
-        trouble = listOf(plain(R.string.help_maps_t1), plain(R.string.help_maps_t2), plain(R.string.help_maps_t3, R.string.routing_data)),
+        trouble = listOf(
+            plain(R.string.help_maps_t1), plain(R.string.help_maps_t2),
+            plain(R.string.help_maps_t3, R.string.routing_data, R.string.shell_menu, R.string.shell_group_map, R.string.areasheet_title),
+        ),
     )
     HelpTopic.RECORDING -> HelpPage(
         title = R.string.help_rec_title,

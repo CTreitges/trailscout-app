@@ -142,7 +142,7 @@ class MapPointTest {
     }
 
     private val menuActions = MenuActions(
-        {}, {}, {}, onPlanRoute = { planFromMenu(coords, planner, here = null, noHint()) }, onRoundTrip = {}, onMeasure = {}, onWeather = {}, onRide = {}, onParking = {}, onMapPoint = mapPoint::open, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+        {}, {}, {}, onPlanRoute = { planFromMenu(coords, planner, here = null, noHint()) }, onRoundTrip = {}, onMeasure = {}, onWeather = {}, onRide = {}, onParking = {}, onMapPoint = mapPoint::open, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
     )
 
     private fun place(name: String) =

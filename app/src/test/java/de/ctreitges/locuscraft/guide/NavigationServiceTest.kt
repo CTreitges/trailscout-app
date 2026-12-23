@@ -166,28 +166,55 @@ class NavigationServiceTest {
         assertEquals(setOf("E5_N45"), brokenRouteNotes(app).broken())
     }
 
+    /** Die Führung endet, während die App noch 2 GB nach dem Schaden durchsucht: Die Prüfung läuft nicht im Haupt-Thread und hört auf. */
+    @Test
+    fun theCheckEndsWithTheGuidance() {
+        val service = leaveTheRoute(south = 50.004) {
+            File(it, "E5_N45.rd5").writeBytes(TileFixture.unnamed.getValue(TileFixture.INSIDE))
+            TileFixture.saveHuge(File(it, "E5_N50.rd5"))
+        }
+        fun checking() = Thread.getAllStackTraces().filterValues { stack -> stack.any { "TileCheck" in it.className } }.keys
+        waitUntil { checking().isNotEmpty() }
+        assertEquals("liest im Hintergrund, Log: ${navLog()}", listOf(false), checking().map { it == Looper.getMainLooper().thread })
+        val ended = System.nanoTime()
+        service.destroy()
+        waitUntil { checking().isEmpty() }
+        val ms = (System.nanoTime() - ended) / 1_000_000
+        assertTrue("liest noch $ms ms weiter", ms < 1_000)
+        assertEquals("Vermerk", emptySet<String>(), brokenRouteNotes(app).broken())
+    }
+
     /** Führt ab [south] 2 km nach Norden, kommt gleich vom Weg ab und wartet auf die Neuberechnung. */
     private fun recalculate(south: Double, e5n45: ByteArray, e5n50: ByteArray) {
+        leaveTheRoute(south) { for ((name, bytes) in listOf("E5_N45" to e5n45, "E5_N50" to e5n50)) File(it, "$name.rd5").writeBytes(bytes) }
+        waitUntil { navLog().any { "keine Routing-Daten" in it } }
+        assertTrue("Log: ${navLog()}", navLog().any { "keine Routing-Daten" in it })
+    }
+
+    private fun leaveTheRoute(south: Double, saveTiles: (File) -> Unit): ServiceController<NavigationService> {
         ShadowLog.clear()
         File("src/main/assets/brouter/profiles2").copyRecursively(RoutingFiles.profileDir(app), overwrite = true)
-        for ((name, bytes) in listOf("E5_N45" to e5n45, "E5_N50" to e5n50)) File(RoutingFiles.segmentDir(app), "$name.rd5").writeBytes(bytes)
+        saveTiles(RoutingFiles.segmentDir(app))
         val line = (0..20).map { GeoPoint(south + it * 0.001, 6.95) }
         val route = shortRoute.copy(
             waypoints = listOf(line.first(), line.last()),
             points = line.mapIndexed { i, p -> RoutePoint(p.lat, p.lon, null, i * 80.0) }, lengthM = 2_224, durationS = 1_600,
         )
-        begin(GuidanceTarget.FollowRoute(route))
+        val service = begin(GuidanceTarget.FollowRoute(route))
         fix(line.first())
         repeat(5) {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
             fix(GeoPoint(south + it * 1e-5, 6.9542))
         }
+        return service
+    }
+
+    private fun waitUntil(done: () -> Boolean) {
         val deadline = System.nanoTime() + 30_000_000_000
-        while (navLog().none { "keine Routing-Daten" in it } && System.nanoTime() < deadline) {
-            Thread.sleep(50)
+        while (!done() && System.nanoTime() < deadline) {
+            Thread.sleep(20)
             shadowOf(Looper.getMainLooper()).idle()
         }
-        assertTrue("Log: ${navLog()}", navLog().any { "keine Routing-Daten" in it })
     }
 
     private fun navLog(): List<String> = ShadowLog.getLogsForTag("LcNav").map { it.msg }

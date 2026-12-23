@@ -27,7 +27,7 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * Ein Gebiet ist kaputt, und die echte Engine sagt nicht, welches (zu kurz, Kopf, Verzeichnis). Vermerkt und angeboten
+ * Ein Gebiet ist kaputt, und die echte Engine sagt nicht, welches (zu kurz, Kopf, Verzeichnis, Inhalt). Vermerkt und angeboten
  * wird trotzdem genau dieses, auch wenn die Luftlinie es nie berührt: Die Engine öffnet die Nachbardatei schon beim
  * Suchen des nächsten Wegs. Die heile E5_N50 ist echt, wo es Wege braucht (in CI nie übersprungen).
  */
@@ -174,8 +174,10 @@ class UnnamedBrokenAreaTest {
     @Test
     fun aBrokenAreaElsewhereIsLeftAlone() {
         save("E5_N50", TileFixture.healthy())
-        save("E5_N45", TileFixture.unnamed.getValue("Kopf"))
-        save("E10_N45", TileFixture.unnamed.getValue("Kopf"))
-        assertOnly("E5_N45", "Route", calculator.route(north(50.008)), north(50.008))
+        for (damage in listOf("Kopf", TileFixture.INSIDE)) {
+            save("E5_N45", TileFixture.unnamed.getValue(damage))
+            save("E10_N45", TileFixture.unnamed.getValue(damage))
+            assertOnly("E5_N45", "Route, $damage", calculator.route(north(50.008)), north(50.008))
+        }
     }
 }
