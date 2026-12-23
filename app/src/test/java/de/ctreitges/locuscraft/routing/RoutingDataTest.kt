@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -26,6 +27,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.URI
+import java.nio.file.Files
 
 /** Verwaltung „Offline-Routen“: Laden, Löschen und Meldungen für den Nutzer (lokaler Testserver statt brouter.de). */
 @RunWith(AndroidJUnit4::class)
@@ -105,6 +107,22 @@ class RoutingDataTest {
         data.download("W30_N30")
         assertEquals(emptyMap<String, Long>(), data.loaded)
         assertEquals("Für dieses Gebiet gibt es keine Offline-Routen.", data.message)
+    }
+
+    /** Voller Speicher mitten im Laden: vorher stand da „Die Verbindung ist abgerissen“, und noch einmal laden half nie. */
+    @Test
+    fun fullStorageIsReportedAsStorage() {
+        assumeTrue(File("/dev/full").exists()) // meldet bei jedem Schreiben „kein Platz mehr“
+        val dir = tmp.newFolder("seg")
+        Files.createSymbolicLink(File(dir, "E5_N50.rd5.part").toPath(), File("/dev/full").toPath())
+        val data = manager(dir)
+        data.download("E5_N50")
+        assertEquals(
+            "Die Offline-Routen ließen sich nicht speichern. Prüfe, ob auf dem Handy Platz ist, und lade sie noch einmal.",
+            data.message,
+        )
+        assertEquals(emptyMap<String, Long>(), data.loaded)
+        assertEquals("halbe Datei weg", emptyList<String>(), dir.list()!!.toList())
     }
 
     @Test

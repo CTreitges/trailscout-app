@@ -84,7 +84,7 @@ class PointMover(
                 lib.updatePoint(now.at(to))
                 library.quickPoints.onEdited(id)
                 relocate(id, to)
-                if (going.formChanged) movedFrom = movedFrom ?: now.spot
+                if (going.formChanged && library.pointEdit?.point?.id == id) movedFrom = movedFrom ?: now.spot // sonst ist das Formular schon zu
             }
             if (move === going) {
                 move = null

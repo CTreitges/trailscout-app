@@ -7,6 +7,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -15,6 +16,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.URI
 import java.net.URL
+import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -196,6 +198,28 @@ class TileDownloaderTest {
         val result = downloader(dir).download("E5_N50")
         assertTrue("$result", result is TileDownload.WriteFailed)
         assertEquals(listOf("E5_N50.rd5"), dir.names())
+    }
+
+    @Test
+    fun fullStorageWhileWritingIsNotANetworkError() { // /dev/full meldet bei jedem Schreiben „kein Platz mehr“
+        assumeTrue(File("/dev/full").exists())
+        serve(ok(body))
+        val dir = tmp.newFolder("seg")
+        File(dir, "E5_N50.rd5").writeText("alte Kachel")
+        Files.createSymbolicLink(File(dir, "E5_N50.rd5.part").toPath(), File("/dev/full").toPath())
+        val result = downloader(dir).download("E5_N50")
+        assertTrue("$result", result is TileDownload.WriteFailed)
+        assertEquals("halbe Datei weg, alte Kachel noch da", listOf("E5_N50.rd5"), dir.names())
+        assertEquals("alte Kachel", File(dir, "E5_N50.rd5").readText())
+    }
+
+    @Test
+    fun tempFileThatCannotBeCreatedIsNotANetworkError() {
+        serve(ok(body))
+        val dir = tmp.newFolder("seg")
+        File(dir, "E5_N50.rd5.part/blockiert").mkdirs()
+        val result = downloader(dir).download("E5_N50")
+        assertTrue("$result", result is TileDownload.WriteFailed)
     }
 
     @Test

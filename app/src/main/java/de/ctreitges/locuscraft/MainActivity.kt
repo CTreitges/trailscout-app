@@ -252,7 +252,7 @@ class MainActivity : ComponentActivity() {
         RestoreRunner.get(this).removeLeftovers()
         library.sweepPhotos() // verwaiste Fotos (App beim offenen Punkt weggewischt) aufräumen
         listenForPointTaps()
-        location = LocationController(this, mapEngine, savedInstanceState) { camera.bounds }
+        location = LocationController(this, mapEngine, savedInstanceState, crossStands = { mapPoint.active }) { camera.bounds }
         camera = MapCamera(this, mapEngine, location)
         mapEngine.onMetersPerPixelChanged { metersPerPixel = it }
         startMap?.let { camera.open(it, savedInstanceState) }
@@ -557,12 +557,8 @@ class MainActivity : ComponentActivity() {
         refreshAccess()
     }
 
-    /**
-     * Erlaubnis neu lesen. Die erste schaltet Folgen selbst ein; steht das Fadenkreuz, bleibt die Karte trotzdem dort. Wer schon
-     * folgt, folgt weiter.
-     */
-    internal fun refreshAccess() =
-        if (location.following || !camera.loaded) location.refreshAccess() else mapPoint.holdStill(location::refreshAccess)
+    /** Erlaubnis neu lesen. Die erste schaltet Folgen selbst ein, außer das Fadenkreuz steht (entscheidet [LocationController]). */
+    internal fun refreshAccess() = location.refreshAccess()
 
     override fun onPause() {
         super.onPause()

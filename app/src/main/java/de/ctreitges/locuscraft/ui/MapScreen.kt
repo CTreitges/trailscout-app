@@ -389,7 +389,8 @@ private fun MapScreenLayout(
                 }
             }
             sizes.room = limit
-            val panelPart = measure(3, if (rolls) limit else space)
+            // Ohne Feld gleich mit der Grenze: Aus [PanelSizes.room] erführe die Leiste sie erst nach dem Bild und spränge, wenn eine Meldung kommt.
+            val panelPart = measure(3, if (rolls || finished == null) limit else space)
             val panelHeight = panelPart.height()
             sizes.finishedTooLow = finishedTooLow()
             // Wird es eng, verdeckt die Meldung Quellenangabe und Maßstab, solange sie steht.

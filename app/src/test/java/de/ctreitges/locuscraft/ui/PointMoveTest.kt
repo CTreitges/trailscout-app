@@ -393,6 +393,40 @@ class PointMoveTest {
         assertFoundPlaceCanBeSaved()
     }
 
+    /** Der zweite Tipp kommt an, bevor die Leiste neu gezeichnet ist: Er legt keinen neuen Punkt an derselben Stelle an. */
+    @Test
+    fun aSecondTapOnPlaceDoesNothing() {
+        openForm()
+        move()
+        map.drag(new)
+        val secondTap = stage.cross::place
+        bar("Liegt richtig")
+        rule.runOnIdle(secondTap)
+        assertMapOnly()
+        assertEquals(bank.copy(lat = new.lat, lon = new.lon), stored())
+        assertEquals(listOf(text(R.string.pointplace_moved, "Bank")), said)
+    }
+
+    /** Formular verworfen, während „Liegt richtig“ noch schreibt: Die alte Stelle der Bank gehört nicht an den nächsten Punkt. */
+    @Test
+    fun aDiscardedFormLeavesNoMoveForTheNextPoint() {
+        openForm()
+        type("neu geschrieben")
+        move()
+        map.drag(new)
+        val writing = slowDown()
+        bar("Liegt richtig")
+        rule.runOnIdle { stage.cross.cancel() }
+        tap("Abbrechen")
+        tap("Verwerfen")
+        writing.finish()
+        assertEquals("die Bank steht an der neuen Stelle", new, stored().spot)
+        saveFound()
+        assertFoundPlaceCanBeSaved()
+        assertEquals(listOf(text(R.string.pointplace_moved, "Bank"), text(R.string.point_saved, "Hütte")), said)
+        assertEquals("„Rückgängig“ nur für die Bank", listOf(bank.id), undoable.map { (it as MovedPoint).pointId })
+    }
+
     /** Sonst bliebe ein Kreuz ohne Punkt zurück, an dem „Liegt richtig“ nichts tut. */
     @Test
     fun noMoveBeginsWhileTheFormIsBeingSaved() {

@@ -106,6 +106,7 @@ class MapPointController(
      * Darum endet hier auch ein inzwischen eingeschaltetes Folgen.
      */
     fun place() {
+        if (!active) return // zweiter Tipp, bevor die Leiste neu gezeichnet ist
         val here = spotNow() ?: return
         glideTo(here)
         onPlace(here)
@@ -140,8 +141,8 @@ class MapPointController(
     fun tooFarAway(): Boolean = map.metersPerPixel() > 0 && (map.zoom() ?: CLOSE_ZOOM) < CLOSE_ZOOM
 
     /**
-     * Führt [block] aus, das von sich aus Folgen einschalten kann (Aufzeichnung startet, Standort erlaubt). Steht das
-     * Kreuz, bleibt die Karte danach an seiner Stelle.
+     * Führt [block] aus, das von sich aus Folgen einschalten kann (Aufzeichnung startet). Steht das Kreuz, bleibt die
+     * Karte danach an seiner Stelle.
      */
     fun holdStill(block: () -> Unit) {
         val here = if (active) spotNow() else null

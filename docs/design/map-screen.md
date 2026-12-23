@@ -253,7 +253,7 @@ Ein Punkt entsteht in drei Schritten: Stelle suchen, bestätigen, benennen. Lang
 - Der Knopf steht im Formular eines gespeicherten Punkts, solange eine Karte da ist. Das Formular macht dem Kreuz an der alten Stelle Platz, die Karte geht dafür mindestens auf Zoom 16.
 - „Liegt richtig“ ändert nur die Stelle in der Datenbank; Name, Symbol, Ordner, Notiz und Foto bleiben. Die Meldung „Punkt verschoben“ bietet „Rückgängig“. Ist der Punkt seitdem noch einmal verschoben worden, lässt „Rückgängig“ ihn stehen und sagt das.
 - Steht im Formular Ungespeichertes, kommt es nach „Liegt richtig“ mit allem Getippten zurück, sonst bleibt die Karte. Nach „Speichern“ bietet die Meldung dann noch einmal „Rückgängig“ für die Stelle.
-- „Abbrechen“ und die Zurück-Taste führen in das Formular zurück, die Stelle bleibt die alte. Übernimmt eine andere Arbeit die Karte, kommt das Formular nur zurück, wenn dort sonst etwas verloren ginge. Dasselbe gilt, wenn währenddessen ein anderes Punkt-Formular aufgehen soll, etwa mit „Punkt speichern“ an einem Suchtreffer: Steht Ungespeichertes da, geht das alte Formular vor; die Trefferliste liegt danach noch da.
+- „Abbrechen“ und die Zurück-Taste führen in das Formular zurück, die Stelle bleibt die alte. Übernimmt eine andere Arbeit die Karte, kommt das Formular nur zurück, wenn dort sonst etwas verloren ginge. Dasselbe gilt, wenn währenddessen ein anderes Punkt-Formular aufgehen soll, etwa mit „Als Punkt speichern“ an einem Suchtreffer: Steht Ungespeichertes da, geht das alte Formular vor; die Trefferliste liegt danach noch da.
 
 **Drehen, Neuaufbau, Unterbrechungen**
 - Drehen und Neuaufbau behalten Schritt, Stelle und Getipptes, auch wenn die Karte gerade gleitet.
