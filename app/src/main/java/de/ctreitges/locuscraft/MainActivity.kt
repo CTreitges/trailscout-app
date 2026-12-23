@@ -53,6 +53,7 @@ import de.ctreitges.locuscraft.map.MapTapListener
 import de.ctreitges.locuscraft.map.MapZoom
 import de.ctreitges.locuscraft.map.maplibre.MapLibreEngine
 import de.ctreitges.locuscraft.map.mapsforge.MapsforgeEngine
+import de.ctreitges.locuscraft.recording.AliveMarkFile
 import de.ctreitges.locuscraft.recording.LiveFormat
 import de.ctreitges.locuscraft.recording.RecordingHub
 import de.ctreitges.locuscraft.recording.RecordingService
@@ -525,7 +526,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 if (!precise) {
-                    dao.applyWithoutForeground(RecordingService.ACTION_RESTORE, System.currentTimeMillis())
+                    val mark = AliveMarkFile.of(this@MainActivity).read()
+                    dao.applyWithoutForeground(RecordingService.ACTION_RESTORE, System.currentTimeMillis(), mark)
                     return@launch
                 }
                 val state = dao.activeTrack()?.state
@@ -537,7 +539,7 @@ class MainActivity : ComponentActivity() {
                 throw e
             } catch (e: Exception) { // ForegroundServiceStartNotAllowedException oder Datenbankfehler
                 Log.w(TAG, "Aufzeichnung nicht fortgesetzt", e)
-                RecordingHub.resumeFailed()
+                RecordingHub.resumeFailed(AliveMarkFile.of(this@MainActivity).read())
             }
         }
     }

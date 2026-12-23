@@ -25,9 +25,11 @@ import de.ctreitges.locuscraft.library.TrackState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -51,6 +53,7 @@ class RecordingService : Service() {
     private val locations = Channel<Location>(Channel.UNLIMITED)
     private val altitudes = AltitudeConverter()
     private val dao by lazy { AppDatabase.get(this).trackDao() }
+    private val marks by lazy { AliveMarkFile.of(this) }
     private lateinit var notifications: RecordingNotification
     private var recorder: RecorderState? = null
     private var listening = false
@@ -60,6 +63,8 @@ class RecordingService : Service() {
     private var health = RecordingHealth()
     private var gap: RecordingGap? = null
     private var storageCheckedAt = 0L
+    private var markedAt: Long? = null
+    private var pulse: Job? = null
 
     // Context7: Android LocationListener — onProviderDisabled kommt auch sofort nach der Anmeldung, wenn der
     // Anbieter aus ist; nach dem Einschalten liefert dieselbe Anmeldung wieder Positionen.
@@ -85,6 +90,7 @@ class RecordingService : Service() {
                     GpsSample.addSeaLevel(location) { altitudes.addMslAltitudeToLocation(this@RecordingService, it) }
                 }
                 lock.withLock { write(GpsSample.of(location)) }
+                markAlive()
             }
         }
     }
@@ -133,8 +139,9 @@ class RecordingService : Service() {
      * Schreiben, meldet sie die Unterbrechung trotzdem: In der DB steht dann noch RECORDING, beim Öffnen geht es weiter.
      */
     private suspend fun applyWithoutForeground(action: String) {
+        val mark = marks.read()
         try {
-            val updated = dao.applyWithoutForeground(action, System.currentTimeMillis())
+            val updated = dao.applyWithoutForeground(action, System.currentTimeMillis(), mark)
             when {
                 updated == null -> if (action == ACTION_START) RecordingHub.publish(RecordingStatus(RecordingProblem.PERMISSION_MISSING))
                 RecordingRules.interruptedSince(updated) != null -> notifications.showInterrupted()
@@ -144,7 +151,8 @@ class RecordingService : Service() {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Unterbrechung nicht gespeichert", e)
-            RecordingHub.publish(RecordingStatus(if (action == ACTION_START) RecordingProblem.START_FAILED else RecordingProblem.STANDS))
+            val problem = if (action == ACTION_START) RecordingProblem.START_FAILED else RecordingProblem.STANDS
+            RecordingHub.publish(RecordingStatus(problem, mark = mark))
             notifications.showInterrupted()
         }
     }
@@ -174,15 +182,15 @@ class RecordingService : Service() {
     }
 
     /** Läuft die Aufzeichnung oder steht sie in Pause, bleibt es dabei, mit Hinweis; sonst endet der Dienst mit Meldung. */
-    private fun commandFailed(action: String) {
+    private suspend fun commandFailed(action: String) {
         if (recorder != null || pausedShown) {
             health = health.copy(command = RecordingProblem.COMMAND_FAILED)
             refresh()
             return
         }
         // Es zeichnet niemand auf: nur das melden, nichts anderes davor.
-        health = RecordingHealth(command = if (action == ACTION_START) RecordingProblem.START_FAILED else RecordingProblem.STANDS)
-        refresh()
+        val problem = if (action == ACTION_START) RecordingProblem.START_FAILED else RecordingProblem.STANDS
+        RecordingHub.publish(RecordingStatus(problem, gap, marks.read()))
         if (action != ACTION_START) notifications.showInterrupted()
         close()
     }
@@ -220,7 +228,7 @@ class RecordingService : Service() {
     }
 
     private suspend fun end(action: String, active: TrackEntity, now: Long): TrackEntity =
-        RecordingRules.end(action, active, recordingHere = recorder?.trackId == active.id, dao.lastPoint(active.id)?.timeMillis, now)
+        RecordingRules.end(action, active, recordingHere = recorder?.trackId == active.id, dao.lastPoint(active.id)?.timeMillis, now, marks.read())
 
     /**
      * Nach Neustart oder erneutem Öffnen der App: dort weitermachen, wo die Datenbank steht. Zeichnet dieser Dienst
@@ -236,7 +244,7 @@ class RecordingService : Service() {
     }
 
     private suspend fun reopen(stored: TrackEntity): TrackEntity {
-        val reopened = RecordingRules.reopen(stored, dao.lastPoint(stored.id)?.timeMillis, System.currentTimeMillis())
+        val reopened = RecordingRules.reopen(stored, dao.lastPoint(stored.id)?.timeMillis, System.currentTimeMillis(), marks.read())
         if (reopened.track != stored) dao.updateTrack(reopened.track)
         reopened.gap?.let { gap = it }
         return reopened.track
@@ -251,6 +259,24 @@ class RecordingService : Service() {
         health = RecordingHealth(storageLow = storageLow())
         startListening()
         refresh()
+        // Ohne Empfang (Hütte) kommen keine Positionen, dann gibt dieser Takt den Merker. delay weckt das Handy nicht.
+        pulse?.cancel()
+        pulse = scope.launch {
+            while (current != null) {
+                markAlive()
+                delay(ALIVE_STEP_MS)
+            }
+        }
+    }
+
+    /** Merkt sich höchstens alle [ALIVE_STEP_MS], dass dieser Dienst gerade aufzeichnet ([AliveMark]). */
+    private suspend fun markAlive() {
+        val track = current ?: return
+        val resumedAt = track.resumedAtMillis ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (markedAt?.let { now - it < ALIVE_STEP_MS } == true) return
+        markedAt = now
+        marks.write(AliveMark(track.id, resumedAt, System.currentTimeMillis()))
     }
 
     /** Stand an Karte ([RecordingHub]) und Benachrichtigung geben. */
@@ -381,6 +407,7 @@ class RecordingService : Service() {
         private const val TAG = "RecordingService"
         private const val UPDATE_INTERVAL_MS = 1_000L
         private const val STORAGE_CHECK_MS = 60_000L
+        private const val ALIVE_STEP_MS = 30_000L
         const val ACTION_START = "de.ctreitges.locuscraft.recording.START"
         const val ACTION_PAUSE = "de.ctreitges.locuscraft.recording.PAUSE"
         const val ACTION_RESUME = "de.ctreitges.locuscraft.recording.RESUME"

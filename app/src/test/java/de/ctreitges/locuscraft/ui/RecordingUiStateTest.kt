@@ -1,6 +1,7 @@
 package de.ctreitges.locuscraft.ui
 
 import de.ctreitges.locuscraft.library.TrackPointEntity
+import de.ctreitges.locuscraft.recording.AliveMark
 import de.ctreitges.locuscraft.recording.RecordingProblem
 import de.ctreitges.locuscraft.recording.RecordingProfile
 import de.ctreitges.locuscraft.recording.RecordingRules
@@ -40,6 +41,15 @@ class RecordingUiStateTest {
             assertFalse(ui.waitingForGps)
             assertEquals(problem, ui.problem)
         }
+    }
+
+    /** Rast vor dem Abbruch (F19): Der Dienst lebte bis Minute 17, der letzte Punkt kam in Minute 12. */
+    @Test
+    fun standingRecordingShowsTheTimeUpToTheCrash() {
+        val status = RecordingStatus(RecordingProblem.STANDS, mark = AliveMark(7, t0, t0 + 17 * minute))
+        val ui = recordingUi(track, points, t0 + 40 * minute, status, precise = true, locationOn = true, freshFix = false) as RecordingUi.Active
+        assertEquals(17 * minute, ui.values.durationMillis)
+        assertTrue(ui.paused)
     }
 
     /** Die gezeigte Ursache ist eine andere, die Uhr steht trotzdem. */
