@@ -691,7 +691,7 @@
     <string name="help_legend_5">Hellblaue Flächen und Linien sind Wasser. Grüne Flächen sind Wald, ganz hellgrüne sind Wiesen.</string>
     <string name="help_legend_6">Du fährst Rad? Mit „%1$s“, „%2$s“, „%3$s“ zeigt die Karte Radwege statt Wanderwege.</string>
     <string name="help_legend_t1">Keine Wanderwege? Geh mit Plus näher heran. Vielleicht fehlt der Kartenstil: siehe „%1$s“.</string>
-    <string name="help_legend_t2">Keine hellen und dunklen Hänge? Dafür braucht die App Höhendaten. Du lädst sie in den „%1$s“ unter „%2$s“.</string>
+    <string name="help_legend_t2">Keine hellen und dunklen Hänge? Dafür braucht die App Höhendaten. Du lädst sie unter „%1$s“, „%2$s“, „%3$s“.</string>
     <string name="help_legend_t3">Andere Farben? Jede Karte sieht etwas anders aus. Diese Seite passt zu OpenAndroMaps mit dem Kartenstil Elevate.</string>
 
     <string name="help_maps_title">Karten holen und löschen</string>
@@ -703,7 +703,7 @@
     <string name="help_maps_6">Karte löschen: Tippe unter „%1$s“ bei der Karte auf „%2$s“. Das schafft Platz auf dem Handy.</string>
     <string name="help_maps_t1">Zu wenig Platz? Eine große Karte braucht mehrere Gigabyte. Lösche alte Karten oder Fotos.</string>
     <string name="help_maps_t2">Die Datei ist beschädigt? Dann ist das Laden abgebrochen. Lade sie noch einmal im WLAN.</string>
-    <string name="help_maps_t3">Du kannst keine Route planen? Dafür brauchst du auch die „%1$s“ (das Wegenetz). Du lädst sie auf derselben Seite.</string>
+    <string name="help_maps_t3">Du kannst keine Route planen? Dafür brauchst du die „%1$s“ (das Wegenetz). Du lädst sie unter „%2$s“, „%3$s“, „%4$s“.</string>
 
     <string name="help_rec_title">Eine Tour aufzeichnen</string>
     <string name="help_rec_1">Tippe auf „%1$s“ und wähle „%2$s“ oder „%3$s“.</string>
@@ -1203,4 +1203,83 @@
 
     <!-- P2-POINTFIX -->
     <string name="pointfix_at_car">Du stehst am Auto.</string>
+
+    <!-- Blatt „Daten für diese Gegend“ (P2-AREASHEET) -->
+    <string name="areasheet_title">Daten für diese Gegend</string>
+    <string name="areasheet_reading">Einen Moment …</string>
+    <string name="areasheet_map_use">Zeigt Wege, Orte und Berge.</string>
+    <string name="areasheet_routing_use">Damit plant die App Wege ohne Internet.</string>
+    <string name="areasheet_elevation_use">Zeigt, wo es bergauf geht.</string>
+    <string name="areasheet_here">Ist da</string>
+    <string name="areasheet_here_since">Ist da · Stand: %1$s</string>
+    <string name="areasheet_not_chosen">Ist da, aber nicht ausgewählt</string>
+    <string name="areasheet_missing">Fehlt</string>
+    <string name="areasheet_part_missing">Ein Teil fehlt noch</string>
+    <string name="areasheet_shows_part">Zeigt nur einen Teil dieser Gegend</string>
+    <string name="areasheet_broken">Datei ist kaputt</string>
+    <string name="areasheet_unavailable">Gibt es für diese Gegend nicht</string>
+    <string name="areasheet_abroad">Diese Gegend liegt nicht in Deutschland.</string>
+    <string name="areasheet_with_size">%1$s · %2$s</string>
+    <string name="areasheet_size">etwa %1$s</string>
+    <string name="areasheet_size_range">etwa %1$s bis %2$s</string>
+    <string name="areasheet_reload_size">Neu laden: %1$s</string>
+    <string name="areasheet_loading">%1$s von %2$s</string>
+    <string name="areasheet_loading_start">%1$s geladen</string>
+    <string name="areasheet_foreign_route">Lädt schon für die Route.</string>
+    <string name="areasheet_foreign_settings">Lädt schon über „Karten und Daten“.</string>
+    <string name="areasheet_next">Kommt gleich dran</string>
+    <string name="areasheet_waits_wifi">Wartet auf WLAN</string>
+    <string name="areasheet_waits_internet">Wartet auf Internet</string>
+    <string name="areasheet_server_silent">Der Server antwortet gerade nicht. Versuche es später noch einmal.</string>
+    <string name="areasheet_server_error">Der Server hat gerade ein Problem. Versuche es später noch einmal.</string>
+    <string name="areasheet_map_gone">Diese Karte liegt nicht mehr an ihrem Platz. Hole sie im Browser.</string>
+    <string name="areasheet_interrupted">Die Verbindung ist abgerissen.</string>
+    <string name="areasheet_write_failed">Das Speichern hat nicht geklappt. Prüfe, ob auf dem Handy noch Platz ist.</string>
+    <string name="areasheet_damaged">Die Datei kam kaputt an.</string>
+    <string name="areasheet_map_part_needed">Du brauchst den Teil %1$s (%2$s).</string>
+    <string name="areasheet_map_part">Teil %1$s (%2$s)</string>
+    <string name="areasheet_map_german_edge">Zum Laden gibt es hier nur den deutschen Teil.</string>
+    <string name="areasheet_map_size">%1$s laden · braucht %2$s Platz</string>
+    <string name="areasheet_best_wifi">Am besten im WLAN.</string>
+    <string name="areasheet_part_north">Nord</string>
+    <string name="areasheet_part_mid">Mitte</string>
+    <string name="areasheet_part_south">Süd</string>
+    <string name="areasheet_reload">Neu laden</string>
+    <string name="areasheet_again">Noch einmal</string>
+    <string name="areasheet_anyway">Trotzdem laden</string>
+    <string name="areasheet_show_map">Diese Karte zeigen</string>
+    <string name="areasheet_browser">Karte im Browser holen</string>
+    <string name="areasheet_all">Alles laden</string>
+    <string name="areasheet_routes_and_elevation">Routen und Höhen laden</string>
+    <string name="areasheet_all_here">Für diese Gegend ist alles da.</string>
+    <string name="areasheet_nothing_more">Mehr gibt es für diese Gegend nicht.</string>
+    <string name="areasheet_both_here">Routen und Höhen sind da.</string>
+    <string name="areasheet_routes_here">Die Offline-Routen sind da.</string>
+    <string name="areasheet_elevation_here">Die Höhendaten sind da.</string>
+    <string name="areasheet_closing_broken">Die Karte ist kaputt. Tippe bei „Karte“ auf „%1$s“.</string>
+    <string name="areasheet_closing_part">Die Karte zeigt nur einen Teil dieser Gegend. Fehlt dir etwas, tippe bei „Karte“ auf „%1$s“.</string>
+    <string name="areasheet_closing_part_only">Die Karte zeigt nur einen Teil dieser Gegend.</string>
+    <string name="areasheet_closing_missing">Die Karte fehlt noch. Tippe bei „Karte“ auf „%1$s“.</string>
+    <string name="areasheet_closing_edge">Die Karte fehlt noch. Für den deutschen Teil tippe bei „Karte“ auf „%1$s“.</string>
+    <string name="areasheet_elsewhere">Die App lädt gerade Daten für eine andere Gegend.</string>
+    <string name="areasheet_too_large">Du siehst gerade ein sehr großes Gebiet.</string>
+    <string name="areasheet_closer">Näher heran</string>
+    <string name="areasheet_where">Wo in Deutschland willst du wandern?</string>
+    <string name="areasheet_germany_north">Im Norden</string>
+    <string name="areasheet_germany_mid">In der Mitte</string>
+    <string name="areasheet_germany_south">Im Süden</string>
+    <string name="areasheet_spoken_load">%1$s laden</string>
+    <string name="areasheet_spoken_reload">%1$s neu laden</string>
+    <string name="areasheet_spoken_loading">lädt</string>
+    <string name="areasheet_spoken_percent">lädt, %1$d Prozent</string>
+
+    <!-- Laden im Blatt „Daten für diese Gegend“ (P2-AREALOAD) -->
+    <string name="areasheet_mobile_title">Du bist nicht im WLAN.</string>
+    <string name="areasheet_mobile_text">Das Laden kann Geld kosten.</string>
+    <string name="areasheet_not_now">Jetzt nicht</string>
+    <string name="areasheet_space_title">Zu wenig Platz</string>
+    <string name="areasheet_space_text">%1$s nötig, %2$s frei. Lösche eine alte Karte oder Fotos.</string>
+    <string name="areasheet_see_maps">Karten ansehen</string>
+    <string name="areasheet_no_internet">Kein Internet. Geh ins WLAN, dann kannst du laden.</string>
+    <string name="areasheet_keep_open">Lass die App offen, bis alles geladen ist. Der Bildschirm bleibt dabei an. Schließt du dieses Blatt, geht er wieder von allein aus.</string>
 </resources>

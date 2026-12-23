@@ -43,10 +43,13 @@ interface MapEngine {
     /** Mitte, Zoom und Drehung der Ansicht; null, solange die Karte noch nicht bereit ist. */
     fun position(): MapPosition?
 
+    /** Was die Ansicht gerade zeigt, gedreht oder geneigt das umschließende Rechteck ([VisibleBox]); null, solange die Karte noch nicht bereit ist. */
+    fun visibleBox(): GeoBox?
+
     /** Ansicht sofort auf [center] setzen: Norden oben, ohne Neigung. */
     fun moveTo(center: GeoPoint, zoom: Double)
 
-    /** Ansicht sofort auf [position] setzen, mit Drehung (Wechsel des Kartenmotors übernimmt die Kamera). */
+    /** Ansicht sofort auf [position] setzen, mit Drehung (Wechsel des Kartenmotors, „Näher heran“). Neigung und Folgen bleiben. */
     fun setPosition(position: MapPosition)
 
     /** Zu einer Stelle gleiten. */

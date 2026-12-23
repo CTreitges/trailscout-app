@@ -56,7 +56,7 @@ data class QueueState(
 sealed interface StartResult {
     data object Started : StartResult
 
-    /** Es ist schon alles da. */
+    /** Es ist schon alles da; ein alter Fehler dazu ist damit erledigt. */
     data object NothingToDo : StartResult
     data object NoInternet : StartResult
 
@@ -77,8 +77,8 @@ sealed interface StartResult {
  * dasselbe Teil zu oft mit dem Netz verloren, hält sie an: Jeder Versuch lädt von vorn.
  *
  * Eine Quelle für den Netz-Stand: Solange die Schlange läuft, gilt nur, was [AreaNetwork.changes] zuletzt gemeldet hat.
- * [AreaNetwork.now] beantwortet nur den Tipp. Bei gesperrtem Netz können sich beide widersprechen; wer sie vergleicht, hält das
- * für einen Netzwechsel und lädt im Kreis.
+ * [AreaNetwork.now] beantwortet den Tipp und bremst höchstens ([beforeNextPart]). Bei gesperrtem Netz können sich beide
+ * widersprechen; wer sie vergleicht, hält das für einen Netzwechsel und lädt im Kreis.
  *
  * Alle Aufrufe vom Haupt-Thread, auf dem auch [scope] läuft.
  */
@@ -144,12 +144,15 @@ class AreaDownloads(
 
     private fun begin(before: QueueState, wanted: List<LoadPart>, anyway: Boolean): StartResult {
         val chosen = wanted.filterNot(::isHere)
-        if (chosen.isEmpty()) return StartResult.NothingToDo
+        if (chosen.isEmpty()) {
+            if (!state.value.isRunning && state.value.open.all(::isHere)) show(QueueState()) // sonst bliebe der alte Fehler stehen
+            return StartResult.NothingToDo
+        }
         val kind = network.now()
         if (kind == NetworkKind.NONE) return StartResult.NoInternet
-        val open = (before.open + chosen).distinct().sortedBy { it.kind }
+        val open = (before.open.filterNot(::isHere) + chosen).distinct().sortedBy { it.kind }
         noSpaceFor(open)?.let { return it }
-        val onMobile = before.anyNetwork + chosen
+        val onMobile = before.anyNetwork.filterNot(::isHere).toSet() + chosen
         if (kind == NetworkKind.METERED && !anyway && onMobile.size().maxBytes > ASK_FROM_BYTES) return StartResult.AskMobile(onMobile.size())
         if (!before.isRunning) losses.clear()
         return run(before.copy(open = open, anyNetwork = if (kind == NetworkKind.METERED || anyway) onMobile else before.anyNetwork), kind)
@@ -171,11 +174,16 @@ class AreaDownloads(
 
     private suspend fun work(net: StateFlow<NetworkKind>) {
         while (true) {
-            val next = step(state.value, net.value)
+            val told = net.value
+            val kind = beforeNextPart(told)
+            val next = step(state.value, kind)
             show(next)
             when (next.phase) {
-                QueuePhase.WAITS_FOR_WIFI, QueuePhase.WAITS_FOR_INTERNET ->
-                    combine(state, net) { queue, kind -> queue.open.any { queue.mayLoad(it, kind) } || queue.waiting() != next.phase }.first { it }
+                QueuePhase.WAITS_FOR_WIFI, QueuePhase.WAITS_FOR_INTERNET -> withTimeoutOrNull(if (kind == told) Long.MAX_VALUE else settleMs) {
+                    combine(state, net) { queue, now ->
+                        queue.open.any { queue.mayLoad(it, if (now == told) kind else now) } || queue.waiting() != next.phase
+                    }.first { it }
+                }
                 QueuePhase.WAITS_FOR_OTHER -> awaitFree()
                 // Belegt heißt hier: Ein eben abgebrochenes eigenes Teil ist noch nicht ganz zu Ende.
                 QueuePhase.LOADING -> if (loaders.values.all { it.owner.value == null }) load(next.part!!, net) else awaitFree()
@@ -184,6 +192,13 @@ class AreaDownloads(
             if (!state.value.isRunning) return
         }
     }
+
+    /**
+     * Nimmt Android die Anmeldung nicht an, kommt der Wechsel vom WLAN zu mobil zu spät in [AreaNetwork.changes] an; darum einmal
+     * nachfragen. Nur dieser Widerspruch zählt: Eine Sperre meldet allein [AreaNetwork.changes].
+     */
+    private fun beforeNextPart(told: NetworkKind) =
+        if (told == NetworkKind.UNMETERED && network.now() == NetworkKind.METERED) NetworkKind.METERED else told
 
     /** Was jetzt dran ist. */
     private fun step(queue: QueueState, kind: NetworkKind): QueueState {
@@ -265,8 +280,8 @@ class AreaDownloads(
     private fun show(next: QueueState) {
         val last = current.value
         if (next.open != last.open || next.anyNetwork != last.anyNetwork) planFile.write(next.open.associateWith { it in next.anyNetwork })
+        loaders.values.forEach { it.reserve(next.phase == QueuePhase.LOADING) } // zuerst: Wer „lädt“ sieht, findet die anderen schon gesperrt
         current.value = next
-        loaders.values.forEach { it.reserve(next.phase == QueuePhase.LOADING) }
     }
 
     private fun savedPlan(): QueueState {

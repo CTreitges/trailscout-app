@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.ui.theme.TsDimens
 import de.ctreitges.locuscraft.ui.theme.TsOutlinedButton
 import de.ctreitges.locuscraft.ui.theme.tsButtonColors
+import de.ctreitges.locuscraft.ui.wholeWords
 
 /** Hauptknopf eines Bildschirms (gefüllt, 64 dp, 22 sp); höchstens einer je Bildschirm. Der Text bricht um, statt gekürzt zu werden. */
 @Composable
@@ -53,12 +54,15 @@ fun TsSecondaryButton(
     ) { ButtonLabel(text, icon, MaterialTheme.typography.labelLarge) }
 }
 
-/** Anders als `IconLabel` ohne Kürzung: bei 200 % Schrift muss der ganze Text lesbar bleiben. */
+/**
+ * Anders als `IconLabel` ohne Kürzung: bei 200 % Schrift muss der ganze Text lesbar bleiben. Passt „Offline-Routen“ nicht in eine
+ * Zeile, bricht Android nur mit Silbentrennung hinter dem Strich um, sonst mitten im Wort („Offline-Rou|ten“).
+ */
 @Composable
 private fun RowScope.ButtonLabel(text: String, @DrawableRes icon: Int?, style: TextStyle) {
     if (icon != null) {
         Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(8.dp))
     }
-    Text(text, style = style, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+    Text(text, style = style.wholeWords(), textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
 }

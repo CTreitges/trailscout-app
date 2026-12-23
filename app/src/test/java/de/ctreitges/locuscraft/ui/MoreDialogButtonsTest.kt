@@ -49,6 +49,8 @@ class MoreDialogButtonsTest {
     internal val cases = listOf(
         end(R.string.panel_nav_replace_title, text(R.string.panel_nav_replace_text), R.string.panel_nav_keep, R.string.panel_nav_replace),
         end(R.string.panel_stop_title, text(R.string.panel_stop_text, "3:12:45", "14,2 km"), R.string.save_continue, R.string.panel_stop_confirm),
+        end(R.string.areasheet_mobile_title, text(R.string.areasheet_mobile_text), R.string.areasheet_not_now, R.string.areasheet_anyway),
+        confirm(R.string.areasheet_space_title, text(R.string.areasheet_space_text, "1,4 GB", "999 MB"), R.string.areasheet_see_maps, R.string.base_message_close),
         confirm(R.string.first_power_title, text(R.string.first_power_text), R.string.first_power_open, R.string.first_power_ignore, HelpPlace.FIRST_RUN),
         confirm(R.string.first_notify_title, text(R.string.first_notify_text), R.string.location_continue, R.string.first_not_now, HelpPlace.FIRST_RUN),
         confirm(R.string.parking_replace_title, text(R.string.parking_replace_text), R.string.parking_replace, R.string.parking_replace_keep),

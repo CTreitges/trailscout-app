@@ -41,18 +41,33 @@ class BrokenRouteNotesTest {
         assertEquals(TileRow(DataState.BROKEN, listOf("E5_N50"), LoadSize(182_938_623)), row())
     }
 
+    /** Jedes Gebiet zählt für sich: Das andere bleibt kaputt, auch nach einem Neustart der App. */
     @Test
-    fun theNoteEndsWhenOneFileChanges() {
+    fun onlyTheChangedFileIsFineAgain() {
         report()
         tile("E5_N45", bytes = 11)
-        assertEquals("andere Größe", emptySet<String>(), notes().broken())
+        assertEquals("andere Größe", setOf("E5_N50"), notes().broken())
+        assertEquals(DataState.BROKEN, row().state)
         report()
         tile("E5_N50", modifiedMs = 1_760_000_001_000)
-        assertEquals("andere Zeit", emptySet<String>(), notes().broken())
+        assertEquals("andere Zeit", setOf("E5_N45"), notes().broken())
         assertEquals(DataState.PRESENT, row().state)
         report()
         File(dir, "E5_N45.rd5").delete()
-        assertEquals("gelöscht", emptySet<String>(), notes().broken())
+        assertEquals("gelöscht", setOf("E5_N50"), notes().broken())
+        tile("E5_N50", bytes = 12)
+        assertEquals("beide neu", emptySet<String>(), notes().broken())
+    }
+
+    /** Eine Datei der heutigen Fassung: je Zeile ein Vermerk, je Gebiet „Name Größe Zeit“. */
+    @Test
+    fun aNoteFileFromBeforeStaysReadable() {
+        File(dir, BrokenRouteNotes.FILE_NAME).writeText("E5_N50 10 1760000000000;E5_N45 10 1760000000000\nE10_N50 9 1760000000000")
+        assertEquals(route.toSet(), notes().broken())
+        tile("E5_N45", bytes = 11)
+        assertEquals(setOf("E5_N50"), notes().broken())
+        notes().worked(setOf("E5_N50"))
+        assertEquals(emptySet<String>(), notes().broken())
     }
 
     @Test
@@ -88,7 +103,7 @@ class BrokenRouteNotesTest {
         assertEquals(setOf("E5_N50", "E5_N45", "E10_N50"), notes().broken())
         assertEquals(2, File(dir, BrokenRouteNotes.FILE_NAME).readLines().size)
         tile("E5_N45", bytes = 11)
-        assertEquals("der andere Vermerk bleibt", setOf("E10_N50"), notes().broken())
+        assertEquals("nur das geänderte Gebiet fällt weg", setOf("E5_N50", "E10_N50"), notes().broken())
     }
 
     @Test
