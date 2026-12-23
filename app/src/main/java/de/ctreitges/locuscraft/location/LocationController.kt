@@ -204,7 +204,8 @@ class LocationController(
 
     fun saveState(outState: Bundle) {
         // Wartet das erste Folgen noch auf die erste Position, gilt das als Folgen: nach dem Drehen weiter warten (Review PR #31).
-        outState.putBoolean(KEY_FOLLOWING, following || waitingForStartFix)
+        // Ebenso, solange die Karte lädt oder die Erlaubnis fehlt und der Wunsch zu folgen noch offen ist (TF-BLANKMAP).
+        outState.putBoolean(KEY_FOLLOWING, following || waitingForStartFix || followOnFirstEnable)
         outState.putString(KEY_ROTATION, rotation.name)
         outState.putBoolean(KEY_BANNER_DISMISSED, bannerDismissed)
     }

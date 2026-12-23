@@ -3,6 +3,7 @@ package de.ctreitges.locuscraft.map.mapsforge
 import android.app.Application
 import android.content.Context
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 import android.view.View
@@ -160,11 +161,12 @@ class MapsforgeEngine(
         store = newStore
         cache = newCache
         renderer = layer
-        location.attach()
         Log.i(TAG, "Karte: ${oam.files.joinToString { it.name }}, Stil ${oam.theme?.name ?: "eingebaut"}, ${oam.look}, Cache $id")
         // Kein asynchrones Laden wie bei MapLibre; erst nach dem Layout ist die Größe der Ansicht bekannt.
         mapView.post {
             onMapLoaded()
+            // Erst jetzt, wie bei MapLibre: Sonst schaltet onResume das Folgen vor der gemerkten Lage ein (MapRebuildOrderTest).
+            location.attach()
             onReady()
         }
     }
@@ -217,9 +219,9 @@ class MapsforgeEngine(
 
     override fun setPosition(position: MapPosition) {
         val center = position.center ?: return
-        viewPosition.setMapPosition(
+        viewPosition.place(
             org.mapsforge.core.model.MapPosition(LatLong(center.lat, center.lon), mfZoom(position.zoom).toDouble(), rotationOf(position.bearing)),
-            false,
+            gliding = SystemClock.uptimeMillis() < glideEnd,
         )
         // Vor dem ersten Layout ist die Breite 0: Drehpunkt wäre die Ecke, und onSizeChanged korrigiert ihn dann nicht
         // (Prüfer Runde 1). Nach dem Layout mit der Bildmitte noch einmal drehen.
@@ -229,7 +231,7 @@ class MapsforgeEngine(
     override fun easeTo(point: GeoPoint, zoom: Double, durationMs: Int) {
         // Dauer bestimmt Mapsforge selbst (Gleichstand der Funktion, nicht der Flüssigkeit — ADR 0004).
         mapView.post {
-            viewPosition.easeTo(LatLong(point.lat, point.lon), mfZoom(zoom))
+            glideTo(LatLong(point.lat, point.lon), mfZoom(zoom))
         }
     }
 
@@ -239,9 +241,17 @@ class MapsforgeEngine(
             val width = (mapView.width - 2 * paddingPx).coerceAtLeast(1)
             val height = (mapView.height - 2 * paddingPx).coerceAtLeast(1)
             val zoom = LatLongUtils.zoomForBounds(Dimension(width, height), box, mapView.model.displayModel.tileSize)
-            viewPosition.easeTo(box.centerPoint, zoom.toInt().coerceIn(viewPosition.zoomLevelMin.toInt(), viewPosition.zoomLevelMax.toInt()).toByte())
+            glideTo(box.centerPoint, zoom.toInt().coerceIn(viewPosition.zoomLevelMin.toInt(), viewPosition.zoomLevelMax.toInt()).toByte())
         }
     }
+
+    private fun glideTo(target: LatLong, zoom: Byte) {
+        glideEnd = SystemClock.uptimeMillis() + GLIDE_MS
+        viewPosition.easeTo(target, zoom)
+    }
+
+    /** Bis dahin kann die letzte Gleitbewegung noch laufen (`uptimeMillis`); Mapsforge verrät es nicht. */
+    private var glideEnd = 0L
 
     override fun zoomBy(steps: Int) = viewPosition.zoomBy(steps)
 
@@ -331,6 +341,9 @@ class MapsforgeEngine(
          * einmal zeichnen. An der Teilgrenze North/Mid mit RETURN_ALL verglichen, siehe PR #40 („Policy“).
          */
         val POLICY = MultiMapDataStore.DataPolicy.DEDUPLICATE
+
+        /** Mapsforge gleitet in 25 Schritten zu 15 ms; reichlich gerechnet für ein ausgelastetes Handy. */
+        private const val GLIDE_MS = 1_000L
         private const val MAPLIBRE_TILE_DP = 512.0
         private const val MIN_ZOOM_LEVEL: Byte = 3
     }

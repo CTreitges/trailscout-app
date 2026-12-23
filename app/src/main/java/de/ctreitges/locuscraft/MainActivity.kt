@@ -46,7 +46,6 @@ import de.ctreitges.locuscraft.map.MapEngine
 import de.ctreitges.locuscraft.map.MapKind
 import de.ctreitges.locuscraft.map.MapManager
 import de.ctreitges.locuscraft.map.MapOverlays
-import de.ctreitges.locuscraft.map.MapPosition
 import de.ctreitges.locuscraft.map.MapSource
 import de.ctreitges.locuscraft.map.MapTap
 import de.ctreitges.locuscraft.map.MapTapListener
@@ -107,7 +106,7 @@ import kotlin.math.roundToInt
  * Einstiege von außen in [AppIntents] (Todo 01a23197-02b7). Die Karte selbst zeichnet der Kartenmotor hinter
  * [MapEngine]; nur hier wird entschieden, welcher es ist: MapLibre für PMTiles, Mapsforge für OpenAndroMaps. Wechselt
  * die Kartenart, baut sich die Activity neu auf (wie beim Drehen: Zustand von Planer, Bibliothek, Folgen und Drehmodus
- * bleibt) und übergibt Mitte, Zoom und Drehung an den neuen Motor ([KEY_CAMERA]).
+ * bleibt) und übergibt Mitte, Zoom und Drehung an den neuen Motor ([MapCamera.open]).
  */
 class MainActivity : ComponentActivity() {
     internal lateinit var mapEngine: MapEngine
@@ -248,14 +247,7 @@ class MainActivity : ComponentActivity() {
         location = LocationController(this, mapEngine, savedInstanceState) { camera.bounds }
         camera = MapCamera(this, mapEngine, location)
         mapEngine.onMetersPerPixelChanged { metersPerPixel = it }
-        startMap?.let { source ->
-            // Neuaufbau nach Wechsel der Kartenart: Kamera des vorigen Motors übernehmen, dann die Sprung-Regel.
-            // Drehen: MapLibre stellt die Kamera selbst her, Mapsforge bekommt sie aus dem Bundle.
-            val savedKind = savedInstanceState?.getString(KEY_ENGINE)
-            val switched = savedKind != null && savedKind != kind.name
-            val previous = savedInstanceState?.getDoubleArray(KEY_CAMERA)?.takeIf { switched || kind == MapKind.MAPSFORGE }
-            camera.showMap(source, moveCamera = savedInstanceState == null || switched, restore = previous?.let(::cameraFrom))
-        }
+        startMap?.let { camera.open(it, savedInstanceState) }
         routing = RoutingData.get(this).apply { load() }
         planner = PlannerController(this, lifecycleScope, routing, lib::saveRoute, mapEngine.layers::showPlan, library::share) { messages.say(it) }
         planner.restoreState(savedInstanceState)
@@ -356,9 +348,6 @@ class MainActivity : ComponentActivity() {
 
     /** Kartenmotor wechseln: Neuaufbau; „Karte gewechselt: …“ übersteht ihn wie jede Meldung ([KeptMessages]). */
     private fun switchEngine() = recreate()
-
-    private fun cameraFrom(values: DoubleArray): MapPosition? =
-        if (values.size == 4) MapPosition(GeoPoint(values[0], values[1]), values[2], values[3]) else null
 
     internal fun changeSettings(new: AppSettings) {
         settings = new
@@ -576,10 +565,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         mapEngine.onSaveInstanceState(outState)
-        outState.putString(KEY_ENGINE, mapEngine.kind.name)
-        mapEngine.position()?.let { p ->
-            p.center?.let { outState.putDoubleArray(KEY_CAMERA, doubleArrayOf(it.lat, it.lon, p.zoom, p.bearing)) }
-        }
+        camera.saveState(outState)
         location.saveState(outState)
         firstRun.steps.saveState(outState)
         outState.putBoolean(KEY_PROFILE, showProfileDialog)
@@ -601,8 +587,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
-        private const val KEY_ENGINE = "map.engine"
-        private const val KEY_CAMERA = "map.camera"
         private const val KEY_PROFILE = "record.profile"
         const val LIVE_TICK_MS = 1_000L
         const val PLANNER_HIT_DP = 24 // Planerpunkt antippen: großzügiger Bereich um den Kreis (14 dp)

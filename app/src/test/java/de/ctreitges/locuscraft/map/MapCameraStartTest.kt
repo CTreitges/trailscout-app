@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import android.location.Location
 import android.location.LocationManager
+import android.os.Bundle
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
@@ -14,6 +15,7 @@ import de.ctreitges.locuscraft.location.MapLocation
 import de.ctreitges.locuscraft.track.GeoPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,6 +46,8 @@ class MapCameraStartTest {
     /** false = die Karte lädt noch (`onMapLoaded` kommt nicht). */
     private var loads = true
 
+    private var kind = MapKind.PMTILES
+
     private inline fun <reified T> fake(crossinline answer: (String, Array<Any?>) -> Any?): T =
         Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, args ->
             answer(method.name, args ?: emptyArray()) ?: if (method.returnType == Boolean::class.javaPrimitiveType) false else null
@@ -56,7 +60,7 @@ class MapCameraStartTest {
         when (name) {
             "getView" -> View(app)
             "getLocation" -> mapLocation
-            "getKind" -> MapKind.PMTILES
+            "getKind" -> kind
             "position" -> view
             "moveTo" -> { view = MapPosition(args[0] as GeoPoint, args[1] as Double); null }
             "setPosition" -> { view = args[0] as MapPosition; null }
@@ -70,6 +74,28 @@ class MapCameraStartTest {
         view = MapPosition(GeoPoint(0.0, 0.0), 0.0)
         val engine = engine()
         return MapCamera(activity, engine, LocationController(activity, engine, null) { null })
+    }
+
+    /** Neuaufbau aus [saved] auf 0°/0°, wie MainActivity; gibt zurück, was beim nächsten Beenden gesichert wird. */
+    private fun rebuild(source: MapSource, saved: Bundle?, ready: Boolean): Bundle {
+        view = MapPosition(GeoPoint(0.0, 0.0), 0.0)
+        loads = ready
+        val engine = engine()
+        val location = LocationController(activity, engine, saved) { source.bounds }
+        val camera = MapCamera(activity, engine, location)
+        camera.open(source, saved)
+        return Bundle().also { camera.saveState(it); location.saveState(it) }
+    }
+
+    /** Was MainActivity mit gezeigter Karte sichert. */
+    private fun leftAt(position: MapPosition): Bundle {
+        val engine = engine()
+        val location = LocationController(activity, engine, null) { null }
+        loads = true
+        return Bundle().also {
+            MapCamera(activity, engine, location).apply { showMap(eifel, moveCamera = false); view = position; saveState(it) }
+            location.saveState(it)
+        }
     }
 
     private fun lastKnown(point: GeoPoint) {
@@ -136,5 +162,83 @@ class MapCameraStartTest {
     fun withoutAMapNothingIsSaved() {
         coldStart().saveView()
         assertNull(LastMapView.load(app))
+    }
+
+    /**
+     * Zweimal schnell neu aufgebaut, beim ersten Mal ohne Bereitmeldung. MapLibre stellt seine Kamera sonst selbst her,
+     * sichert sie aber nicht, solange die Karte noch lädt.
+     */
+    @Test
+    fun aRebuildBeforeTheMapIsReadyHandsTheViewOn() {
+        val left = MapPosition(nuerburg, 14.0, bearing = 30.0)
+        for (each in MapKind.entries) {
+            kind = each
+            val second = rebuild(eifel, leftAt(left), ready = false)
+            val third = rebuild(eifel, second, ready = false)
+            rebuild(eifel, third, ready = true)
+            assertEquals("$each", left, view)
+        }
+    }
+
+    /** Folgen hat noch nicht begonnen, weil die Karte lädt oder die Erlaubnis fehlt: Der Wunsch bleibt. */
+    @Test
+    fun aRebuildBeforeTheMapIsReadyStillWantsToFollow() {
+        val second = rebuild(eifel, saved = null, ready = false)
+        assertTrue("nach dem Start", second.getBoolean(LocationController.KEY_FOLLOWING))
+        assertTrue("noch einmal", rebuild(eifel, second, ready = false).getBoolean(LocationController.KEY_FOLLOWING))
+        second.putBoolean(LocationController.KEY_FOLLOWING, false)
+        assertEquals("ausgeschaltet bleibt aus", false, rebuild(eifel, second, ready = false).getBoolean(LocationController.KEY_FOLLOWING))
+    }
+
+    /** Kartenart gewechselt und gleich gedreht: Die Sprung-Regel zur neuen Karte gilt noch. */
+    @Test
+    fun aRebuildRightAfterSwitchingStillJumpsToTheNewMap() {
+        for (each in MapKind.entries) {
+            kind = MapKind.entries.first { it != each }
+            val left = leftAt(MapPosition(nuerburg, 14.0))
+            kind = each
+            rebuild(harz, rebuild(harz, left, ready = false), ready = true)
+            assertEquals("$each", 10.7, view.center!!.lon, 1e-6)
+        }
+    }
+
+    @Test
+    fun aRebuildRightAfterTheStartOpensWhereTheUserLeftIt() {
+        LastMapView.save(app, MapPosition(summit, 16.0))
+        for (each in MapKind.entries) {
+            kind = each
+            rebuild(eifel, rebuild(eifel, saved = null, ready = false), ready = true)
+            assertEquals("$each", MapPosition(summit, 16.0), view)
+        }
+    }
+
+    /** Neue Karte derselben Art gewählt und gleich gedreht: Sprung-Regel von der Ansicht aus, die gerade zu sehen war. */
+    @Test
+    fun aRebuildWhileANewMapLoadsStillJumpsToIt() {
+        for (each in MapKind.entries) {
+            kind = each
+            loads = true
+            val engine = engine()
+            val location = LocationController(activity, engine, null) { null }
+            val camera = MapCamera(activity, engine, location)
+            camera.showMap(eifel, moveCamera = true)
+            view = MapPosition(nuerburg, 14.0)
+            loads = false
+            camera.showMap(harz, moveCamera = true)
+            rebuild(harz, Bundle().also { camera.saveState(it); location.saveState(it) }, ready = true)
+            assertEquals("$each", 10.7, view.center!!.lon, 1e-6)
+        }
+    }
+
+    /** Aussehen geändert, während die Karte nach dem Neuaufbau noch lädt: Die gemerkte Lage geht nicht unter. */
+    @Test
+    fun redrawingBeforeTheMapIsReadyKeepsTheView() {
+        val engine = engine()
+        val camera = MapCamera(activity, engine, LocationController(activity, engine, null) { null })
+        loads = false
+        camera.showMap(eifel, moveCamera = false, restore = MapPosition(nuerburg, 14.0))
+        loads = true
+        camera.showMap(eifel, moveCamera = false)
+        assertEquals(MapPosition(nuerburg, 14.0), view)
     }
 }

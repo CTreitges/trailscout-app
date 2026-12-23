@@ -1,0 +1,271 @@
+package de.ctreitges.locuscraft.map.mapsforge
+
+import android.Manifest
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.location.Location
+import android.location.LocationManager
+import android.os.Bundle
+import android.os.Looper
+import android.os.SystemClock
+import androidx.activity.ComponentActivity
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ctreitges.locuscraft.location.LocationController
+import de.ctreitges.locuscraft.map.LastMapView
+import de.ctreitges.locuscraft.map.MapCamera
+import de.ctreitges.locuscraft.map.MapKind
+import de.ctreitges.locuscraft.map.MapPosition
+import de.ctreitges.locuscraft.map.MapSource
+import de.ctreitges.locuscraft.map.RotationMode
+import de.ctreitges.locuscraft.track.GeoPoint
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mapsforge.core.model.LatLong
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Duration
+import kotlin.math.abs
+import kotlin.math.pow
+
+/**
+ * TF-BLANKMAP (Abnahme F13): Nach einem Wechsel der Schriftgröße blieb die OpenAndroMaps-Karte beim Folgen leer. Hier
+ * läuft der Neuaufbau in der Reihenfolge von MainActivity mit dem echten Kartenmotor, seinem Zeichen- und seinem
+ * Animations-Thread; geprüft wird das Bild, das auf dem Bildschirm ankommt. Die Karte hat keine Datei, gezeichnet
+ * werden nur die eigenen Ebenen: Ob ein Bild freigegeben wird, hängt nicht an den Kacheln.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = "w411dp-h923dp-xxhdpi")
+class MapRebuildTest {
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val source = MapSource.OpenAndroMaps(emptyList(), theme = null)
+    private val here = GeoPoint(50.3356, 6.9475)
+    private val nearby = GeoPoint(50.3400, 6.9600)
+    private lateinit var engine: MapsforgeEngine
+    private lateinit var location: LocationController
+    private val view get() = engine.view as GestureMapView
+    private val camera get() = view.model.mapViewPosition
+
+    /** Lage des Bildes, das zuletzt auf den Bildschirm kam; null = noch keines (die Karte ist leer). */
+    private val shown get() = view.model.frameBufferModel.mapPosition
+
+    @Before
+    fun freshFix() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        val manager = shadowOf(app.getSystemService(LocationManager::class.java))
+        manager.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        manager.setLastKnownLocation(
+            LocationManager.GPS_PROVIDER,
+            Location(LocationManager.GPS_PROVIDER).apply {
+                latitude = here.lat
+                longitude = here.lon
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+            },
+        )
+    }
+
+    @After
+    fun close() = engine.onDestroy()
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    /** onCreate (Karte laden, Ansicht einhängen), onStart, onResume; erst danach läuft die Warteschlange. */
+    private fun open(saved: Bundle?, restore: MapPosition?, moveCamera: Boolean = false) =
+        build(saved) { it.showMap(source, moveCamera, restore) }.also { idle() }
+
+    /** Wie [open], aber die Warteschlange läuft noch nicht: Die Karte hat sich noch nicht bereit gemeldet. */
+    private fun build(saved: Bundle?, show: (MapCamera) -> Unit): MapCamera {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        engine = MapsforgeEngine(activity, MapsforgeStage.ICON_PX, 72f)
+        location = LocationController(activity, engine, saved) { null }
+        val mapCamera = MapCamera(activity, engine, location)
+        show(mapCamera)
+        activity.setContentView(engine.view)
+        location.setStarted(true)
+        location.refreshAccess()
+        return mapCamera
+    }
+
+    /** Zwei Neuaufbauten aus [saved]; den ersten beendet Android, bevor sich die Karte bereit gemeldet hat. */
+    private fun rebuildTwice(saved: Bundle?) {
+        val first = build(saved) { it.open(source, saved) }
+        val again = Bundle()
+        first.saveState(again)
+        location.saveState(again)
+        engine.onDestroy()
+        build(again) { it.open(source, again) }
+        idle()
+    }
+
+    /** Was MainActivity beim Beenden mit gezeigter Karte sichert. */
+    private fun leftAt(view: MapPosition, kind: MapKind = MapKind.MAPSFORGE, following: Boolean = true) = rebuilt(following).apply {
+        putString(MapCamera.KEY_ENGINE, kind.name)
+        putDoubleArray(MapCamera.KEY_CAMERA, doubleArrayOf(view.center!!.lat, view.center!!.lon, view.zoom, view.bearing))
+    }
+
+    private fun rebuilt(following: Boolean = true) = Bundle().apply { putBoolean(LocationController.KEY_FOLLOWING, following) }
+
+    /** Zeichnet wie der Bildschirm weiter: mindestens [ms] Testuhr, danach bis [done], höchstens 10 Sekunden. */
+    private fun draw(ms: Int, done: () -> Boolean = { true }) {
+        val screen = Canvas(Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888))
+        val end = System.nanoTime() + 10_000_000_000
+        var clock = 0
+        while (clock < ms || (!done() && System.nanoTime() < end)) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20))
+            clock += 20
+            view.draw(screen)
+            Thread.sleep(20)
+        }
+    }
+
+    private fun state() = "Bild ${shown?.let { "Stufe ${it.zoomLevel} bei ${it.latLong}" } ?: "keines"}, Karte Stufe ${camera.zoomLevel} " +
+        "bei ${camera.center}, Maßstab ${camera.scaleFactor} statt ${2.0.pow(camera.zoomLevel.toInt())}, folgt ${location.following}"
+
+    private fun near(a: LatLong, b: GeoPoint) = abs(a.latitude - b.lat) <= 1e-4 && abs(a.longitude - b.lon) <= 1e-4
+
+    /**
+     * Auf dem Bildschirm steht die Karte mit App-Zoom [zoom] und Mitte [center]; nichts hält das nächste Bild auf. Wartet
+     * darauf, länger als jede Zoom-Animation (250 ms) und das Gleiten (800 ms): Das Ergebnis muss bleiben.
+     */
+    private fun assertShows(center: GeoPoint, zoom: Double) {
+        val fits = { camera.scaleFactor == 2.0.pow(camera.zoomLevel.toInt()) }
+        val zoomed = { abs(checkNotNull(engine.position()).zoom - zoom) <= 0.5 }
+        val framed = { shown?.let { it.zoomLevel == camera.zoomLevel && near(it.latLong, center) } ?: false }
+        draw(1_000) { fits() && zoomed() && framed() }
+        assertTrue("Maßstab passt zur Stufe: ${state()}", fits())
+        assertTrue("Zoom $zoom erwartet: ${state()}", zoomed())
+        assertTrue("Karte bleibt leer: ${state()}", shown != null)
+        assertTrue("Bild in dieser Stufe mit Mitte $center erwartet: ${state()}", framed())
+    }
+
+    /** F13: Schriftgröße, Drehen, Hell/Dunkel beim Folgen, mit einer anderen Zoomstufe als der fürs Folgen. */
+    @Test
+    fun rebuildWhileFollowingShowsTheMapAgain() {
+        open(rebuilt(), restore = MapPosition(here, 17.0))
+        assertShows(here, 17.0)
+        assertTrue("folgt weiter", location.following)
+    }
+
+    /** Wechsel PMTiles → OpenAndroMaps und Rückkehr nach Prozessende: ebenso, nur mit Sprung-Regel. */
+    @Test
+    fun switchingTheMapKindWhileFollowingShowsTheMap() {
+        open(rebuilt(), restore = MapPosition(here, 14.0), moveCamera = true)
+        assertShows(here, 14.0)
+        assertTrue("folgt weiter", location.following)
+    }
+
+    @Test
+    fun rebuildWithoutFollowingKeepsTheView() {
+        open(rebuilt(following = false), restore = MapPosition(nearby, 12.0, bearing = 30.0))
+        assertShows(nearby, 12.0)
+        assertEquals(30.0, engine.position()!!.bearing, 0.1)
+    }
+
+    /** Kaltstart mit frischer Position: erst die zuletzt gesehene Ansicht, dann Folgen; der Zoom des Nutzers bleibt. */
+    @Test
+    fun coldStartFollowsInTheZoomTheUserLeft() {
+        LastMapView.save(app, MapPosition(nearby, 17.0))
+        open(saved = null, restore = null, moveCamera = true)
+        assertShows(here, 17.0)
+        assertTrue("folgt", location.following)
+    }
+
+    /** Erster Start, noch keine gemerkte Lage: wie bisher der Standort in Wanderansicht. */
+    @Test
+    fun firstStartFollowsInTheHikingZoom() {
+        assertEquals("nichts gemerkt", null, LastMapView.load(app))
+        open(saved = null, restore = null, moveCamera = true)
+        assertShows(here, 15.0)
+        assertTrue("folgt", location.following)
+    }
+
+    /** Weit herausgezoomt verlassen: Folgen holt wie bisher auf Wanderansicht. */
+    @Test
+    fun coldStartFromFarOutZoomsInToFollow() {
+        LastMapView.save(app, MapPosition(nearby, 8.0))
+        open(saved = null, restore = null, moveCamera = true)
+        assertShows(here, 15.0)
+    }
+
+    /** Drehen und gleich darauf Hell/Dunkel: Die erste neue Karte kam nie dazu, sich bereit zu melden. */
+    @Test
+    fun twoQuickRebuildsKeepTheViewAndFollowing() {
+        rebuildTwice(leftAt(MapPosition(here, 17.0)))
+        assertShows(here, 17.0)
+        assertTrue("folgt weiter", location.following)
+    }
+
+    @Test
+    fun twoQuickRebuildsKeepAViewTurnedByHand() {
+        val saved = leftAt(MapPosition(nearby, 12.0, bearing = 30.0), following = false)
+        saved.putString(LocationController.KEY_ROTATION, RotationMode.FREE.name)
+        rebuildTwice(saved)
+        assertShows(nearby, 12.0)
+        assertEquals(30.0, engine.position()!!.bearing, 0.1)
+        assertEquals(RotationMode.FREE, location.rotation)
+        assertFalse("folgt nicht", location.following)
+    }
+
+    /** Andere Kartenart gewählt und gleich gedreht: Die Lage der vorigen Karte kommt trotzdem an. */
+    @Test
+    fun aRebuildRightAfterSwitchingTheMapKindKeepsTheView() {
+        rebuildTwice(leftAt(MapPosition(here, 14.0), kind = MapKind.PMTILES))
+        assertShows(here, 14.0)
+        assertTrue("folgt weiter", location.following)
+    }
+
+    /** App geöffnet und gleich gedreht: weiter wie beim Kaltstart. */
+    @Test
+    fun aRebuildRightAfterTheStartStillOpensWhereTheUserLeft() {
+        LastMapView.save(app, MapPosition(nearby, 17.0))
+        rebuildTwice(saved = null)
+        assertShows(here, 17.0)
+        assertTrue("folgt", location.following)
+    }
+
+    /** Jede andere Stelle, die die Lage setzt, während „+“ noch vergrößert. */
+    @Test
+    fun placingTheMapDuringAZoomShowsIt() {
+        open(rebuilt(following = false), restore = MapPosition(here, 10.0))
+        draw(500)
+        engine.zoomBy(3)
+        engine.setPosition(MapPosition(nearby, 16.0, bearing = 40.0))
+        assertShows(nearby, 16.0)
+        assertEquals(40.0, engine.position()!!.bearing, 0.1)
+        val rotation = view.mapRotation
+        assertEquals("Drehpunkt in der Bildmitte", view.width / 2f to view.height / 2f, rotation.px to rotation.py)
+    }
+
+    /** Ebenso, während die Karte noch zu einem Suchtreffer gleitet: Sie bleibt, wo sie zuletzt hingesetzt wurde. */
+    @Test
+    fun placingTheMapDuringAGlideStaysThere() {
+        open(rebuilt(following = false), restore = MapPosition(here, 14.0))
+        draw(500)
+        engine.easeTo(GeoPoint(50.3500, 6.9900), 16.0, 600)
+        idle()
+        engine.moveTo(nearby, 13.0)
+        assertShows(nearby, 13.0)
+    }
+
+    /** Die übrigen Fahrten lenken eine laufende selbst um: „+“, dann „Folgen“, dann ein Suchtreffer. */
+    @Test
+    fun ridesDuringAZoomShowTheMap() {
+        open(rebuilt(following = false), restore = MapPosition(nearby, 9.0))
+        draw(500)
+        engine.zoomBy(1)
+        location.follow()
+        assertShows(here, 15.0)
+        engine.zoomBy(2)
+        location.stopFollowing()
+        engine.easeTo(nearby, 14.0, 600)
+        idle()
+        assertShows(nearby, 14.0)
+    }
+}
