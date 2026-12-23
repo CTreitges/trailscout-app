@@ -213,7 +213,8 @@ class LocationController(
         // Wartet das erste Folgen noch auf die erste Position, gilt das als Folgen: nach dem Drehen weiter warten (Review PR #31).
         // Ebenso, solange die Karte lädt oder die Erlaubnis fehlt und der Wunsch zu folgen noch offen ist (TF-BLANKMAP).
         outState.putBoolean(KEY_FOLLOWING, following || waitingForStartFix || followOnFirstEnable)
-        outState.putBoolean(KEY_FOLLOWED, following || (followOnFirstEnable && followedBefore))
+        // Selbst gewähltes Folgen bleibt das auch über mehrere Neuaufbauten, solange keine frische Position kommt.
+        outState.putBoolean(KEY_FOLLOWED, following || (followedBefore && (followOnFirstEnable || waitingForStartFix)))
         outState.putString(KEY_ROTATION, rotation.name)
         outState.putBoolean(KEY_BANNER_DISMISSED, bannerDismissed)
     }

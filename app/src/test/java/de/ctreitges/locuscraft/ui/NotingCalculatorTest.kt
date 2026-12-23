@@ -1,6 +1,7 @@
 package de.ctreitges.locuscraft.ui
 
 import de.ctreitges.locuscraft.area.BrokenRouteNotes
+import de.ctreitges.locuscraft.planner.PlanError
 import de.ctreitges.locuscraft.planner.PlanState
 import de.ctreitges.locuscraft.planner.Planner
 import de.ctreitges.locuscraft.planner.RoundDirection
@@ -17,11 +18,15 @@ import de.ctreitges.locuscraft.routing.TileFixture
 import de.ctreitges.locuscraft.track.GeoPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 import kotlin.math.cos
 
 /** Welches Gebiet nach einer Rechnung mit kaputten Offline-Routen vermerkt und zum Neuladen angeboten wird. */
@@ -39,6 +44,7 @@ class NotingCalculatorTest {
 
     private val named = "lookup version mismatch (old rd5?) lookups.dat=11 E5_N45.rd5=10"
     private val unnamed = "top index checksum error"
+    private val inside = "checkum error"
 
     @Before
     fun tilesAreLoaded() = listOf("E5_N50", "E5_N45", "E10_N50").forEach(::load)
@@ -156,6 +162,195 @@ class NotingCalculatorTest {
             val result = broken("lookup version mismatch (old rd5?) lookups.dat=11 $name.rd5=10").route(inland)
             assertEquals(name, setOf("E5_N50"), noted())
             assertEquals(name, listOf("E5_N50"), offered(result, inland))
+        }
+    }
+
+    /** Nur das allerletzte Stück der Datei ist beschädigt: Öffnen lässt sie sich. */
+    private fun damageInside(name: String) = File(dir, "$name.rd5").writeBytes(TileFixture.withContent { it == 25_599 })
+
+    /** Route, „Andere Strecke“ und Rundtour mit einer Engine, die immer [message] meldet; Vermerk und Angebot nennen nur [area]. */
+    private fun assertOnly(area: String, message: String, plan: RoutePlan = this.plan) {
+        val calculator = broken(message)
+        fun check(what: String, offer: List<String>) {
+            assertEquals("$what: Angebot bei „$message“", listOf(area), offer)
+            assertEquals("$what: Vermerk bei „$message“", setOf(area), noted())
+            File(dir, BrokenRouteNotes.FILE_NAME).delete()
+        }
+        check("Route", offered(calculator.route(plan), plan))
+        val another = calculator.otherRoute(route(*plan.points.toTypedArray()), 0) { false }
+        check("Andere Strecke", offered((another as OtherRoute.Failed).result, plan))
+        val round = calculator.roundTrip(south.copy(start = plan.points.first()), setOf("E5_N50", "E5_N45")) { false }
+        check("Rundtour", offered(round))
+    }
+
+    @Test
+    fun damageInsideTheNeighbourNamesOnlyTheNeighbour() {
+        damageInside("E5_N45")
+        for (message in listOf(inside, "old, unsupported data-format", unnamed)) assertOnly("E5_N45", message)
+    }
+
+    /** Die Route liegt 9 km nördlich der Grenze, die Engine war trotzdem im beschädigten Gebiet. */
+    @Test
+    fun damageInsideAFarAreaNamesOnlyThatArea() {
+        damageInside("E5_N45")
+        assertOnly("E5_N45", inside, RoutePlan(listOf(GeoPoint(50.08, 6.95), GeoPoint(50.1, 7.1))))
+    }
+
+    /** Eine Datei, die sich gar nicht öffnen lässt, meldet die Engine anders: Die war es nicht. */
+    @Test
+    fun damageInsideIsNotBlamedOnAnUnreadableFileElsewhere() {
+        damageInside("E5_N45")
+        File(dir, "E10_N50.rd5").writeBytes(TileFixture.unnamed.getValue("Kopf"))
+        assertOnly("E5_N45", inside)
+    }
+
+    /**
+     * Gebiete, deren Inhalt die App nach [message] liest, in dieser Reihenfolge; vor jedem Stück fragt sie nach einem Abbruch.
+     * Nur dann zählt eine offene Datei: Den Griff einer Datei mit kaputtem Kopf lässt BRouter liegen.
+     */
+    private fun readAfter(message: String, answer: (String) -> NotingCalculator = ::broken): List<String> {
+        val open = File("/proc/self/fd")
+        assumeTrue("nur unter Linux", open.isDirectory)
+        val read = LinkedHashSet<String>()
+        var asked = 0
+        answer(message).otherRoute(shown, 0) {
+            if (Thread.currentThread().stackTrace.any { "TileCheck" in it.className } && asked++ % 1_000 == 0) read += open.listFiles().orEmpty().mapNotNull { runCatching { it.canonicalFile }.getOrNull() }
+                .filter { it.parentFile == dir.canonicalFile && it.extension == "rd5" }.map { it.nameWithoutExtension }
+            false
+        }
+        File(dir, BrokenRouteNotes.FILE_NAME).delete()
+        return read.toList()
+    }
+
+    /** Ein Gebiet ist bis zu 263 MB groß: Gelesen wird nur, was die Antwort noch ändern kann. */
+    @Test
+    fun onlyFilesThatMatterAreRead() {
+        listOf("E5_N50", "E5_N45", "E10_N50").forEach { File(dir, "$it.rd5").writeBytes(TileFixture.withContent { false }) }
+        assertEquals("alles heil", listOf("E5_N50", "E5_N45", "E10_N50"), readAfter(inside))
+        damageInside("E10_N50")
+        assertEquals("Schaden in der Ferne", listOf("E5_N50", "E5_N45", "E10_N50"), readAfter(inside))
+        damageInside("E5_N45")
+        assertEquals("Schaden in der Nähe", listOf("E5_N50", "E5_N45"), readAfter(inside))
+        assertEquals("die Engine nennt das Gebiet", emptyList<String>(), readAfter(named))
+        for (other in listOf(RouteResult.Timeout, RouteResult.NoRoute(inside), RouteResult.Cancelled)) {
+            assertEquals("$other", emptyList<String>(), readAfter("") { calculator(other) })
+        }
+        assertEquals("Route gelingt", emptyList<String>(), readAfter("") { calculator(RouteResult.Timeout, other = OtherRoute.Found(shown, 1)) })
+        File(dir, "E5_N45.rd5").writeBytes(TileFixture.unnamed.getValue("Kopf"))
+        assertEquals("lässt sich nicht öffnen", emptyList<String>(), readAfter(unnamed))
+    }
+
+    /** Zwei Gebiete zu je 2 GB: Die ganze Prüfung dauert Sekunden. „Abbrechen“ wartet nicht darauf und vermerkt nichts. */
+    @Test
+    fun cancellingEndsTheCheckSoon() {
+        for (name in listOf("E5_N50", "E5_N45")) TileFixture.saveHuge(File(dir, "$name.rd5").apply { delete() })
+        val calculator = broken(inside)
+        var stop = false
+        val ways = mapOf<String, Pair<() -> RouteResult, () -> Unit>>(
+            "Route" to Pair({ calculator.route(plan) }, { calculator.cancel() }),
+            "Andere Strecke" to Pair({ (calculator.otherRoute(shown, 0) { stop } as OtherRoute.Failed).result }, { stop = true }),
+            "Rundtour" to Pair({ (calculator.roundTrip(south, setOf("E5_N50", "E5_N45")) { stop } as RoundResult.Failed).result }, { stop = true }),
+            "Andere Strecke, Engine angehalten" to Pair({ (calculator.otherRoute(shown, 0) { false } as OtherRoute.Failed).result }, { calculator.cancel() }),
+        )
+        for ((what, way) in ways) {
+            stop = false
+            val result = AtomicReference<RouteResult>()
+            val running = thread { result.set(way.first()) }
+            while (running.isAlive && running.stackTrace.none { "TileCheck" in it.className }) Thread.sleep(1)
+            Thread.sleep(100)
+            assertTrue("$what: prüft noch", running.isAlive)
+            val stopped = System.nanoTime()
+            way.second()
+            running.join(60_000)
+            val ms = (System.nanoTime() - stopped) / 1_000_000
+            assertTrue("$what: endet erst nach $ms ms", ms < 1_000)
+            assertEquals(what, RouteResult.Cancelled, result.get())
+            assertEquals("$what: Vermerk", emptySet<String>(), noted())
+        }
+        damageInside("E5_N45")
+        assertEquals("die nächste Rechnung prüft wieder", listOf("E5_N45"), offered(calculator.route(plan)))
+    }
+
+    /** Die Engine meldet [message]; bevor die App die Dateien ansieht, geschieht [change]. */
+    private fun brokenWhile(message: String, change: () -> Unit) = NotingCalculator(
+        object : RouteCalculator by calculator(RouteResult.Cancelled) {
+            private fun answer() = RouteResult.BrokenTiles(message).also { change() }
+
+            override fun route(plan: RoutePlan) = answer()
+
+            override fun otherRoute(shown: Route, alternative: Int, isCancelled: () -> Boolean) = OtherRoute.Failed(answer())
+
+            override fun roundTrip(wish: RoundWish, loaded: Set<String>, isCancelled: () -> Boolean) = RoundResult.Failed(answer())
+        },
+        BrokenRouteNotes(File(dir, BrokenRouteNotes.FILE_NAME), dir),
+    )
+
+    /**
+     * Vor jeder Rechnung stehen die Dateien wie in [before], während der Rechnung geschieht [change]. Route, „Andere Strecke“
+     * und Rundtour vermerken und bieten danach genau [areas] an; ohne Gebiet heißt es nur „ließ sich nicht berechnen“.
+     */
+    private fun assertAfterChange(what: String, message: String, areas: List<String>, before: () -> Unit, plan: RoutePlan = this.plan, change: () -> Unit) {
+        val expected = if (areas.isEmpty()) PlanState.Failed(PlanError.FAILED, message) else PlanState.NeedTiles(areas, broken = true)
+        val calculator = brokenWhile(message, change)
+        val ways = mapOf<String, () -> RouteResult>(
+            "Route" to { calculator.route(plan) },
+            "Andere Strecke" to { (calculator.otherRoute(route(*plan.points.toTypedArray()), 0) { false } as OtherRoute.Failed).result },
+            "Rundtour" to { (calculator.roundTrip(south.copy(start = plan.points.first()), setOf("E5_N50")) { false } as RoundResult.Failed).result },
+        )
+        for ((way, run) in ways) {
+            tilesAreLoaded()
+            before()
+            assertEquals("$what, $way: Angebot", expected, Planner.stateOf(run(), plan))
+            assertEquals("$what, $way: Vermerk", areas.toSet(), noted())
+            File(dir, BrokenRouteNotes.FILE_NAME).delete()
+        }
+    }
+
+    private val inland = RoutePlan(listOf(GeoPoint(50.15, 6.95), GeoPoint(50.15, 7.3)))
+
+    private fun delete(name: String) = check(File(dir, "$name.rd5").delete())
+
+    private fun reload(name: String) = File(dir, "$name.rd5").writeBytes(TileFixture.healthy() + 1)
+
+    /** Das kaputte Gebiet ist gerade neu geladen oder gelöscht: Die übrigen sind heil, neu laden hülfe nichts. */
+    @Test
+    fun anAreaChangedDuringTheCalculationIsNotOffered() {
+        for (where in listOf(plan, inland)) {
+            val damages = mapOf(inside to { damageInside("E5_N45") }, unnamed to { File(dir, "E5_N45.rd5").writeBytes(TileFixture.unnamed.getValue("Kopf")) }, named to {})
+            for ((message, damage) in damages) {
+                assertAfterChange("„$message“, neu geladen, ab ${where.points.first()}", message, emptyList(), damage, where) { reload("E5_N45") }
+                assertAfterChange("„$message“, gelöscht, ab ${where.points.first()}", message, emptyList(), damage, where) { delete("E5_N45") }
+            }
+        }
+    }
+
+    /** Kam ein Gebiet erst während der Rechnung dazu, kann es das kaputte sein. */
+    @Test
+    fun anAreaThatCameDuringTheCalculationLeavesTheOthersAlone() =
+        assertAfterChange("neu dazu", inside, emptyList(), { delete("E5_N45") }) { damageInside("E5_N45") }
+
+    @Test
+    fun onlyTheDamagedAreaThatStayedTheSameIsOffered() {
+        assertAfterChange("heiles gelöscht", inside, listOf("E5_N45"), { damageInside("E5_N45") }) { delete("E10_N50") }
+        assertAfterChange("heiles in der Nähe gelöscht", inside, listOf("E5_N45"), { damageInside("E5_N45") }) { delete("E5_N50") }
+        val both = { damageInside("E5_N50"); damageInside("E5_N45") }
+        assertAfterChange("eins von zwei kaputten neu", inside, listOf("E5_N50"), both) { reload("E5_N45") }
+    }
+
+    /** Die Prüfung selbst dauert Sekunden; auch dabei kann ein Gebiet neu ankommen, vor oder nach seiner eigenen Prüfung. */
+    @Test
+    fun anAreaChangedDuringTheCheckIsNotOffered() {
+        for (damaged in listOf("E5_N50", "E5_N45")) {
+            damageInside(damaged)
+            val other = if (damaged == "E5_N45") "E5_N50" else "E5_N45"
+            File(dir, "$other.rd5").writeBytes(TileFixture.withContent { false })
+            var asked = 0
+            val result = broken(inside).otherRoute(shown, 0) { // 25.600 Stücke je Datei, das 30.000. liegt in der zweiten
+                if (++asked == if (damaged == "E5_N45") 10 else 30_000) reload(damaged)
+                false
+            }
+            assertEquals(damaged, PlanState.Failed(PlanError.FAILED, inside), Planner.stateOf((result as OtherRoute.Failed).result, plan))
+            assertEquals("$damaged: Vermerk", emptySet<String>(), noted())
         }
     }
 

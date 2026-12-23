@@ -25,7 +25,6 @@ import kotlinx.coroutines.test.TestScope
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -37,11 +36,11 @@ import kotlin.math.pow
 @Config(sdk = [35], qualifiers = "w411dp-h914dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AreaMenuSheetTest {
-    @get:Rule
+    @get:Rule(order = 1)
     val rule = createAndroidComposeRule<ComponentActivity>()
 
-    @get:Rule
-    val disk = TemporaryFolder()
+    @get:Rule(order = 0)
+    val disk = ReadingFolder()
     private val restoring = StateRestorationTester(rule)
 
     private var hasMap = true
@@ -59,7 +58,7 @@ class AreaMenuSheetTest {
         val empty = disk.root
         return AreaSource(bench.queue, flowOf(0), flowOf(emptyMap()), read = { region, unavailable ->
             AreaData.read(region, PhoneMaps.read(empty, empty, null), empty, empty, emptySet(), unavailable, nowMs = 0)
-        })
+        }, io = disk.io)
     }
 
     private fun showSheet() = restoring.setContent {

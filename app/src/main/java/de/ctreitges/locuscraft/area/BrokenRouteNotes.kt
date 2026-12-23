@@ -29,26 +29,41 @@ class BrokenRouteNotes(private val file: File, private val tileDir: File) {
 
     /** Eine Berechnung; [before] = alle Gebiete auf dem Handy, bevor sie begann. */
     inner class Attempt internal constructor(private val near: List<String>, private val before: Map<String, FileStamp>) {
-        /** Merkt sich das Ergebnis. Bei kaputten Daten nennt der Rückgabewert genau die vermerkten Gebiete zum Neuladen. */
-        fun finished(result: RouteResult): RouteResult {
+        /**
+         * Merkt sich das Ergebnis. Bei kaputten Daten nennt der Rückgabewert genau die vermerkten Gebiete zum Neuladen. Sie
+         * zu finden kann Sekunden dauern; [isCancelled] beendet die Suche ohne Vermerk als [RouteResult.Cancelled]. Es zählen
+         * nur Gebiete, deren Datei noch die von vor der Berechnung ist. Bleibt keins, hülfe neu laden nichts: Dann ist es
+         * [RouteResult.Failed], denn ohne Gebiet böte der Planer alle der Route an.
+         */
+        fun finished(result: RouteResult, isCancelled: () -> Boolean = { false }): RouteResult {
             if (result !is RouteResult.BrokenTiles) return result.also { if (it is RouteResult.Success) worked(it.route) }
             val named = TileName.fromBrokenMessage(result.detail)?.takeIf { it in before }
-            val tiles = if (named != null) listOf(named) else unnamed()
-            report(before.filterKeys { it in tiles })
-            return result.copy(tiles = tiles)
+            val tiles = if (named != null) listOf(named) else unnamed(result.detail, isCancelled)
+            if (named == null && isCancelled()) return RouteResult.Cancelled
+            val same = unchanged(before.filterKeys { it in tiles })
+            report(same)
+            return if (same.isEmpty()) RouteResult.Failed(result.detail) else result.copy(tiles = tiles.filter { it in same })
         }
 
         /**
-         * Die Gebiete, die sich nicht öffnen lassen, zuerst nur die in der Nähe: Auf der Suche nach dem besten Weg öffnet
-         * die Engine auch Nachbarn weit neben der Luftlinie (gemessen: 17 km). Lassen sich alle öffnen, liegt der Schaden
-         * weiter hinten in einer Datei; dann zählen alle in der Nähe.
+         * Die kaputten Gebiete, wenn die Engine keins nennt; zuerst nur die in der Nähe: Auf der Suche nach dem besten Weg
+         * öffnet die Engine auch Nachbarn weit neben der Luftlinie (gemessen: 17 km). Lassen sich alle öffnen, liegt der
+         * Schaden weiter hinten in einer Datei, dann zählt der Inhalt; bei [TileCheck.isAboutContent] zählt nur er. Sind
+         * auch alle Inhalte heil, zählen alle in der Nähe, außer eine Datei hat sich inzwischen geändert: Dann war es die.
          */
-        private fun unnamed(): List<String> {
-            val loaded = near.filter { it in before }
-            return unopenable(loaded).ifEmpty { unopenable(before.keys - loaded.toSet()) }.ifEmpty { loaded }
+        private fun unnamed(detail: String, isCancelled: () -> Boolean): List<String> {
+            val same = unchanged(before).keys
+            val loaded = near.filter { it in same }
+            val far = same - loaded.toSet()
+            val unopenable = if (TileCheck.isAboutContent(detail)) emptyList() else unopenable(loaded).ifEmpty { unopenable(far) }
+            return unopenable.ifEmpty { damagedInside(loaded, isCancelled) }.ifEmpty { damagedInside(far, isCancelled) }
+                .ifEmpty { if (stamps(RoutingTiles.loaded(tileDir).keys) == before) loaded else emptyList() }
         }
 
-        private fun unopenable(tiles: Collection<String>) = tiles.filterNot { TileCheck.opens(File(tileDir, it + TileDownloader.SUFFIX)) }
+        private fun unopenable(tiles: Collection<String>) = tiles.filterNot { TileCheck.opens(tileFile(it)) }
+
+        private fun damagedInside(tiles: Collection<String>, isCancelled: () -> Boolean) =
+            tiles.filter { TileCheck.isDamagedInside(tileFile(it), isCancelled) }
 
         fun worked(route: Route) {
             this@BrokenRouteNotes.worked(route.points.mapTo(HashSet()) { TileName.forPoint(it.lat, it.lon) })
@@ -80,7 +95,9 @@ class BrokenRouteNotes(private val file: File, private val tileDir: File) {
     private fun unchanged(note: Map<String, FileStamp>) = note.filter { (tile, stamp) -> stamp(tile) == stamp }
 
     private fun stamp(tile: String): FileStamp? =
-        File(tileDir, tile + TileDownloader.SUFFIX).takeIf { TileName.isValid(tile) && it.isFile }?.let { FileStamp(it.length(), it.lastModified()) }
+        tileFile(tile).takeIf { TileName.isValid(tile) && it.isFile }?.let { FileStamp(it.length(), it.lastModified()) }
+
+    private fun tileFile(tile: String) = File(tileDir, tile + TileDownloader.SUFFIX)
 
     /** Unlesbare Zeilen fallen weg: Ohne Vermerk meldet der Planer die Daten beim nächsten Mal wieder. */
     private fun read(): List<Map<String, FileStamp>> = try {

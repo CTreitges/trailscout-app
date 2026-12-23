@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sun.net.httpserver.HttpServer
+import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.area.AreaRegion
 import de.ctreitges.locuscraft.area.DataState
 import de.ctreitges.locuscraft.area.TileRow
+import de.ctreitges.locuscraft.planner.PlanError
 import de.ctreitges.locuscraft.planner.PlanState
 import de.ctreitges.locuscraft.planner.RoundDirection
 import de.ctreitges.locuscraft.planner.RoundResult
@@ -20,8 +22,11 @@ import de.ctreitges.locuscraft.routing.files.RoutingData
 import de.ctreitges.locuscraft.routing.files.RoutingFiles
 import de.ctreitges.locuscraft.routing.files.TileDownloader
 import de.ctreitges.locuscraft.track.GeoPoint
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,6 +39,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.URI
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 
 /** Was der Planer über kaputte Offline-Routen erfährt, steht danach in der Zeile „Offline-Routen“ (data-and-guides.md A.3). */
 @RunWith(AndroidJUnit4::class)
@@ -48,14 +54,17 @@ class PlannerBrokenRoutesTest {
     /** Die Engine, solange die Kachel kaputt ist und danach. */
     private var broken = true
     private var failure = RouteResult.BrokenTiles("top index checksum error")
+
+    /** Geschieht, während die Engine rechnet. */
+    private var meanwhile = {}
     private val engine = object : RouteCalculator {
-        override fun route(plan: RoutePlan): RouteResult = if (broken) failure else RouteResult.Success(sampleRoute(plan, 2_500))
+        override fun route(plan: RoutePlan): RouteResult = if (broken) failure.also { meanwhile() } else RouteResult.Success(sampleRoute(plan, 2_500))
 
         override fun otherRoute(shown: Route, alternative: Int, isCancelled: () -> Boolean): OtherRoute =
-            if (broken) OtherRoute.Failed(failure) else OtherRoute.Found(shown, alternative = 1)
+            if (broken) OtherRoute.Failed(failure).also { meanwhile() } else OtherRoute.Found(shown, alternative = 1)
 
         override fun roundTrip(wish: RoundWish, loaded: Set<String>, isCancelled: () -> Boolean): RoundResult =
-            if (broken) RoundResult.Failed(failure) else sampleRound(wish.start, 9_400, 0)
+            if (broken) RoundResult.Failed(failure).also { meanwhile() } else sampleRound(wish.start, 9_400, 0)
 
         override fun cancel() = Unit
     }
@@ -86,10 +95,11 @@ class PlannerBrokenRoutesTest {
         fun url(name: String) = URI("http://127.0.0.1:${http.address.port}/$name").toURL()
         RoutingData(context, scope, io = Dispatchers.Unconfined, newDownloader = { TileDownloader(dir, ::url, { Long.MAX_VALUE }) }, online = { true }).apply { load() }
     }
+    private var background: CoroutineDispatcher = Dispatchers.Unconfined
     private val planner by lazy {
         PlannerController(
             context, scope, routing, saveRoute = { _, _, _ -> 1L }, showPlan = { _, _, _ -> }, shareFile = { _, _ -> },
-            calculator = engine, background = Dispatchers.Unconfined, onMessage = {},
+            calculator = engine, background = background, onMessage = {},
         ).apply { open() }
     }
 
@@ -191,6 +201,77 @@ class PlannerBrokenRoutesTest {
         plan(goal = GeoPoint(49.9, 6.95))
         repeat(2) { planner.loadTiles((planner.state as PlanState.NeedTiles).tiles) }
         assertEquals("Planer", rest, requests)
+    }
+
+    /** Threads, die gerade den Inhalt der Dateien lesen. */
+    private fun checking() = Thread.getAllStackTraces().filterValues { stack -> stack.any { "TileCheck" in it.className } }.keys
+
+    /**
+     * Zwei Gebiete zu je 2 GB, die Prüfung dauert Sekunden: Sie läuft nie im Haupt-Thread, und „Abbrechen“ beendet sie im
+     * Planer und in der Rundtour, sodass die nächste Berechnung gleich beginnt.
+     */
+    @Test
+    fun theCheckRunsInTheBackgroundAndEndsWithTheCalculation() {
+        failure = RouteResult.BrokenTiles("checkum error")
+        for (name in listOf("E5_N50", "E5_N45")) TileFixture.saveHuge(File(dir, "$name.rd5").apply { delete() })
+        // Der Thread selbst, nicht sein Name: Mit Assertions (Gradle) hängt kotlinx.coroutines „ @coroutine#n“ an den Namen.
+        var calculating: Thread? = null
+        Executors.newSingleThreadExecutor { task -> Thread(task, "rechnet").also { calculating = it } }.asCoroutineDispatcher().use { single ->
+            background = single
+            val round = RoundTripController(context, scope, planner, routing, { start }, noHint(), { _, _, _ -> })
+            fun nextStarts() = runBlocking { planner.calculate { } }
+            fun assertEnds(what: String, begin: () -> Unit, cancel: () -> Unit) {
+                broken = true
+                begin()
+                val limit = System.nanoTime() + 10_000_000_000
+                while (checking().isEmpty() && System.nanoTime() < limit) Thread.sleep(1)
+                assertEquals("$what: liest nur in diesem Thread", setOf(calculating), checking())
+                val cancelled = System.nanoTime()
+                cancel()
+                nextStarts()
+                val ms = (System.nanoTime() - cancelled) / 1_000_000
+                assertTrue("$what: die nächste Berechnung wartet $ms ms", ms < 1_000)
+                assertEquals("$what: Vermerk", emptySet<String>(), brokenRouteNotes(context).broken())
+            }
+            assertEnds("Route", { plan() }, { planner.stop() })
+            broken = false
+            plan()
+            nextStarts()
+            assertTrue("Planer: ${planner.state}", planner.state is PlanState.Ready)
+            assertEnds("Andere Strecke", { planner.otherRoute() }, { planner.cancelSearch() })
+            assertTrue("die gezeigte Route bleibt: ${planner.state}", planner.state is PlanState.Ready)
+            round.open()
+            assertEnds("Rundtour", { round.search() }, { round.cancelSearch() })
+            assertEquals("Rundtour", RoundState.Choosing, round.state)
+        }
+    }
+
+    /** Das kaputte Gebiet kommt neu an, während die App noch rechnet: kein Knopf zum Laden, der Text sagt nur, dass es nicht ging. */
+    @Test
+    fun anAreaReloadedDuringTheCalculationIsNotOffered() {
+        broken = false
+        plan()
+        broken = true
+        failure = RouteResult.BrokenTiles("checkum error")
+        val tile = File(dir, "E5_N45.rd5")
+        fun damage() = tile.writeBytes(TileFixture.withContent { it == 7 })
+        meanwhile = { tile.writeBytes(TileFixture.healthy()) }
+
+        damage()
+        planner.otherRoute()
+        assertEquals("„Andere Strecke“", context.getString(R.string.rtui_other_route_failed), planner.notice)
+        assertEquals("„Andere Strecke“: Vermerk", emptySet<String>(), brokenRouteNotes(context).broken())
+        damage()
+        plan()
+        assertEquals("Planer", PlanState.Failed(PlanError.FAILED, "checkum error"), planner.state)
+        assertEquals("Planer: Vermerk", emptySet<String>(), brokenRouteNotes(context).broken())
+        val round = RoundTripController(context, scope, planner, routing, { start }, noHint(), { _, _, _ -> })
+        round.open()
+        damage()
+        round.search()
+        assertEquals("Rundtour", RoundState.Failed(RoundProblem.FAILED), round.state)
+        assertEquals("Rundtour: Vermerk", emptySet<String>(), brokenRouteNotes(context).broken())
+        assertEquals("die Zeile „Offline-Routen“", DataState.PRESENT, row())
     }
 
     @Test

@@ -9,17 +9,21 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ctreitges.locuscraft.location.LocationController
 import de.ctreitges.locuscraft.map.LastMapView
+import de.ctreitges.locuscraft.map.MapBounds
 import de.ctreitges.locuscraft.map.MapCamera
 import de.ctreitges.locuscraft.map.MapKind
 import de.ctreitges.locuscraft.map.MapPosition
 import de.ctreitges.locuscraft.map.MapSource
 import de.ctreitges.locuscraft.map.RotationMode
 import de.ctreitges.locuscraft.track.GeoPoint
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,6 +57,9 @@ class MapRebuildTest {
 
     /** Steht „Punkt auf der Karte“ (das Fadenkreuz)? */
     private var cross = false
+
+    /** Gebiet der Karte; nur wenn die App es kennt, wartet das erste Folgen auf eine frische Position. */
+    private var bounds: MapBounds? = null
     private val view get() = engine.view as GestureMapView
     private val camera get() = view.model.mapViewPosition
 
@@ -87,7 +94,7 @@ class MapRebuildTest {
     private fun build(saved: Bundle?, show: (MapCamera) -> Unit): MapCamera {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         engine = MapsforgeEngine(activity, MapsforgeStage.ICON_PX, 72f)
-        location = LocationController(activity, engine, saved, crossStands = { cross }) { null }
+        location = LocationController(activity, engine, saved, crossStands = { cross }) { bounds }
         val mapCamera = MapCamera(activity, engine, location)
         show(mapCamera)
         activity.setContentView(engine.view)
@@ -239,14 +246,13 @@ class MapRebuildTest {
     }
 
     /** Neuaufbau, während das Fadenkreuz an [nearby] steht; [meanwhile] geschieht, solange es keine Activity gibt. */
-    private fun rebuildWithCross(before: MapCamera, meanwhile: () -> Unit) {
+    private fun rebuildWithCross(before: MapCamera, meanwhile: () -> Unit): MapCamera {
         val saved = Bundle()
         before.saveState(saved, crosshair = nearby)
         location.saveState(saved)
         engine.onDestroy()
         meanwhile()
-        build(saved) { it.open(source, saved) } // onResume liest die Erlaubnis, die Karte lädt noch
-        idle()
+        return build(saved) { it.open(source, saved) }.also { idle() } // onResume liest die Erlaubnis, die Karte lädt noch
     }
 
     /** Standort in den Android-Einstellungen zum ersten Mal erlaubt und dort gedreht: Die Karte sprang vom Kreuz zum Standort. */
@@ -312,6 +318,99 @@ class MapRebuildTest {
         rebuildWithCross(build(saved) { it.open(source, saved) }) {}
         assertTrue("folgt weiter", location.following)
         assertShows(here, 16.0)
+    }
+
+    /** Gebiet bekannt, die letzte Position ist [ageS] Sekunden alt: So lange kam keine neue. */
+    private fun withoutFix(ageS: Long = 40) {
+        bounds = MapBounds(west = 6.0, south = 50.0, east = 8.0, north = 51.0)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(ageS))
+    }
+
+    /** Eine frische Position kommt an, und die App sieht wie alle zwei Sekunden nach, ob sie jetzt folgen soll. */
+    private fun fixArrives() {
+        val fix = Location(LocationManager.GPS_PROVIDER).apply {
+            latitude = here.lat
+            longitude = here.lon
+            accuracy = 5f
+            time = System.currentTimeMillis()
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        }
+        shadowOf(app.getSystemService(LocationManager::class.java)).simulateLocation(fix)
+        idle()
+        runBlocking { withTimeoutOrNull(100) { location.watchFix() } }
+        idle()
+    }
+
+    /** Mit einem Finger verschoben, ohne Schwung am Ende: Das Gleiten danach endet mit der angehaltenen Testuhr nie. */
+    private fun pan() {
+        val down = SystemClock.uptimeMillis()
+        val steps = listOf(MotionEvent.ACTION_DOWN to 1_500f, MotionEvent.ACTION_MOVE to 1_400f, MotionEvent.ACTION_MOVE to 1_200f, MotionEvent.ACTION_CANCEL to 1_200f)
+        steps.forEachIndexed { i, (action, y) ->
+            val event = MotionEvent.obtain(down, down + i * 200L, action, 600f, y, 0)
+            view.dispatchTouchEvent(event)
+            event.recycle()
+        }
+        idle()
+    }
+
+    private fun wish() = "folgt ${location.following}, wartet ${location.waitingForStartFix}"
+
+    /** Am Fadenkreuz selbst auf „Folgen“ getippt, dann im Wald ohne Empfang zweimal gedreht: Mit der nächsten Position folgt die Karte wieder. */
+    @Test
+    fun followingChosenAtTheCrossSurvivesTwoRebuildsWithoutAFix() {
+        var camera = open(saved = null, restore = MapPosition(here, 16.0))
+        cross = true
+        assertTrue("folgt", location.following)
+        withoutFix()
+        for (turn in 1..3) {
+            camera = rebuildWithCross(camera) {}
+            assertEquals("nach dem Drehen $turn", "folgt false, wartet true", wish())
+        }
+        fixArrives()
+        assertEquals("Position da", "folgt true, wartet false", wish())
+        assertShows(here, 16.0)
+    }
+
+    /** Wer zwischen den Drehungen die Karte verschiebt, hat „Folgen“ ausgeschaltet: Es bleibt aus. */
+    @Test
+    fun movingTheMapBetweenRebuildsWithoutAFixEndsTheWish() {
+        val first = open(saved = null, restore = MapPosition(here, 16.0))
+        cross = true
+        withoutFix()
+        val second = rebuildWithCross(first) {}
+        assertEquals("nach dem Drehen", "folgt false, wartet true", wish())
+        pan()
+        rebuildWithCross(second) {}
+        fixArrives()
+        assertEquals("folgt false, wartet false", wish())
+        assertShows(nearby, 16.0)
+    }
+
+    /** „Folgen“ war schon vor dem ersten Drehen aus. */
+    @Test
+    fun followingTurnedOffStaysOffAfterTwoRebuildsWithoutAFix() {
+        val first = open(saved = null, restore = MapPosition(here, 16.0))
+        pan()
+        assertEquals("Karte verschoben", "folgt false, wartet false", wish())
+        cross = true
+        withoutFix()
+        rebuildWithCross(rebuildWithCross(first) {}) {}
+        fixArrives()
+        assertEquals("folgt false, wartet false", wish())
+        assertShows(nearby, 16.0)
+    }
+
+    /** Nur die App wollte folgen und wartete noch, als das Fadenkreuz kam: Die Karte bleibt unter dem Kreuz stehen. */
+    @Test
+    fun theWishOfTheAppAloneDoesNotSurviveTheCross() {
+        withoutFix()
+        val first = open(saved = null, restore = MapPosition(nearby, 16.0))
+        assertEquals("beim Start", "folgt false, wartet true", wish())
+        cross = true
+        rebuildWithCross(rebuildWithCross(first) {}) {}
+        fixArrives()
+        assertEquals("folgt false, wartet false", wish())
+        assertShows(nearby, 16.0)
     }
 
     /** Jede andere Stelle, die die Lage setzt, während „+“ noch vergrößert. */

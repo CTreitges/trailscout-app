@@ -40,13 +40,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 import java.io.File
 import java.io.RandomAccessFile
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.pow
 
 /**
@@ -57,11 +58,11 @@ import kotlin.math.pow
 @Config(sdk = [35], qualifiers = "w411dp-h914dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AreaSheetUiTest {
-    @get:Rule
+    @get:Rule(order = 1)
     val rule = createAndroidComposeRule<ComponentActivity>()
 
-    @get:Rule
-    val disk = TemporaryFolder()
+    @get:Rule(order = 0)
+    val disk = ReadingFolder()
     private val restoring = StateRestorationTester(rule)
 
     private val bench by lazy { AreaQueueBench(TestScope(), disk.newFolder("schlange")) }
@@ -72,6 +73,14 @@ class AreaSheetUiTest {
     private var view = MapPosition(GeoPoint(50.4, 6.5), 12.0)
     private var open by mutableStateOf(true)
     private val left = mutableListOf<String>()
+
+    /** Hält jede Lesung an, solange er gesetzt und nicht freigegeben ist. */
+    @Volatile private var held: HeldReading? = null
+
+    private class HeldReading {
+        val begun = CountDownLatch(1)
+        val go = CountDownLatch(1)
+    }
 
     private val finder = AreaFinder(
         { true }, { true }, { VisibleBox.of(view.center!!, 1080, 1900, view.bearing, 256 * 2.0.pow(view.zoom)) }, { view }, { view = it }, { null },
@@ -84,10 +93,15 @@ class AreaSheetUiTest {
             mapOf(PartKind.ELEVATION to bench.elevation.running(elevation), PartKind.ROUTING to bench.routing.running(routing))
         },
         read = { region, unavailable ->
+            held?.run {
+                begun.countDown()
+                go.await(10, TimeUnit.SECONDS)
+            }
             val loaded = bench.files()
             loaded.forEach(::putOnPhone)
             AreaData.read(region, PhoneMaps.read(phone, phone, null), phone, phone, broken - loaded.toSet(), unavailable, System.currentTimeMillis())
         },
+        io = disk.io,
         online = bench.network.changes.map { it != NetworkKind.NONE },
     )
 
@@ -111,8 +125,15 @@ class AreaSheetUiTest {
     /** Wartet, bis die Zeile für TalkBack genau so klingt. */
     private fun awaitRow(spoken: String) = rule.waitUntil("„$spoken“ fehlt", 10_000) { rule.onAllNodesWithContentDescription(spoken).fetchSemanticsNodes().isNotEmpty() }
 
+    /** Ein neuer Stand macht das Blatt höher oder niedriger. Käme er während eines Tipps, rückte der Knopf unter dem Finger weg. */
+    private fun settle() = disk.settle {
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+    }
+
     private fun tap(text: String) {
         awaitText(text)
+        settle()
         rule.onNodeWithText(text).performClick()
         rule.waitForIdle()
     }
@@ -120,6 +141,7 @@ class AreaSheetUiTest {
     /** Der Knopf einer Zeile heißt für TalkBack mit der Datenart, so ist er eindeutig. */
     private fun tapInRow(spoken: String) {
         awaitRow(spoken)
+        settle()
         rule.onNodeWithContentDescription(spoken).performScrollTo().performClick()
         rule.waitForIdle()
     }
@@ -359,11 +381,30 @@ class AreaSheetUiTest {
         showSheet()
         tap(BOTH)
         tap("Schließen")
-        assertFalse(open)
+        assertFalse("der Tipp auf „Schließen“ ging ins Leere", open)
         assertEquals("Schließen bricht nichts ab", HEIGHTS, bench.loading)
         open = true
         awaitRow("Höhendaten, lädt")
         assertEquals(1, count("Abbrechen"))
+    }
+
+    @Test
+    fun closingDuringAReadingDisturbsNothing() {
+        showSheet()
+        awaitText(BOTH)
+        settle()
+        val reading = HeldReading().also { held = it }
+        tap(BOTH)
+        assertTrue("der Tipp löst eine Lesung aus", reading.begun.await(10, TimeUnit.SECONDS))
+        rule.onNodeWithText("Schließen").performClick()
+        assertFalse(open)
+        rule.waitForIdle()
+        held = null
+        reading.go.countDown()
+        settle() // die Lesung ist zu Ende, ihr Blatt ist weg
+        assertEquals("es lädt weiter", HEIGHTS, bench.loading)
+        open = true
+        awaitRow("Höhendaten, lädt")
     }
 
     private companion object {
