@@ -51,7 +51,7 @@ object LibraryView {
                     (!query.onlyVisible || Library.shownOnMap(p.visible, g.folder)) && (folderHit || matches(needle, p.name, p.note))
                 }
             }
-            FolderGroup(g.folder, sortTracks(tracks, summaries, query.sort), sortPoints(points, query.sort))
+            g.copy(tracks = sortTracks(tracks, summaries, query.sort), points = sortPoints(points, query.sort))
         }
         if (!query.isFiltered) return result
         return result.filterNot { it.isEmpty }

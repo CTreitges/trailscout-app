@@ -19,15 +19,22 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.ui.theme.TsDimens
 
 /**
  * Kopf jedes Vollbilds: links der Zurück-Pfeil (56 dp, Vorleser „Zurück“), daneben die Überschrift, rechts höchstens
- * eine [action] (z. B. [TsMoreMenu]). Steht über dem scrollenden Inhalt, nie darin. Der Titel bricht um.
+ * eine [action] (z. B. [TsMoreMenu]), davor mit [help] das „?“ zur passenden Hilfeseite. Steht über dem scrollenden Inhalt, nie darin. Der Titel bricht um.
  * [onBack] tut dasselbe wie die Zurück-Taste (BackHandler des Bildschirms).
  */
 @Composable
-fun TsTopBar(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
+fun TsTopBar(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    help: HelpPlace? = null,
+    action: (@Composable () -> Unit)? = null,
+) {
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = TsDimens.heroButtonHeight).padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -41,6 +48,7 @@ fun TsTopBar(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, a
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
+        help?.let { TsHelpIcon(it) }
         action?.invoke()
     }
 }

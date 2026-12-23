@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Drehmodi (M3b R2 „Modi“): Knopf reihum, Nadel, Zwei-Finger-Drehung, Kamera nur beim Folgen, Speichern. */
+/** Drehmodi (M3b R2 „Modi“): reihum, Nadel, Zwei-Finger-Drehung, Kamera nur beim Folgen, Speichern. */
 class RotationModeTest {
     @Test
     fun buttonCyclesNorthCourseCompass() {
@@ -20,9 +20,18 @@ class RotationModeTest {
         assertEquals(RotationMode.NORTH_UP, MapRotation.next(RotationMode.FREE))
     }
 
+    /** Die Nadel zeigt, was wirklich gilt: ohne GPS-Kurs dreht „Gehrichtung“ mit dem Kompass, ohne Folgen dreht nichts. */
     @Test
-    fun needleAlwaysTurnsNorthUp() {
-        assertEquals(RotationMode.NORTH_UP, MapRotation.onNeedle())
+    fun needleShowsWhatReallyTurnsTheMap() {
+        fun of(mode: RotationMode, following: Boolean = true, courseFeed: Boolean = true) = MapRotation.needle(mode, following, courseFeed)
+        assertEquals(NeedleState(RotationMode.COURSE_UP), of(RotationMode.COURSE_UP))
+        assertEquals(NeedleState(RotationMode.COURSE_UP, shown = RotationMode.COMPASS), of(RotationMode.COURSE_UP, courseFeed = false))
+        assertEquals(NeedleState(RotationMode.COURSE_UP, resting = true), of(RotationMode.COURSE_UP, following = false, courseFeed = false))
+        assertEquals(NeedleState(RotationMode.COMPASS), of(RotationMode.COMPASS, courseFeed = false))
+        assertEquals(NeedleState(RotationMode.COMPASS, resting = true), of(RotationMode.COMPASS, following = false))
+        listOf(RotationMode.NORTH_UP, RotationMode.FREE).forEach { mode ->
+            listOf(true, false).forEach { assertEquals("ohne Selbstdrehen ruht nichts", NeedleState(mode), of(mode, following = it, courseFeed = it)) }
+        }
     }
 
     @Test
@@ -63,7 +72,7 @@ class RotationModeTest {
 
     @Test
     fun recreatedActivityKeepsFreeRotationOverStoredMode() {
-        // Review PR #28: die MapView stellt die gedrehte Kamera wieder her, der Knopf muss „frei gedreht“ zeigen.
+        // Review PR #28: die MapView stellt die gedrehte Kamera wieder her, die Nadel muss „von Hand gedreht“ zeigen.
         assertEquals(RotationMode.FREE, MapRotation.restore("FREE", "COURSE_UP"))
         assertEquals(RotationMode.COMPASS, MapRotation.restore("COMPASS", "NORTH_UP"))
         assertEquals(RotationMode.COURSE_UP, MapRotation.restore(null, "COURSE_UP"))

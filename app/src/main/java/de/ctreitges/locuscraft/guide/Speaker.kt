@@ -15,7 +15,7 @@ import java.util.Locale
  * Deutsche Sprachausgabe über die Android-TTS, offline bevorzugt: von den deutschen Stimmen wird eine ohne Netz gewählt,
  * falls vorhanden. Jede Ansage steht im Log (Tag `LcNav`, „Ansage …“), auch wenn keine Stimme da ist — so lässt sich die
  * Führung im Container ohne Ton prüfen. Während einer Ansage wird andere Musik leiser (Audio-Fokus „duck“). Bei
- * einem Anruf oder verweigertem Fokus bleibt die Stimme still; die Ansage verfällt, nachgeholt wäre sie falsch.
+ * einem Anruf oder verweigertem Fokus bleiben Stimme und Warnton still; die Ansage verfällt, nachgeholt wäre sie falsch.
  * [onIdle] meldet das Ende der letzten Ansage (aus einem eigenen Thread; Hilfe: „Vorlesen“ ist fertig).
  * [beep] = kurzer Warnton (Track verlassen), damit es auch bei leiser Stimme auffällt.
  */
@@ -102,8 +102,11 @@ class Speaker(context: Context, private val onIdle: () -> Unit = {}, private val
         release()
     }
 
+    /** Folgt der Stimme: im Anruf oder bei verweigertem Fokus kein Ton. Gibt den Fokus selbst zurück, falls keine Ansage folgt. */
     fun beep() {
-        tones?.startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_MS)
+        queue.started()
+        if (maySpeak()) tones?.startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_MS) else Log.i(TAG, "Kein Warnton: Anruf oder Audio-Fokus verweigert")
+        release()
     }
 
     /** Musik erst wieder laut, wenn die letzte wartende Ansage fertig ist (nicht zwischen zwei Ansagen). */

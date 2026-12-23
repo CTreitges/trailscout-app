@@ -26,13 +26,13 @@ class LabelGridTest {
     }
 
     @Test
-    fun firstPointPerCellIsKeptInListOrder() {
+    fun newestPointPerCellIsKeptInListOrder() {
         val cell = 0.01
         val xs = doubleArrayOf(0.101, 0.102, 0.205, 0.109, 0.111, -0.001)
         val ys = doubleArrayOf(0.501, 0.508, 0.501, 0.505, 0.505, 0.505)
         // 0 und 1 und 3 in Zelle (10, 50); 4 liegt in (11, 50); 5 links der Null in (−1, 50).
-        assertArrayEquals(intArrayOf(0, 2, 4, 5), IconCells.firstPerCell(xs, ys, cell))
-        assertArrayEquals(IntArray(0), IconCells.firstPerCell(DoubleArray(0), DoubleArray(0), cell))
+        assertArrayEquals(intArrayOf(2, 3, 4, 5), IconCells.lastPerCell(xs, ys, cell))
+        assertArrayEquals(IntArray(0), IconCells.lastPerCell(DoubleArray(0), DoubleArray(0), cell))
     }
 
     @Test
@@ -40,8 +40,8 @@ class LabelGridTest {
         // Gleiche Weltkoordinaten → gleiche Auswahl, egal welcher Ausschnitt gerade gezeichnet wird.
         val xs = DoubleArray(400) { 0.3 + (it % 20) * 1e-5 }
         val ys = DoubleArray(400) { 0.4 + (it / 20) * 1e-5 }
-        val a = IconCells.firstPerCell(xs, ys, 4e-5)
-        assertArrayEquals(a, IconCells.firstPerCell(xs.copyOf(), ys.copyOf(), 4e-5))
+        val a = IconCells.lastPerCell(xs, ys, 4e-5)
+        assertArrayEquals(a, IconCells.lastPerCell(xs.copyOf(), ys.copyOf(), 4e-5))
         assertTrue(a.size in 2 until 400)
     }
 }

@@ -44,7 +44,9 @@ import de.ctreitges.locuscraft.guide.NavFormat
 import de.ctreitges.locuscraft.guide.NavState
 import de.ctreitges.locuscraft.guide.NavigationReplace
 import de.ctreitges.locuscraft.guide.VoiceStatus
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.routing.TurnCommand
+import de.ctreitges.locuscraft.ui.components.TsHelpButton
 import de.ctreitges.locuscraft.ui.components.TsSecondaryButton
 import de.ctreitges.locuscraft.ui.theme.TsDimens
 import de.ctreitges.locuscraft.ui.theme.ts
@@ -173,6 +175,7 @@ internal fun NavigationDetails(navigation: NavigationUi, scrolls: Boolean = true
                 if (voice && navigation.state.voice == VoiceStatus.MISSING) {
                     Text(stringResource(R.string.nav_voice_missing), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.ts.warning)
                 }
+                TsHelpButton(HelpPlace.NAVIGATION, Modifier.fillMaxWidth())
             }
             Spacer(Modifier.height(8.dp))
             TsSecondaryButton(stringResource(R.string.panel_nav_stop), { asking = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_close)

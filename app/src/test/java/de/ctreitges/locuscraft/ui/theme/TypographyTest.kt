@@ -37,17 +37,12 @@ class TypographyTest {
         assertEquals(18.sp, TsTypography.bodyLarge.fontSize)
     }
 
-    /**
-     * Feste Größen unter 16 sp im Code. Die zwei bekannten Stellen stellen die Issues ihrer Bildschirme um und
-     * streichen sie dann hier; neue kommen nicht dazu.
-     */
+    /** Feste Größen unter 16 sp gibt es im Code nicht mehr. */
     @Test
     fun noNewFixedSizeBelowSixteenSp() {
-        val known = mapOf("LibraryScreen.kt" to 1)
         val found = resFile("src/main/java").walkTopDown().filter { it.extension == "kt" }
             .associate { f -> f.name to SMALL.findAll(f.readText()).count() }.filterValues { it > 0 }
-        val fresh = found.filter { (file, count) -> count > (known[file] ?: 0) }
-        assertTrue("Bedientext unter 16 sp: $fresh", fresh.isEmpty())
+        assertTrue("Bedientext unter 16 sp: $found", found.isEmpty())
     }
 
     @Test

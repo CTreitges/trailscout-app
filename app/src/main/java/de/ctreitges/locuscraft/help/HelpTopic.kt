@@ -13,7 +13,6 @@ enum class HelpTopic {
     POINTS,
     TOURS,
     BACKUP,
-    EMERGENCY,
     INTERNET,
     TROUBLE,
 }
@@ -28,6 +27,7 @@ enum class HelpPlace(val topic: HelpTopic) {
     MAPS_AND_DATA(HelpTopic.MAPS),
     RECORDING_PROFILE(HelpTopic.RECORDING),
     RECORDING_PANEL(HelpTopic.RECORDING),
+    RIDE(HelpTopic.RECORDING),
     PLANNER(HelpTopic.PLANNING),
     ROUND_TRIP(HelpTopic.PLANNING),
     NAVIGATION(HelpTopic.GUIDANCE),
@@ -41,7 +41,6 @@ enum class HelpPlace(val topic: HelpTopic) {
     LIBRARY(HelpTopic.TOURS),
     IMPORT(HelpTopic.TOURS),
     BACKUP(HelpTopic.BACKUP),
-    EMERGENCY(HelpTopic.EMERGENCY),
     WEATHER(HelpTopic.INTERNET),
     SEARCH_ONLINE(HelpTopic.INTERNET),
     COMPASS(HelpTopic.TROUBLE),

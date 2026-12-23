@@ -109,9 +109,10 @@ class DemTileTest {
         file("N50E008.hgt.part", DemTile.HGT_BYTES)
         file("fremd.hgt", DemTile.HGT_BYTES)
         assertEquals(listOf("N50E006", "N51E006"), DemTile.loaded(dir))
+        assertEquals("da, aber mit falscher Größe", listOf("N50E007"), DemTile.broken(dir))
         DemTile.removeLeftovers(dir)
         assertEquals(listOf("N50E006.hgt", "N50E007.hgt", "N51E006.hgt", "fremd.hgt"), dir.names())
-        assertEquals(emptyList<String>(), DemTile.loaded(File(dir, "gibt-es-nicht")))
+        assertEquals(emptyList<String>(), DemTile.loaded(File(dir, "gibt-es-nicht")) + DemTile.broken(File(dir, "gibt-es-nicht")))
     }
 
     // --- Download ---

@@ -40,13 +40,27 @@ class CoordinatesController(private val onMarked: () -> Unit = {}) {
         private set
     private var heldLabel: String? = null
 
-    /** Das weggelegte Ziel steckt im Plan und ist nur noch für „Rückgängig“ gemerkt ([settleHeldTarget]). */
-    var heldTaken by mutableStateOf(false)
+    /**
+     * So viele Schritte hatte der Plan, bevor das weggelegte Ziel mit dem Start hineinkam; es ist dann nur noch für
+     * „Rückgängig“ gemerkt ([settleHeldTarget]). null = es wartet noch.
+     */
+    var heldTakenAt by mutableStateOf<Int?>(null)
+    private val heldTaken: Boolean get() = heldTakenAt != null
+
+    /** Ziel, das Messen oder Rundtour Platz macht ([stepAside]); der Marker bleibt stehen. */
+    private var aside by mutableStateOf<GeoPoint?>(null)
+    private var asideLabel: String? = null
 
     /** Was auf der Karte als Ziel markiert ist. */
-    val marked: GeoPoint? get() = target ?: held.takeUnless { heldTaken }
+    val marked: GeoPoint? get() = target ?: waiting ?: aside
 
-    val markedLabel: String? get() = if (target != null) label else heldLabel.takeUnless { heldTaken }
+    val markedLabel: String? get() = when {
+        target != null -> label
+        waiting != null -> heldLabel
+        else -> asideLabel
+    }
+
+    private val waiting: GeoPoint? get() = held.takeUnless { heldTaken }
 
     /** Bildschirm „Mein Standort“ offen. */
     var sharing by mutableStateOf(false)
@@ -112,20 +126,48 @@ class CoordinatesController(private val onMarked: () -> Unit = {}) {
     fun holdTarget() {
         held = target
         heldLabel = label
-        heldTaken = false
+        heldTakenAt = null
         clearTarget()
     }
 
     /** Planer beendet: Ein noch wartendes Ziel ist wieder markiert; ein inzwischen neu markiertes geht vor. */
     fun returnHeld() {
-        if (target == null) marked?.let { mark(it, heldLabel) }
+        if (target == null) waiting?.let { mark(it, heldLabel) }
         dropHeld()
     }
 
     fun dropHeld() {
         held = null
         heldLabel = null
-        heldTaken = false
+        heldTakenAt = null
+    }
+
+    /** Messen oder Rundtour beginnt: Die Leiste gehört ihr, das Ziel kommt danach wieder ([comeBack]). */
+    fun stepAside() {
+        val point = target ?: waiting ?: return
+        asideLabel = markedLabel
+        aside = point
+        clearTarget()
+        if (!heldTaken) dropHeld()
+    }
+
+    /** Keine Arbeit ist mehr offen: Das Ziel ist wieder markiert; ein inzwischen neu markiertes geht vor. */
+    fun comeBack() {
+        val point = aside ?: return
+        if (target == null) mark(point, asideLabel)
+        dropAside()
+    }
+
+    private fun dropAside() {
+        aside = null
+        asideLabel = null
+    }
+
+    /** Navigation beginnt: Kein Ziel ist mehr markiert. Steckt es im weggelegten Plan, bleibt es für „Rückgängig“ gemerkt. */
+    fun startNavigation() {
+        clearTarget()
+        dropAside()
+        if (!heldTaken) dropHeld()
     }
 
     /** „Als Ziel“ ging nicht (kein Start): Leiste bleibt mit Hinweis. */
@@ -158,6 +200,10 @@ class CoordinatesController(private val onMarked: () -> Unit = {}) {
             out.putDoubleArray(KEY_HELD, doubleArrayOf(it.lat, it.lon))
             out.putString(KEY_HELD_LABEL, heldLabel)
         }
+        aside?.let {
+            out.putDoubleArray(KEY_ASIDE, doubleArrayOf(it.lat, it.lon))
+            out.putString(KEY_ASIDE_LABEL, asideLabel)
+        }
     }
 
     fun restoreState(saved: Bundle?) {
@@ -168,6 +214,8 @@ class CoordinatesController(private val onMarked: () -> Unit = {}) {
         target = saved.point(KEY_TARGET)
         held = saved.point(KEY_HELD)
         heldLabel = saved.getString(KEY_HELD_LABEL)
+        aside = saved.point(KEY_ASIDE)
+        asideLabel = saved.getString(KEY_ASIDE_LABEL)
         error = CoordinateError.entries.firstOrNull { it.name == saved.getString(KEY_ERROR) }
         notice = CoordinateNotice.entries.firstOrNull { it.name == saved.getString(KEY_NOTICE) }
         label = saved.getString(KEY_LABEL)?.takeIf { target != null }
@@ -185,5 +233,7 @@ class CoordinatesController(private val onMarked: () -> Unit = {}) {
         const val KEY_LABEL = "coordinates.label"
         const val KEY_HELD = "coordinates.held"
         const val KEY_HELD_LABEL = "coordinates.heldLabel"
+        const val KEY_ASIDE = "coordinates.aside"
+        const val KEY_ASIDE_LABEL = "coordinates.asideLabel"
     }
 }

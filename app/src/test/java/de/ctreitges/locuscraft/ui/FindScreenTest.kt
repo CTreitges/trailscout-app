@@ -1,6 +1,10 @@
 package de.ctreitges.locuscraft.ui
 
+import android.content.Context
 import android.os.Bundle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -13,8 +17,11 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.coordinates.PositionTexts
+import de.ctreitges.locuscraft.library.MemoryLibraryDao
 import de.ctreitges.locuscraft.offline.IndexedPlaces
 import de.ctreitges.locuscraft.offline.MapPlace
 import de.ctreitges.locuscraft.offline.NearbyKind
@@ -80,7 +87,7 @@ class FindScreenTest {
         sees("1 Treffer auf deiner Karte")
         sees("Adenau")
         sees("Stadt")
-        sees("4,86 km entfernt, Richtung Nord")
+        sees("4,86\u00A0km entfernt, Richtung Nord")
         assertTrue("Der erste Schritt bleibt auf dem Handy", sent.isEmpty())
     }
 
@@ -124,7 +131,7 @@ class FindScreenTest {
         type("50.3829, 6.9306")
         sees("Das sind Koordinaten. Was möchtest du tun?")
         sees("N 50,38290°   O 6,93060°")
-        sees("4,86 km entfernt, Richtung Nord")
+        sees("4,86\u00A0km entfernt, Richtung Nord")
         rule.onNodeWithText("Suchen").assertDoesNotExist()
         rule.onNodeWithText("Im Internet suchen").assertDoesNotExist()
         rule.onNode(hasSetTextAction()).performImeAction()
@@ -395,5 +402,36 @@ class FindScreenTest {
     } catch (e: InterruptedException) {
         interrupted.countDown()
         throw e
+    }
+
+    /** Prüfer TF-FIND: Nach „Als Punkt speichern“ steht man wieder in der Trefferliste, die Karte ist verdeckt. */
+    @Test
+    fun savedPointIsConfirmedAboveTheHits() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val messages = MapMessages(context.resources)
+        val library = LibraryController(context, CoroutineScope(Dispatchers.Unconfined), MemoryLibraryDao()) {}
+        val focused = object : WindowInfo {
+            override val isWindowFocused = true
+        }
+        val search = controller()
+        rule.show(1f) {
+            CompositionLocalProvider(LocalWindowInfo provides focused) {
+                val recent = messages.recent()
+                FindFrame(recent, onDismiss = { closeLibraryMessage(library, messages, recent) }) {
+                    SearchScreen(search, { here }, recorded.actions, onNearby = {}, onEnterCoordinates = {})
+                }
+            }
+        }
+        type("adenau")
+        tap("Suchen")
+        val saved = context.getString(R.string.point_saved, "Adenau")
+        repeat(2) { // zweimal derselbe Name: jede Meldung kommt neu
+            rule.runOnIdle { messages.say(saved) }
+            rule.onNodeWithText(saved).assertIsDisplayed()
+            sees("1 Treffer auf deiner Karte")
+            rule.mainClock.advanceTimeBy(1_100) // die Knöpfe ruhen wie an jeder Meldung zuerst eine Sekunde
+            rule.onNodeWithText("Schließen").performClick()
+            rule.onNodeWithText(saved).assertDoesNotExist()
+        }
     }
 }

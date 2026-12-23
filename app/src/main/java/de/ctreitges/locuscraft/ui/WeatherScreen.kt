@@ -1,6 +1,5 @@
 package de.ctreitges.locuscraft.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,6 +36,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
+import de.ctreitges.locuscraft.ui.components.ScreenBackHandler
 import de.ctreitges.locuscraft.ui.components.TsPrimaryButton
 import de.ctreitges.locuscraft.ui.components.TsTopBar
 import de.ctreitges.locuscraft.ui.theme.TsDimens
@@ -71,7 +72,7 @@ fun WeatherScreen(
     modifier: Modifier = Modifier,
     clock: () -> Instant = Instant::now,
 ) {
-    BackHandler(onBack = weather::close)
+    ScreenBackHandler(onBack = weather::close)
     var now by remember { mutableStateOf(clock()) }
     LaunchedEffect(visible) {
         if (!visible) return@LaunchedEffect
@@ -87,7 +88,7 @@ fun WeatherScreen(
     val summary = remember(report, time) { report?.let { WeatherSummary.of(it, time) } }
     val scroll = rememberScrollState()
     Column(modifier.fillMaxSize()) {
-        TsTopBar(stringResource(R.string.help_name_weather), onBack = weather::close)
+        TsTopBar(stringResource(R.string.help_name_weather), onBack = weather::close, help = HelpPlace.WEATHER)
         Column(
             Modifier.weight(1f).fillMaxWidth().scrollbar(scroll).verticalScroll(scroll)
                 .padding(horizontal = TsDimens.screenPadding, vertical = 12.dp),

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.LinearProgressIndicator
@@ -16,6 +17,12 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -44,7 +51,7 @@ import de.ctreitges.locuscraft.ui.theme.tsOutlinedButtonColors
 /**
  * Abschnitt „Karten“: jede Karte als große Zeile mit Auswahlknopf (Name, Größe, Gebiet) und „Löschen“, die aktive ist
  * markiert und umrandet. Alle OpenAndroMaps-Teile sind eine Zeile „OpenAndroMaps“ mit Stil, darunter jeder Teil mit
- * „Löschen“. Darunter „Karte hinzufügen“ — der einzige Ort dafür, während der Übernahme stattdessen Fortschritt und
+ * „Löschen“. Darunter „Karte hinzufügen“ — während der Übernahme stattdessen Fortschritt und
  * „Abbrechen“ — und „Karten holen“ (Downloadseite im Browser). [onAskDelete] stellt erst die Rückfrage.
  */
 internal fun LazyListScope.mapsSection(state: SettingsState, actions: SettingsActions, onAskDelete: (MapInfo) -> Unit) {
@@ -85,6 +92,44 @@ internal fun LazyListScope.mapsSection(state: SettingsState, actions: SettingsAc
             Text(stringResource(R.string.maps_get_hint), style = MaterialTheme.typography.bodyLarge)
         }
     }
+}
+
+/** Schlüssel der Zeilen in [mapsSection] bis „Karte hinzufügen“, in ihrer Reihenfolge. */
+private fun mapsSectionKeys(state: SettingsState): List<String> = buildList {
+    add("maps-title")
+    state.maps.forEach { add(it.file.name) }
+    if (state.oamParts.isNotEmpty()) add("oam")
+    state.oamParts.forEach { add("oam:" + it.file.name) }
+    add("maps-add")
+}
+
+/**
+ * Hält eine Karten-Übernahme im Bild: mit [toProgress] beim Öffnen den Fortschritt, nach dem Ende die neue Karte.
+ * Gerollt wird nur, wenn die Zeile nicht schon ganz zu sehen ist, und am Ende nicht, wenn man weiter unten liest.
+ */
+@Composable
+internal fun ShowImport(state: SettingsState, list: LazyListState, toProgress: Boolean) {
+    val keys = mapsSectionKeys(state)
+    var opened by rememberSaveable { mutableStateOf(false) } // nach dem Drehen bleibt die Liste, wo sie war
+    var before by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) } // Zeilen während der Übernahme
+    LaunchedEffect(state.importing) {
+        if (state.importing) {
+            before = ArrayList(keys)
+            if (toProgress && !opened) list.reveal(keys, "maps-add")
+        } else {
+            val new = before?.let { old -> keys.lastOrNull { it !in old } }
+            before = null
+            if (new != null && list.firstVisibleItemIndex < keys.size) list.reveal(keys, new)
+        }
+        opened = true
+    }
+}
+
+private suspend fun LazyListState.reveal(keys: List<String>, key: String) {
+    withFrameNanos { } // erst dann kennt die Liste ihre neuen Zeilen
+    val shown = layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
+    val whole = shown != null && shown.offset >= layoutInfo.viewportStartOffset && shown.offset + shown.size <= layoutInfo.viewportEndOffset
+    if (!whole) scrollToItem(keys.indexOf(key))
 }
 
 // Context7: Compose Material 3 „Progress indicators“ — LinearProgressIndicator(progress = { … }) bzw. unbestimmt.

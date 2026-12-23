@@ -24,14 +24,17 @@ import de.ctreitges.locuscraft.navigation.RerouteFailure
 import de.ctreitges.locuscraft.navigation.RerouteRequest
 import de.ctreitges.locuscraft.routing.BRouterEngine
 import de.ctreitges.locuscraft.routing.RouteResult
+import de.ctreitges.locuscraft.routing.TileName
 import de.ctreitges.locuscraft.routing.files.RoutingFiles
 import de.ctreitges.locuscraft.settings.SettingsStore
+import de.ctreitges.locuscraft.ui.brokenRouteNotes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -181,7 +184,8 @@ class NavigationService : Service() {
                 withContext(Dispatchers.Default) {
                     try {
                         val e = engine ?: RoutingFiles.engine(this@NavigationService).also { engine = it }
-                        e.route(request.waypoints, request.profile)
+                        val attempt = brokenRouteNotes(this@NavigationService).attempt(TileName.tilesNear(request.waypoints))
+                        attempt.finished(e.route(request.waypoints, request.profile)) { !isActive }
                     } catch (e: Exception) { // Profile nicht kopierbar o. Ä.: wie „kein Weg“
                         RouteResult.Failed(e.message ?: e.toString())
                     }

@@ -12,6 +12,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -31,7 +34,7 @@ class RoutingData(
     context: Context,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    private val dir: File = RoutingFiles.segmentDir(context),
+    val dir: File = RoutingFiles.segmentDir(context),
     private val newDownloader: () -> TileDownloader = { TileDownloader(dir) },
     private val online: () -> Boolean = { NetworkState.isOnline(context) },
 ) {
@@ -48,6 +51,14 @@ class RoutingData(
     @Volatile
     private var running: TileDownloader? = null
 
+    private val runningFor = MutableStateFlow<DownloadOwner?>(null)
+
+    /** Für wen gerade geladen wird; null = frei. Lädt der Planer in `onDone` gleich die nächste Kachel, bleibt es durchgehend seins. */
+    val owner: StateFlow<DownloadOwner?> = runningFor.asStateFlow()
+
+    /** Die Schlange „Daten für diese Gegend“ lädt gerade, auch Höhendaten oder Karten; andere starten dann nichts. */
+    var reserved by mutableStateOf(false)
+
     /** Beim Start der Activity: Reste abgebrochener Downloads löschen (nicht während eines Downloads), Liste lesen. */
     fun load() {
         if (progress == null) RoutingTiles.removeLeftovers(dir)
@@ -60,12 +71,18 @@ class RoutingData(
 
     /**
      * Kachel laden; während ein Download läuft, wird ein zweiter ignoriert (Knöpfe sind dann gesperrt). [onDone] bekommt
-     * das Ergebnis nach dem Aktualisieren der Liste (der Planer lädt so mehrere Kacheln nacheinander).
+     * das Ergebnis nach dem Aktualisieren der Liste (der Planer lädt so mehrere Kacheln nacheinander). Ist [reserved]
+     * gesetzt, sagt die Meldung das, und das Ergebnis ist [TileDownload.Cancelled].
      */
-    fun download(name: String, onDone: (TileDownload) -> Unit = {}) {
+    fun download(name: String, owner: DownloadOwner = DownloadOwner.SETTINGS, onDone: (TileDownload) -> Unit = {}) {
         if (progress != null) return
+        if (reserved && owner != DownloadOwner.AREA) {
+            message = context.getString(R.string.areaqueue_busy)
+            return onDone(TileDownload.Cancelled)
+        }
         progress = DownloadProgress(name, 0, null)
         message = null
+        runningFor.value = owner
         val downloader = newDownloader().also { running = it }
         scope.launch {
             val result = try {
@@ -83,6 +100,7 @@ class RoutingData(
             refresh()
             message = text(name, result)
             onDone(result)
+            if (progress == null) runningFor.value = null
         }
     }
 
@@ -91,7 +109,12 @@ class RoutingData(
         if (progress == null) message = null
     }
 
-    /** Laufenden Download abbrechen; die halbe Datei verwirft der Downloader. */
+    /** Nur abbrechen, was [owner] selbst gestartet hat, auch vor dem Drehen; der Download eines anderen läuft weiter. */
+    fun cancelOwn(owner: DownloadOwner) {
+        if (runningFor.value == owner) cancel()
+    }
+
+    /** Laufenden Download abbrechen, gleich von wem (Knopf „Abbrechen“ neben dem Fortschritt); die halbe Datei verwirft der Downloader. */
     fun cancel() {
         running?.cancel()
     }

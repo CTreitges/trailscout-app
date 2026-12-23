@@ -10,6 +10,9 @@ class PlanHistory private constructor(val plan: RoutePlan, private val past: Lis
     /** „Rückgängig“ anbieten. */
     val canUndo: Boolean get() = past.isNotEmpty()
 
+    /** So viele Schritte nimmt „Rückgängig“ noch zurück. */
+    val steps: Int get() = past.size
+
     /** Neuer Stand. Andere Punkte, ein anderes Profil oder eine andere Strecke sind ein Schritt; einen Punkt zu wählen ist keiner. */
     fun change(next: RoutePlan): PlanHistory {
         val step = next.points != plan.points || next.profile != plan.profile || next.alternative != plan.alternative

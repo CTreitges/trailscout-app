@@ -101,6 +101,16 @@ class ZoomLimitTest {
         assertEquals(MAX, position.zoomLevel)
     }
 
+    /** TF-BLANKMAP: zwei Finger greifen zu, während „+“ noch vergrößert; danach passen Maßstab und Stufe. */
+    @Test
+    fun pinchDuringAZoomStillFitsAfterwards() {
+        startAt(10)
+        position.zoomBy(3)
+        Pinch(400f, 800f).lift()
+        Thread.sleep(600)
+        assertEquals(2.0.pow(position.zoomLevel.toInt()), position.scaleFactor, 0.0)
+    }
+
     private companion object {
         const val MIN: Byte = 3
         const val MAX: Byte = 20

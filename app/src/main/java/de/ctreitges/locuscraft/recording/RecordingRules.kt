@@ -38,7 +38,7 @@ enum class RecordingProblem(val action: ProblemAction?) {
     STORAGE_LOW(ProblemAction.STORAGE_SETTINGS),
 }
 
-/** Zeit ohne Punkte, nach der die Aufzeichnung von selbst weiterläuft. */
+/** Zeit ohne Aufzeichnung, vom Abbruch bis sie von selbst weiterläuft. */
 data class RecordingGap(val fromMillis: Long, val toMillis: Long)
 
 /** Ergebnis von [RecordingRules.reopen]: neuer Stand und die zu meldende Lücke (null = keine). */
@@ -119,25 +119,33 @@ object RecordingRules {
     /** Seit wann die Aufzeichnung unfreiwillig steht; null = läuft, eigene Pause oder beendet. */
     fun interruptedSince(track: TrackEntity): Long? = track.endedAtMillis.takeIf { track.state == TrackState.PAUSED }
 
-    /** Bis hierhin lief die Aufzeichnung sicher: letzter Punkt oder letztes Start/Weiter, was später war. */
-    private fun lastActiveMillis(track: TrackEntity, lastPointMillis: Long?, nowMillis: Long): Long =
-        maxOf(lastPointMillis ?: 0, track.resumedAtMillis ?: track.startedAtMillis).coerceAtMost(nowMillis)
+    /**
+     * Bis hierhin lief die Aufzeichnung sicher: letzter Punkt, letztes Start/Weiter oder Merker des Dienstes [mark],
+     * was später war. Ohne gültigen Merker zählt eine Rast vor einem Absturz nicht mit.
+     */
+    private fun lastActiveMillis(track: TrackEntity, lastPointMillis: Long?, nowMillis: Long, mark: AliveMark?): Long =
+        maxOf(lastPointMillis ?: 0, track.resumedAtMillis ?: track.startedAtMillis, mark?.within(track, nowMillis) ?: 0)
+            .coerceAtMost(nowMillis)
 
     /**
      * Die Datenbank sagt „läuft“, aber der Dienst [service] meldet, dass niemand aufzeichnet: seit wann die Uhr steht.
      * null = die Aufzeichnung läuft wirklich oder ist pausiert.
      */
-    fun standsSince(track: TrackEntity, service: RecordingProblem?, lastPointMillis: Long?, nowMillis: Long): Long? {
+    fun standsSince(
+        track: TrackEntity, service: RecordingProblem?, lastPointMillis: Long?, nowMillis: Long, mark: AliveMark? = null,
+    ): Long? {
         val stands = service == RecordingProblem.STANDS || service == RecordingProblem.INTERRUPTED
-        return if (stands && track.state == TrackState.RECORDING) lastActiveMillis(track, lastPointMillis, nowMillis) else null
+        return if (stands && track.state == TrackState.RECORDING) lastActiveMillis(track, lastPointMillis, nowMillis, mark) else null
     }
 
     /**
      * Pause oder Stopp ([action]). Zeichnet der Dienst nicht selbst auf ([recordingHere] false: Prozessende, Fortsetzen
-     * gescheitert), endet die Bewegungszeit beim letzten Punkt statt jetzt.
+     * gescheitert), endet die Bewegungszeit beim Abbruch ([lastActiveMillis]) statt jetzt.
      */
-    fun end(action: String, track: TrackEntity, recordingHere: Boolean, lastPointMillis: Long?, nowMillis: Long): TrackEntity = when {
-        !recordingHere -> withoutForeground(action, track, lastPointMillis, nowMillis)
+    fun end(
+        action: String, track: TrackEntity, recordingHere: Boolean, lastPointMillis: Long?, nowMillis: Long, mark: AliveMark? = null,
+    ): TrackEntity = when {
+        !recordingHere -> withoutForeground(action, track, lastPointMillis, nowMillis, mark)
         action == RecordingService.ACTION_STOP -> stop(track, nowMillis)
         else -> pause(track, nowMillis)
     }
@@ -147,12 +155,12 @@ object RecordingRules {
 
     /**
      * Öffnen der App oder Neustart des Dienstes nach einem Prozessende: Eine unterbrochene Aufzeichnung läuft von
-     * selbst weiter, die Zeit ohne Punkte zählt nicht als Bewegungszeit, danach beginnt ein neuer Abschnitt
+     * selbst weiter, die Zeit seit dem Abbruch zählt nicht als Bewegungszeit, danach beginnt ein neuer Abschnitt
      * ([restore]). Eine eigene Pause bleibt Pause. Nicht für einen Dienst, der gerade aufzeichnet.
      */
-    fun reopen(track: TrackEntity, lastPointMillis: Long?, nowMillis: Long): Reopened {
+    fun reopen(track: TrackEntity, lastPointMillis: Long?, nowMillis: Long, mark: AliveMark? = null): Reopened {
         val since = when (track.state) {
-            TrackState.RECORDING -> lastActiveMillis(track, lastPointMillis, nowMillis)
+            TrackState.RECORDING -> lastActiveMillis(track, lastPointMillis, nowMillis, mark)
             else -> interruptedSince(track) ?: return Reopened(track, null)
         }
         val gap = RecordingGap(since, nowMillis).takeIf { nowMillis - since >= MIN_GAP_MS }
@@ -230,11 +238,11 @@ object RecordingRules {
      * Der Dienst darf nicht in den Vordergrund (Standort-Erlaubnis fehlt, z. B. entzogen): was der Befehl [action]
      * dann trotzdem an der Aufzeichnung ändert. Stopp beendet (der Speichern-Bildschirm kommt), Pause pausiert, alles
      * andere unterbricht eine laufende Aufzeichnung: Sie läuft beim Öffnen von selbst weiter ([reopen]). Weiter nach
-     * eigener Pause bleibt ohne Wirkung. Sie endet beim letzten Trackpunkt [lastPointMillis], damit die Zeit ohne
-     * Erlaubnis nicht als Bewegungszeit zählt.
+     * eigener Pause bleibt ohne Wirkung. Sie endet beim Abbruch ([lastActiveMillis]), damit die Zeit ohne Erlaubnis
+     * nicht als Bewegungszeit zählt.
      */
-    fun withoutForeground(action: String, track: TrackEntity, lastPointMillis: Long?, nowMillis: Long): TrackEntity {
-        val endMillis = if (track.state == TrackState.RECORDING) lastActiveMillis(track, lastPointMillis, nowMillis) else nowMillis
+    fun withoutForeground(action: String, track: TrackEntity, lastPointMillis: Long?, nowMillis: Long, mark: AliveMark? = null): TrackEntity {
+        val endMillis = if (track.state == TrackState.RECORDING) lastActiveMillis(track, lastPointMillis, nowMillis, mark) else nowMillis
         return when (action) {
             RecordingService.ACTION_STOP -> stop(track, endMillis)
             RecordingService.ACTION_PAUSE -> pause(track, endMillis)

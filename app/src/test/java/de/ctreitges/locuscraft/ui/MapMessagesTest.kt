@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -26,7 +27,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -35,6 +35,8 @@ import de.ctreitges.locuscraft.library.PointEntity
 import de.ctreitges.locuscraft.location.FixState
 import de.ctreitges.locuscraft.location.LocationAccess
 import de.ctreitges.locuscraft.location.LocationBanner
+import de.ctreitges.locuscraft.location.LocationState
+import de.ctreitges.locuscraft.location.PointHere
 import de.ctreitges.locuscraft.location.LocationStatus
 import de.ctreitges.locuscraft.recording.LiveValues
 import de.ctreitges.locuscraft.recording.RecordingGap
@@ -49,6 +51,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 
 /**
  * Meldungen des Kartenbildschirms (map-screen.md §2.6): jede Art in Ruhe, beim Folgen und beim Aufzeichnen zu sehen und
@@ -73,15 +76,18 @@ class MapMessagesTest {
     private var follow by mutableStateOf(FollowState.OFF)
     private var fix by mutableStateOf(FixState.FRESH)
     private var access by mutableStateOf(LocationAccess.PRECISE)
+    private var locationOn by mutableStateOf(true)
     private var recording by mutableStateOf<RecordingUi>(RecordingUi.Idle)
     private var work by mutableStateOf<BarWork?>(null)
     private var back by mutableStateOf(BackState())
+    private var fileSources by mutableStateOf<String?>(null)
 
     private val effects = NoticeEffects(
         undo = { called += "Rückgängig" },
         allowLocation = { called += "Erlaubnis" },
         openAppSettings = { called += "App-Einstellungen" },
         openLocationSettings = { called += "Standort-Schalter" },
+        savePointAnyway = { called += "Trotzdem speichern, genannt $it" },
         dismissBanner = { conditions = conditions.copy(banner = LocationBanner.NONE) },
         clearNotStarted = { conditions = conditions.copy(notStarted = null) },
         problem = { called += it.name },
@@ -89,17 +95,21 @@ class MapMessagesTest {
 
     private fun showMap(fontScale: Float = 1f) = rule.show(fontScale) {
         val all = conditions.copy(follow = follow, running = recording is RecordingUi.Active)
-        LaunchedEffect(follow, fix, access) { messages.onLocationChanged(follow, fix, access) }
+        LaunchedEffect(follow, fix, access, locationOn) { messages.onLocationChanged(follow, fix, access, locationOn) }
         val notice = messages.shown(all)
+        val place = rememberMessagePlace()
+        MessageTouch(notice, place, uncovered = true, onUndoOver = messages::leave)
         val target = backTarget(back)
         BackHandler(enabled = target != null) { closeTop(target!!) }
         MapScreen(
             mapView = remember { View(ApplicationProvider.getApplicationContext()) },
-            state = MapScreenState(hasMap = true, follow = follow, message = notice?.message, recording = recording),
+            state = MapScreenState(hasMap = true, follow = follow, message = notice?.message, recording = recording, fileSources = fileSources),
             actions = MapScreenActions(
                 onFollow = { tapFollow() },
                 onMessageClose = { notice?.let { messages.close(it, all, effects) } },
                 onMessageAction = { notice?.let { messages.act(it, all, effects) } },
+                onMessageTimeout = { notice?.let(messages::expire) },
+                messagePlace = Modifier.messagePlace(place),
             ),
             insets = PaddingValues(top = 40.dp, bottom = 24.dp),
             work = work,
@@ -217,29 +227,58 @@ class MapMessagesTest {
         assertEquals(listOf("App-Einstellungen"), called)
     }
 
+    private fun tapPointHere() = rule.runOnIdle { messages.sayPointHere(LocationState.pointHere(access, fix, locationOn)) }
+
+    /** „Warte kurz“ hilft bei ausgeschaltetem Standort nie und verdeckte den Knopf (Prüfer TF-SHELL2, R2). */
+    @Test
+    fun pointHereWithLocationSwitchedOffLeadsToTheSwitch() {
+        locationOn = false
+        fix = FixState.STALE
+        conditions = NoticeConditions(banner = LocationBanner.OFF, status = LocationStatus.OFF)
+        showMap()
+        tapPointHere()
+        assertShown(text(R.string.fix2_point_location_off))
+        rule.onNodeWithText(text(R.string.quick_point_no_fix)).assertDoesNotExist()
+        tap("Standort einschalten")
+        assertEquals(listOf("Standort-Schalter"), called)
+    }
+
+    /** Grobe Position: Die Meldung nennt den Grund, und der Nutzer entscheidet. */
+    @Test
+    fun anInexactPositionSaysWhyAndOffersToSaveAnyway() = inEveryState {
+        rule.runOnIdle { messages.sayPointHere(PointHere.TOO_INEXACT, 80f) }
+        waitSeconds(60)
+        assertShown(text(R.string.fix4_point_inexact, "± 80 m"))
+        tap("Trotzdem speichern")
+        assertEquals(listOf("Trotzdem speichern, genannt 80.0"), called)
+        assertNoMessage()
+    }
+
+    @Test
+    fun pointHereHintEndsWhenTheLocationIsOnAgain() {
+        locationOn = false
+        fix = FixState.NONE
+        showMap()
+        tapPointHere()
+        assertShown(text(R.string.fix2_point_location_off))
+        rule.runOnIdle { locationOn = true }
+        rule.waitForIdle()
+        assertNoMessage()
+    }
+
     /** Der Knopf kommt von dem, der meldet: Derselbe Text allein bringt keinen. */
     @Test
     fun theSameTextAloneBringsNoButton() {
         showMap()
         say(R.string.quick_point_needs_precise)
         rule.onNodeWithText("Einstellungen öffnen").assertDoesNotExist()
-        assertNull(messages.latestAction)
-    }
-
-    /** Kartenwechsel baut die Activity neu: „Einstellungen öffnen“ kommt mit, „Rückgängig“ nie als bloßer Knopf. */
-    @Test
-    fun onlyButtonsWithoutAnUndoSurviveTheRebuild() {
-        messages.say("Standort ungenau.", action = NoticeAction.APP_SETTINGS)
-        assertEquals(NoticeAction.APP_SETTINGS, messages.latestAction)
-        messages.say(quickPoint("Punkt gespeichert."))
-        assertNull(messages.latestAction)
     }
 
     @Test
     fun importingStaysUntilDone() = inEveryState {
         conditions = conditions.copy(importing = true)
         waitSeconds(60)
-        assertShown("Karte wird übernommen …")
+        assertShown("Karte wird hinzugefügt …")
         conditions = conditions.copy(importing = false)
     }
 
@@ -415,11 +454,62 @@ class MapMessagesTest {
         val order = generateSequence(all) { it - messages.pick(it)!! }.takeWhile { it.isNotEmpty() }.map { messages.pick(it) }.toList()
         assertEquals(
             listOf(
-                MapNotice.IMPORTING, MapNotice.RECORD_NEEDS_PRECISE, MapNotice.EVENT, MapNotice.NOT_STARTED, MapNotice.GAP,
-                MapNotice.EXPLAIN, MapNotice.SEARCHING,
+                MapNotice.RECORD_NEEDS_PRECISE, MapNotice.NOT_STARTED, MapNotice.EXPLAIN,
+                MapNotice.IMPORTING, MapNotice.EVENT, MapNotice.GAP, MapNotice.SEARCHING,
             ),
             order,
         )
+    }
+
+    /** Fehler und alles mit Knopf geht dem Fortschritt vor; er läuft darunter weiter und kommt wieder (Prüfer TF-SHELL2, R3). */
+    @Test
+    fun errorsAndButtonsGoBeforeTheImportWhichComesBack() {
+        conditions = NoticeConditions(importing = true)
+        showMap()
+        val importing = text(R.string.map_importing)
+        assertShown(importing)
+
+        rule.runOnIdle { messages.say(quickPoint("Punkt gespeichert.")) }
+        assertShown("Punkt gespeichert.")
+        tap("Rückgängig")
+        assertEquals(listOf("Rückgängig"), called)
+        assertShown(importing)
+
+        val failed = say(R.string.share_failed)
+        assertShown(failed)
+        close()
+        assertShown(importing)
+
+        rule.runOnIdle { conditions = conditions.copy(notStarted = RecordingProblem.WRITE_FAILED) }
+        rule.onNode(hasText(importing) and inMessage).assertDoesNotExist()
+        rule.runOnIdle { conditions = conditions.copy(notStarted = null) }
+        assertShown(importing)
+    }
+
+    /** Eine Bestätigung ohne Knopf wartet, bis der Fortschritt weg ist, und steht dann ihre 10 Sekunden. */
+    @Test
+    fun aPlainConfirmationWaitsForTheImport() {
+        conditions = NoticeConditions(importing = true)
+        showMap()
+        rule.runOnIdle { messages.say("Kopiert.") }
+        waitSeconds(12)
+        assertShown(text(R.string.map_importing))
+        rule.runOnIdle { conditions = conditions.copy(importing = false) }
+        assertShown("Kopiert.")
+        waitSeconds(11)
+        assertNoMessage()
+    }
+
+    /** Löschen während der Übernahme: „Rückgängig“ ist zu sehen, danach wieder der Fortschritt. */
+    @Test
+    fun closingTheImportDoesNotHideTheErrorAfterIt() {
+        conditions = NoticeConditions(importing = true)
+        showMap()
+        close()
+        assertNoMessage()
+        assertShown(say(R.string.share_failed))
+        close()
+        assertNoMessage()
     }
 
     @Test
@@ -441,7 +531,86 @@ class MapMessagesTest {
         assertEquals(TsMessageKind.INFO, kind(R.string.first_notify_refused))
         assertEquals(TsMessageKind.ERROR, kind(R.string.view_style_broken))
         assertEquals(TsMessageKind.INFO, kind(R.string.view_style_no_memory))
+        assertEquals(TsMessageKind.ERROR, kind(R.string.lib_change_failed))
+        assertEquals(TsMessageKind.INFO, kind(R.string.shell_blocked_navigating))
         assertEquals(TsMessageKind.SUCCESS, MessageKinds.of(resources, "Punkt gespeichert."))
+    }
+
+    /** Entscheidung MELDUNG-FARBE: kein Erfolg, sondern ein Hinweis, und der bleibt bis „Schließen“ stehen. */
+    private fun isAHint(id: Int, vararg values: Any) {
+        assertEquals(TsMessageKind.INFO, MessageKinds.of(resources, text(id, *values)))
+        showMap()
+        val shown = say(id, *values)
+        waitSeconds(30)
+        assertShown(shown)
+        close()
+        assertNoMessage()
+    }
+
+    @Test fun aChangedPointThatStaysIsAHint() = isAHint(R.string.undo_point_changed, "Punkt 08:20")
+    @Test fun missingRoutingDataIsAHint() = isAHint(R.string.match_no_data)
+    @Test fun aTrackOffKnownWaysIsAHint() = isAHint(R.string.match_different_way)
+    @Test fun aTrackThatCouldNotBeComputedIsAHint() = isAHint(R.string.match_not_computed)
+
+    /**
+     * Jeder Text, der irgendwo als Meldung ankommt, ist eingeordnet: Fehler und Hinweise in [MessageKinds], Bestätigungen
+     * hier. Wer eine neue Meldung schreibt, muss sich also entscheiden; sonst erschiene ein Fehler grün und ginge von selbst.
+     */
+    @Test
+    fun everyMessageTextIsSorted() {
+        val root = File("src/main/java/de/ctreitges/locuscraft")
+        val texts = mutableSetOf<String>()
+        val open = mutableSetOf<String>()
+        for (file in root.walkTopDown().filter { it.extension == "kt" }) {
+            val source = file.readText()
+            for (call in Regex("\\b(?:onMessage|onNeedsSettings|onWhileGuided|messages\\.say)\\(").findAll(source)) {
+                val argument = argumentFrom(source, call.range.last + 1)
+                val named = STRING.findAll(argument).map { it.groupValues[1] }.toList()
+                if (named.isEmpty()) open += argument.trim().substringBefore(",").trim() else texts += named
+            }
+        }
+        // Diese Aufrufe nennen ihren Text nicht selbst; woher er kommt, steht daneben.
+        val elsewhere = mapOf(
+            "null" to emptyList(), "it" to emptyList(), "done.message" to emptyList(), // geräumt, weitergereicht, „Rückgängig“
+            "getString(MapsforgeEngine.styleErrorText(it))" to listOf("view_style_broken", "view_style_no_memory"),
+            "activity.getString(it.second.text())" to namedIn(root, "guide/RouteMatchText.kt"),
+            "context.getString(failed" to namedIn(root, "map/MapManager.kt"),
+            "context.getString(done" to emptyList(), "context.getString(text" to emptyList(),
+            "context.getString(errorText(result.reason))" to emptyList(), // alle in MapManager.kt
+            "text" to listOf("planner_saved"),
+        )
+        assertEquals("Neuer Aufruf ohne erkennbaren Text: hier eintragen", emptySet<String>(), open - elsewhere.keys)
+        texts += elsewhere.values.flatten()
+        assertTrue("Suche findet nichts mehr: ${texts.size}", texts.size > 40)
+        val green = texts.filter { name ->
+            val id = R.string::class.java.getField(name).getInt(null)
+            MessageKinds.of(resources, text(id, "A", "B", "C")) == TsMessageKind.SUCCESS
+        }
+        assertEquals("Fehler oder Hinweis? Dann in MessageKinds, sonst zu den Bestätigungen", CONFIRMATIONS.sorted(), green.sorted())
+    }
+
+    private fun namedIn(root: File, file: String) = STRING.findAll(File(root, file).readText()).map { it.groupValues[1] }.toList()
+
+    private fun argumentFrom(source: String, start: Int): String {
+        var depth = 1
+        var end = start
+        while (depth > 0) {
+            when (source[end++]) {
+                '(' -> depth++
+                ')' -> depth--
+            }
+        }
+        return source.substring(start, end - 1)
+    }
+
+    private companion object {
+        val STRING = Regex("R\\.string\\.(\\w+)")
+        val CONFIRMATIONS = setOf(
+            "folder_deleted", "lib_folder_renamed", "lib_point_back", "lib_track_back", "maps_added", "maps_oam_added", "maps_part_deleted",
+            "maps_switched", "maps_theme_added", "planner_saved", "point_saved", "pointplace_moved_back", "quick_point_undone", "set_map_deleted",
+            "show_folder_done", "vis_shown_both",
+            "track_copied", "track_saved",
+        )
     }
 
     // --- Vorleser ---
@@ -469,7 +638,7 @@ class MapMessagesTest {
         val free = message.top - 40.dp
         println("MESSWERT Planen 200 %, lange Meldung: $free Karte frei, Meldung ${message.bottom - message.top}")
         assertTrue("nur $free Karte frei", free >= 239.5.dp)
-        rule.onNode(hasText("Rückgängig") and inMessage).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        rule.onNode(hasText("Rückgängig") and inMessage).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         tap("Rückgängig")
         assertEquals(listOf("Rückgängig"), called)
     }
@@ -485,7 +654,7 @@ class MapMessagesTest {
             val free = rule.onNodeWithTag(MAP_MESSAGE_TAG).getUnclippedBoundsInRoot().top - 40.dp
             println("MESSWERT Planen 200 %, sehr lange Meldung, aufgeklappt $open: $free Karte frei")
             assertTrue("aufgeklappt $open: nur $free Karte frei", free >= 239.5.dp)
-            rule.onNode(hasText("Schließen") and inMessage).performScrollTo().assertIsDisplayed()
+            rule.onNode(hasText("Schließen") and inMessage).assertIsDisplayed()
         }
     }
 
@@ -494,7 +663,7 @@ class MapMessagesTest {
         showMap(fontScale = 2f)
         for (banner in listOf(LocationBanner.EXPLAIN, LocationBanner.DENIED, LocationBanner.OFF)) {
             conditions = conditions.copy(banner = banner)
-            rule.onNode(hasText("Schließen") and inMessage).performScrollTo().assertIsDisplayed()
+            rule.onNode(hasText("Schließen") and inMessage).assertIsDisplayed()
             close()
             assertNoMessage()
         }
@@ -509,7 +678,7 @@ class MapMessagesTest {
         println("MESSWERT quer ${(fontScale * 100).toInt()} %, lange Meldung: $message, Leiste $bar")
         assertTrue("Meldung $message unter der Statusleiste", message.top >= 39.5.dp)
         for (label in listOf("Schließen", "Rückgängig")) {
-            rule.onNode(hasText(label) and inMessage).performScrollTo().assertIsDisplayed()
+            rule.onNode(hasText(label) and inMessage).assertIsDisplayed()
             val visible = with(rule.density) { rule.onNode(hasText(label) and inMessage).fetchSemanticsNode().boundsInRoot.height.toDp() }
             assertTrue("$label: nur $visible sichtbar", visible >= 47.5.dp)
         }
@@ -633,5 +802,16 @@ class MapMessagesTest {
         rule.onNodeWithText(text(R.string.library_attribution)).assertExists()
         rule.onNode(hasText("Schließen") and hasAnyAncestor(isDialog())).performClick()
         rule.onNodeWithText("Quellen der Karte").assertDoesNotExist()
+    }
+
+    /** Abnahme F3: Das „i“ von MapLibre ist weg, also nennt die eigene Angabe auch, was die Kartendatei meldet. */
+    @Test
+    fun sourcesNameWhatTheMapFileNames() {
+        fileSources = "© OpenStreetMap, © Kartenamt"
+        showMap()
+        rule.onNode(hasText("OpenStreetMap", substring = true) and hasClickAction()).performClick()
+        for (part in listOf("© OpenStreetMap-Mitwirkende (ODbL)", "Protomaps", "MapLibre", "Angabe der Kartendatei: © OpenStreetMap, © Kartenamt")) {
+            rule.onNode(hasText(part, substring = true) and hasAnyAncestor(isDialog())).assertExists()
+        }
     }
 }

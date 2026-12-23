@@ -8,6 +8,7 @@ import de.ctreitges.locuscraft.NetworkState
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.map.MapFormat
 import de.ctreitges.locuscraft.map.MapManager
+import de.ctreitges.locuscraft.routing.files.DownloadOwner
 import de.ctreitges.locuscraft.routing.files.DownloadProgress
 import de.ctreitges.locuscraft.elevation.DemDownload
 import de.ctreitges.locuscraft.elevation.DemDownloader
@@ -16,6 +17,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -48,6 +52,14 @@ class ElevationData(
     @Volatile
     private var running: DemDownloader? = null
 
+    private val runningFor = MutableStateFlow<DownloadOwner?>(null)
+
+    /** Für wen gerade geladen wird; null = frei. */
+    val owner: StateFlow<DownloadOwner?> = runningFor.asStateFlow()
+
+    /** Wie `RoutingData.reserved`: Die Schlange „Daten für diese Gegend“ lädt gerade, andere starten dann nichts. */
+    var reserved by mutableStateOf(false)
+
     /** Beim Start der Activity: Ordner anlegen, Reste abgebrochener Downloads löschen (nicht während eines Downloads). */
     fun load() {
         dir.mkdirs()
@@ -55,11 +67,19 @@ class ElevationData(
         loaded = DemTile.loaded(dir)
     }
 
-    /** Gebiet laden; während ein Download läuft, wird ein zweiter ignoriert (Knöpfe sind dann gesperrt). */
-    fun download(name: String) {
+    /**
+     * Gebiet laden; während ein Download läuft, wird ein zweiter ignoriert (Knöpfe sind dann gesperrt). Ist [reserved]
+     * gesetzt, sagt die Meldung das, und das Ergebnis für [onDone] ist [DemDownload.Cancelled].
+     */
+    fun download(name: String, owner: DownloadOwner = DownloadOwner.SETTINGS, onDone: (DemDownload) -> Unit = {}) {
         if (progress != null) return
+        if (reserved && owner != DownloadOwner.AREA) {
+            message = context.getString(R.string.areaqueue_busy)
+            return onDone(DemDownload.Cancelled)
+        }
         progress = DownloadProgress(name, 0, null)
         message = null
+        runningFor.value = owner
         val downloader = newDownloader().also { running = it }
         scope.launch {
             val result = try {
@@ -77,10 +97,17 @@ class ElevationData(
             loaded = DemTile.loaded(dir)
             message = text(name, result)
             if (result is DemDownload.Done) onChanged()
+            onDone(result)
+            if (progress == null) runningFor.value = null
         }
     }
 
-    /** Laufenden Download abbrechen; die halbe Datei verwirft der Downloader. */
+    /** Nur abbrechen, was [owner] selbst gestartet hat; der Download eines anderen läuft weiter. */
+    fun cancelOwn(owner: DownloadOwner) {
+        if (runningFor.value == owner) cancel()
+    }
+
+    /** Laufenden Download abbrechen, gleich von wem; die halbe Datei verwirft der Downloader. */
     fun cancel() {
         running?.cancel()
     }

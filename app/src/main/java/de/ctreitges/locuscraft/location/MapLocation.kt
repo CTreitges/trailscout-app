@@ -13,7 +13,7 @@ import de.ctreitges.locuscraft.track.GeoPoint
  * (`map/maplibre/MapLibreLocation`); Erlaubnis, Banner und das erste Folgen regelt [LocationController].
  */
 interface MapLocation {
-    /** Drehmodus; ändern über [setRotation] (Knopf, Nadel) oder die Zwei-Finger-Drehung. */
+    /** Drehmodus; ändern über [setRotation] (Blatt „Kartendrehung“) oder die Zwei-Finger-Drehung. */
     val rotation: RotationMode
 
     /** Die Karte ist geladen und der Pfeil kann eingeschaltet werden. */
@@ -38,7 +38,7 @@ interface MapLocation {
     fun follow()
 
     /**
-     * Drehmodus vom Knopf oder von der Nadel. Folgt die Karte nicht, dreht „Norden oben“ sie zurück, und
+     * Drehmodus aus dem Blatt „Kartendrehung“, auch wenn er schon gilt. Folgt die Karte nicht, dreht „Norden oben“ sie zurück, und
      * „Fahrtrichtung“/„Kompass“ schalten das Folgen ein (sonst geschähe nichts Sichtbares — Entscheidungs-Log 02.12.).
      */
     fun setRotation(mode: RotationMode)

@@ -2,7 +2,9 @@ package de.ctreitges.locuscraft.map.mapsforge
 
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 import android.view.View
@@ -10,6 +12,8 @@ import androidx.annotation.StringRes
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.location.CompassHeadingSensor
 import de.ctreitges.locuscraft.location.CompassSensor
+import de.ctreitges.locuscraft.map.LineFit
+import de.ctreitges.locuscraft.map.MapArea
 import de.ctreitges.locuscraft.map.MapEngine
 import de.ctreitges.locuscraft.map.MapImage
 import de.ctreitges.locuscraft.map.MapKind
@@ -20,22 +24,22 @@ import de.ctreitges.locuscraft.map.MapTap
 import de.ctreitges.locuscraft.map.MapTapListener
 import de.ctreitges.locuscraft.map.MapZoom
 import de.ctreitges.locuscraft.map.ScaleReporter
+import de.ctreitges.locuscraft.map.VisibleBox
 import de.ctreitges.locuscraft.share.GeoBox
 import de.ctreitges.locuscraft.track.GeoPoint
-import org.mapsforge.core.model.BoundingBox
+import org.mapsforge.core.graphics.Canvas
 import org.mapsforge.core.model.Dimension
 import org.mapsforge.core.model.LatLong
 import org.mapsforge.core.model.Rotation
-import org.mapsforge.core.util.LatLongUtils
 import org.mapsforge.core.util.MercatorProjection
 import org.mapsforge.map.android.graphics.AndroidGraphicFactory
 import org.mapsforge.map.android.util.AndroidUtil
 import org.mapsforge.map.datastore.MultiMapDataStore
-import org.mapsforge.map.layer.cache.TileCache
 import org.mapsforge.map.reader.MapFile
 import org.mapsforge.map.view.InputListener
 import java.io.File
 import kotlin.math.ln
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
@@ -61,8 +65,6 @@ class MapsforgeEngine(
 ) : MapEngine {
     private val mapView: GestureMapView
     private var renderer: SafeTileLayer? = null
-    private var store: MultiMapDataStore? = null
-    private var cache: TileCache? = null
     private var tapListener: MapTapListener? = null
     private val frameTimer = FrameTimer()
     private var styleFailureShown = false
@@ -147,26 +149,37 @@ class MapsforgeEngine(
                 Log.w(TAG, "Teil nicht lesbar: ${file.name}", e)
             }
         }
-        val id = MapsforgeTheme.cacheId(oam)
+        // Ein Ordner je Karte: Beim Drehen räumt die alte noch auf, während die neue schon Kacheln ablegt.
+        val id = "${MapsforgeTheme.cacheId(oam)}-${System.nanoTime()}"
         removeOtherCaches(id)
         val newCache = AndroidUtil.createTileCache(
             activity, activity.cacheDir, id, mapView.model.displayModel.tileSize, 1f, mapView.model.frameBufferModel.overdrawFactor, false,
         )
         val layer = SafeTileLayer(
             newCache, newStore, viewPosition, AndroidGraphicFactory.INSTANCE, MapsforgeTheme.of(oam.theme, oam.look),
-            hills = MapsforgeTheme.hills(oam.look, AndroidGraphicFactory.INSTANCE), onThemeError = ::onThemeError, onMemoryError = ::onMemoryError,
+            hills = MapsforgeTheme.hills(oam.look, AndroidGraphicFactory.INSTANCE), prepareCanvas = ::drawPixelByPixel,
+            onThemeError = ::onThemeError, onMemoryError = ::onMemoryError,
         )
         mapView.layerManager.layers.add(1, layer) // über dem Messbeginn, unter den eigenen Ebenen und der Tipp-Ebene
-        store = newStore
-        cache = newCache
         renderer = layer
-        location.attach()
         Log.i(TAG, "Karte: ${oam.files.joinToString { it.name }}, Stil ${oam.theme?.name ?: "eingebaut"}, ${oam.look}, Cache $id")
         // Kein asynchrones Laden wie bei MapLibre; erst nach dem Layout ist die Größe der Ansicht bekannt.
         mapView.post {
             onMapLoaded()
+            // Erst jetzt, wie bei MapLibre: Sonst schaltet onResume das Folgen vor der gemerkten Lage ein (MapRebuildOrderTest).
+            location.attach()
             onReady()
         }
+    }
+
+    /**
+     * Kacheln Bildpunkt für Bildpunkt malen: Mapsforge verwendet alte Kachelbilder im ganzen Prozess wieder
+     * (`AndroidTileBitmap.reusableTileBitmaps`). Nach geänderter Anzeigegröße tragen sie noch die alte Dichte, und
+     * Android malte sie danach vergrößert oder verkleinert (Abnahme F25, DisplaySizeTest). Vor jedem Bild, denn
+     * `AndroidCanvas.setBitmap` setzt die Dichte der Leinwand zurück.
+     */
+    private fun drawPixelByPixel(canvas: Canvas) {
+        AndroidGraphicFactory.getCanvas(canvas).density = Bitmap.DENSITY_NONE
     }
 
     /** Speicherfehler in einem Karten-Thread: ins Log, und kurz darauf neu zeichnen (die Kachel fehlt bis dahin). */
@@ -184,17 +197,13 @@ class MapsforgeEngine(
         }
     }
 
-    /** Vorige Karte freigeben: Ebene entfernen, Kacheln und offene Dateien schließen. */
+    /** Vorige Karte freigeben: Ebene entfernen; Threads, Kacheln und offene Dateien räumt [SafeTileLayer.onDestroy] weg. */
     private fun releaseMap() {
         renderer?.let {
             mapView.layerManager.layers.remove(it)
             it.onDestroy()
         }
-        cache?.destroy()
-        store?.close()
         renderer = null
-        cache = null
-        store = null
     }
 
     /** Kachel-Caches anderer Karten oder Stile (Prozess beendet, bevor er aufräumen konnte) löschen: Platz bleibt begrenzt. */
@@ -211,15 +220,23 @@ class MapsforgeEngine(
         return MapPosition(center, p.zoomLevel - zoomOffset, bearingOf(mapView.mapRotation))
     }
 
+    /** Mit der Zoomstufe, zu der die Karte unterwegs ist: `scaleFactor` hinkt beim Gleiten nach. */
+    override fun visibleBox(): GeoBox? {
+        val position = viewPosition.mapPosition ?: return null
+        val center = position.latLong ?: return null
+        val worldPx = mapView.model.displayModel.tileSize * 2.0.pow(position.zoomLevel.toDouble())
+        return VisibleBox.of(GeoPoint(center.latitude, center.longitude), mapView.width, mapView.height, bearingOf(mapView.mapRotation), worldPx)
+    }
+
     override fun moveTo(center: GeoPoint, zoom: Double) {
         setPosition(MapPosition(center, zoom, 0.0))
     }
 
     override fun setPosition(position: MapPosition) {
         val center = position.center ?: return
-        viewPosition.setMapPosition(
+        viewPosition.place(
             org.mapsforge.core.model.MapPosition(LatLong(center.lat, center.lon), mfZoom(position.zoom).toDouble(), rotationOf(position.bearing)),
-            false,
+            gliding = SystemClock.uptimeMillis() < glideEnd,
         )
         // Vor dem ersten Layout ist die Breite 0: Drehpunkt wäre die Ecke, und onSizeChanged korrigiert ihn dann nicht
         // (Prüfer Runde 1). Nach dem Layout mit der Bildmitte noch einmal drehen.
@@ -229,19 +246,29 @@ class MapsforgeEngine(
     override fun easeTo(point: GeoPoint, zoom: Double, durationMs: Int) {
         // Dauer bestimmt Mapsforge selbst (Gleichstand der Funktion, nicht der Flüssigkeit — ADR 0004).
         mapView.post {
-            viewPosition.easeTo(LatLong(point.lat, point.lon), mfZoom(zoom))
+            glideTo(LatLong(point.lat, point.lon), mfZoom(zoom))
         }
     }
 
-    override fun easeToAll(points: List<GeoPoint>, paddingPx: Int, durationMs: Int) {
-        val box = BoundingBox(points.minOf { it.lat }, points.minOf { it.lon }, points.maxOf { it.lat }, points.maxOf { it.lon })
+    override fun easeToAll(points: List<GeoPoint>, area: () -> MapArea, closest: Double, durationMs: Int) {
         mapView.post {
-            val width = (mapView.width - 2 * paddingPx).coerceAtLeast(1)
-            val height = (mapView.height - 2 * paddingPx).coerceAtLeast(1)
-            val zoom = LatLongUtils.zoomForBounds(Dimension(width, height), box, mapView.model.displayModel.tileSize)
-            viewPosition.easeTo(box.centerPoint, zoom.toInt().coerceIn(viewPosition.zoomLevelMin.toInt(), viewPosition.zoomLevelMax.toInt()).toByte())
+            val view = LineFit.view(
+                points, area(), mapView.width, mapView.height, bearingOf(mapView.mapRotation),
+                worldPx = mapView.model.displayModel.tileSize.toDouble(),
+                zooms = viewPosition.zoomLevelMin.toDouble()..mfZoom(closest).toDouble(),
+                wholeSteps = true,
+            )
+            glideTo(LatLong(view.center.lat, view.center.lon), view.zoom.toInt().toByte())
         }
     }
+
+    private fun glideTo(target: LatLong, zoom: Byte) {
+        glideEnd = SystemClock.uptimeMillis() + GLIDE_MS
+        viewPosition.easeTo(target, zoom)
+    }
+
+    /** Bis dahin kann die letzte Gleitbewegung noch laufen (`uptimeMillis`); Mapsforge verrät es nicht. */
+    private var glideEnd = 0L
 
     override fun zoomBy(steps: Int) = viewPosition.zoomBy(steps)
 
@@ -314,8 +341,10 @@ class MapsforgeEngine(
     override fun onDestroy() {
         location.release()
         releaseMap()
+        // Mitten im Vergrößern abgebaut, zeichnete der LayerManager sonst für immer weiter und hielte die alte Activity:
+        // Er wartet auf das Ende der Fahrt, die niemand mehr beendet. Ohne Größe bekommt er kein neues Bild mehr.
+        mapView.frameBuffer.setDimension(Dimension(0, 0))
         mapView.destroyAll()
-        AndroidGraphicFactory.clearResourceMemoryCache()
     }
 
     companion object {
@@ -331,6 +360,9 @@ class MapsforgeEngine(
          * einmal zeichnen. An der Teilgrenze North/Mid mit RETURN_ALL verglichen, siehe PR #40 („Policy“).
          */
         val POLICY = MultiMapDataStore.DataPolicy.DEDUPLICATE
+
+        /** Mapsforge gleitet in 25 Schritten zu 15 ms; reichlich gerechnet für ein ausgelastetes Handy. */
+        private const val GLIDE_MS = 1_000L
         private const val MAPLIBRE_TILE_DP = 512.0
         private const val MIN_ZOOM_LEVEL: Byte = 3
     }

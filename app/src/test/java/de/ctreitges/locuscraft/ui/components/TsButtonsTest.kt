@@ -1,11 +1,14 @@
 package de.ctreitges.locuscraft.ui.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -44,6 +47,18 @@ class TsButtonsTest {
 
     @Test
     fun buttonsWorkAtDoubleFont() = check(2f)
+
+    /** So schmal steht der Knopf im Querformat neben den Zeilen (`AreaFrame`): „Offline-“, „Routen“, nie „Offline-Rou“, „ten“. */
+    private fun checkNarrow(fontScale: Float, width: Dp) {
+        rule.show(fontScale) { TsPrimaryButton("Offline-Routen laden · etwa 193 MB", {}, Modifier.width(width)) }
+        rule.onNodeWithText("Offline-Routen laden · etwa 193 MB", useUnmergedTree = true).assertFullyReadable()
+    }
+
+    @Test
+    fun aNarrowButtonBreaksAfterTheHyphen() = checkNarrow(1f, 180.dp)
+
+    @Test
+    fun aNarrowButtonBreaksAfterTheHyphenAtDoubleFont() = checkNarrow(2f, 220.dp)
 
     @Test
     fun disabledButtonDoesNothing() {

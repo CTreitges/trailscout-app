@@ -33,11 +33,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.coordinates.CoordinateFormat
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.navigation.GuidanceSession
 import de.ctreitges.locuscraft.offline.NearbyKind
 import de.ctreitges.locuscraft.offline.PlaceKind
 import de.ctreitges.locuscraft.search.Place
 import de.ctreitges.locuscraft.track.GeoPoint
+import de.ctreitges.locuscraft.ui.components.TsHelpButton
 import de.ctreitges.locuscraft.ui.components.TsPrimaryButton
 import de.ctreitges.locuscraft.ui.components.TsSecondaryButton
 import de.ctreitges.locuscraft.ui.components.TsTopBar
@@ -73,7 +75,7 @@ fun SearchScreen(
         if (point != null) places.onShow(coordinatePlace(point)) else search.submit()
     }
     Column(modifier.fillMaxSize()) {
-        TsTopBar(stringResource(R.string.search_title), onBack = search::close)
+        TsTopBar(stringResource(R.string.search_title), onBack = search::close, help = HelpPlace.SEARCH)
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(horizontal = TsDimens.screenPadding, vertical = 12.dp),
@@ -112,6 +114,7 @@ fun SearchScreen(
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    TsHelpButton(HelpPlace.SEARCH_ONLINE, Modifier.fillMaxWidth(), stringResource(R.string.wire_help_online))
                 } else if (search.withheld && search.status == SearchStatus.MAP_HITS) {
                     Text(stringResource(R.string.find_withheld), style = MaterialTheme.typography.bodyLarge)
                 }

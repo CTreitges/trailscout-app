@@ -1,5 +1,7 @@
 package de.ctreitges.locuscraft.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,12 +15,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.ui.theme.TsDimens
 
 /**
  * Rückfrage vor einer Aktion. [title] ist die Frage („Track löschen?“), [text] die Folge, [confirmLabel] nennt die Tat
- * („Löschen“, nie „OK“ oder „Ja“). [destructive] färbt den Knopf in `error`. Zurück und Tippen daneben brechen ab.
+ * („Löschen“, nie „OK“ oder „Ja“). Mit [help] steht unter dem Text ein Knopf zur Hilfe. [destructive] färbt den Knopf in `error`. Zurück und Tippen daneben brechen ab.
  */
 @Composable
 fun TsConfirmDialog(
@@ -29,11 +33,17 @@ fun TsConfirmDialog(
     onDismiss: () -> Unit,
     destructive: Boolean = false,
     dismissLabel: String = stringResource(R.string.base_cancel),
+    help: HelpPlace? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, modifier = Modifier.semantics { heading() }) },
-        text = { Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.verticalScroll(rememberScrollState())) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(text, style = MaterialTheme.typography.bodyLarge)
+                help?.let { TsHelpButton(it) }
+            }
+        },
         confirmButton = {
             TextButton(
                 onClick = onConfirm,

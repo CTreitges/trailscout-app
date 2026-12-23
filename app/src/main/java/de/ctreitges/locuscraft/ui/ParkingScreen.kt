@@ -20,10 +20,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.compass.Compass
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.library.PointEntity
 import de.ctreitges.locuscraft.navigation.GuidanceSession
 import de.ctreitges.locuscraft.offline.PlaceSearch
 import de.ctreitges.locuscraft.points.ParkingBlock
+import de.ctreitges.locuscraft.points.ParkingRules
 import de.ctreitges.locuscraft.share.LocationFix
 import de.ctreitges.locuscraft.share.LocationShare
 import de.ctreitges.locuscraft.track.GeoPoint
@@ -55,7 +57,7 @@ class ParkingActions(
 @Composable
 fun ParkingScreen(parking: ParkingController, here: ParkingHere, actions: ParkingActions, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize()) {
-        TsTopBar(stringResource(R.string.parking_title), parking::close)
+        TsTopBar(stringResource(R.string.parking_title), parking::close, help = HelpPlace.PARKING)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = TsDimens.screenPadding, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -98,15 +100,19 @@ private fun Park(parking: ParkingController, here: ParkingHere, actions: Parking
 @Composable
 private fun Return(car: PointEntity, parking: ParkingController, here: ParkingHere, actions: ParkingActions) {
     val at = GeoPoint(car.lat, car.lon)
-    val fix = here.fix.takeIf { here.block == null }
+    // Fürs Merken zu ungenau, für den Weg zurück nicht: Wer im Wald steht, will trotzdem zum Auto.
+    val inexact = here.block == ParkingBlock.TOO_INEXACT
+    val fix = here.fix.takeIf { here.block == null || inexact }
     Text(car.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
     Body(stringResource(R.string.parking_since, LocationShare.time(car.createdAtMillis)))
     if (fix != null) {
-        val way = Compass.distance(TrackStats.distanceMeters(fix.point, at))
+        val away = TrackStats.distanceMeters(fix.point, at)
         Text(
-            stringResource(R.string.parking_way, way, GuidanceSession.compassWord(PlaceSearch.bearing(fix.point, at))),
+            if (ParkingRules.atCar(away, fix.accuracyM)) stringResource(R.string.pointfix_at_car)
+            else stringResource(R.string.parking_way, Compass.distance(away), GuidanceSession.compassWord(PlaceSearch.bearing(fix.point, at))),
             style = MaterialTheme.typography.titleLarge,
         )
+        if (inexact) Reason(stringResource(R.string.fix3_start_inexact, LocationShare.accuracy(fix.accuracyM, stringResource(R.string.parking_accuracy_unknown))))
     } else {
         Blocked(here, R.string.parking_go_no_fix, actions)
     }

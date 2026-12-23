@@ -19,9 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -30,7 +31,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.recording.LiveFormat
@@ -101,12 +104,33 @@ internal fun BarRow(
         }
         PlaceSlot(
             middle,
-            Modifier.clip(RoundedCornerShape(22.dp)).background(colors.primary),
-            inside = Modifier.padding(horizontal = 22.dp),
+            Modifier.leavingRoomFor(listOfNotNull(left?.label, right?.label), middle.label).clip(RoundedCornerShape(22.dp)).background(colors.primary),
+            inside = Modifier.padding(horizontal = MIDDLE_EDGE),
             color = colors.onPrimary,
             fill = false,
         )
         if (right != null) PlaceSlot(right, side) else Spacer(side)
+    }
+}
+
+/**
+ * Die Mitte nimmt so viel Breite, wie ihr Text einzeilig braucht. Fehlt dadurch einem Wort in [sides] eine dritte Zeile, die es nicht
+ * gibt (320 dp und Schrift 200 %: „Abbrechen“), bricht die Mitte zwischen ihren Wörtern um und gibt den Platz ab, solange ihr eigener
+ * Text dabei ganz zu lesen bleibt.
+ */
+@Composable
+private fun Modifier.leavingRoomFor(sides: List<String>, middle: String): Modifier {
+    val measurer = rememberTextMeasurer()
+    val (sideStyle, middleStyle) = slotStyle(fill = true) to slotStyle(fill = false)
+    fun cutOff(text: String, style: TextStyle, width: Int) =
+        measurer.measure(text, style, maxLines = SLOT_LINES, constraints = Constraints(maxWidth = width.coerceAtLeast(0))).didOverflowHeight
+    return layout { measurable, constraints ->
+        val narrow = measurable.minIntrinsicWidth(constraints.maxHeight) + MIDDLE_SPARE.roundToPx()
+        val beside = (constraints.maxWidth - measurable.maxIntrinsicWidth(constraints.maxHeight)) / 2
+        val wrap = narrow < constraints.maxWidth && sides.any { cutOff(it, sideStyle, beside) } &&
+            !cutOff(middle, middleStyle, narrow - MIDDLE_EDGE.roundToPx() * 2)
+        val place = measurable.measure(if (wrap) constraints.copy(maxWidth = narrow) else constraints)
+        layout(place.width, place.height) { place.place(0, 0) }
     }
 }
 
@@ -119,9 +143,12 @@ private fun PlaceSlot(
     fill: Boolean = true,
 ) {
     val spoken = if (place.spoken == place.label) Modifier else Modifier.semantics { contentDescription = place.spoken }
+    // Die Ebene bleibt immer in der Kette. `Modifier.alpha(1f)` ließe sie weg; Compose zeichnet dann beim Freigeben die Fläche davor
+    // nicht neu, und „Starten“ stand ohne seine helle Fläche da (Abnahme F9).
+    // Context7: Compose UI — Modifier.graphicsLayer { alpha = … }; Alpha.kt und NodeCoordinator.updateLayerBlock (1.13.0).
     Slot(
         modifier.clickable(enabled = place.enabled, onClickLabel = place.clickLabel, role = Role.Button, onClick = place.onClick).then(spoken)
-            .alpha(if (place.enabled) 1f else DISABLED_ALPHA).then(inside),
+            .graphicsLayer { alpha = if (place.enabled) 1f else DISABLED_ALPHA }.then(inside),
     ) {
         // Eigene Zeichen haben feste Farben, darum kein Einfärben.
         Icon(
@@ -167,7 +194,16 @@ private fun RecordingSlot(recording: RecordingUi.Active, open: Boolean, onToggle
     }
 }
 
-/** Text eines Platzes: wächst mit der Systemschrift, aber höchstens auf 24 dp, sonst passt „Aufzeichnen“ nicht mehr. */
+/** Schrift eines Platzes: wächst mit der Systemschrift, aber höchstens auf 24 dp, sonst passt „Aufzeichnen“ nicht mehr. */
+@Composable
+private fun slotStyle(style: TextStyle = MaterialTheme.typography.labelMedium, fill: Boolean): TextStyle {
+    val capped = with(LocalDensity.current) {
+        val size = minOf(style.fontSize.toDp(), 24.dp)
+        style.copy(fontSize = size.toSp(), lineHeight = (size * 1.2f).toSp())
+    }
+    return if (fill) capped.hyphenated() else capped
+}
+
 @Composable
 private fun SlotText(
     text: String,
@@ -176,19 +212,20 @@ private fun SlotText(
     /** Ganze Breite des Platzes: Auf schmalen Handys bricht das Wort dann mit Trennstrich um. */
     fill: Boolean = false,
 ) {
-    val capped = with(LocalDensity.current) {
-        val size = minOf(style.fontSize.toDp(), 24.dp)
-        style.copy(fontSize = size.toSp(), lineHeight = (size * 1.2f).toSp())
-    }
     Text(
         text,
-        style = if (fill) capped.hyphenated() else capped,
+        style = slotStyle(style, fill),
         color = color,
         textAlign = TextAlign.Center,
-        maxLines = 2,
+        maxLines = SLOT_LINES,
         modifier = if (fill) Modifier.fillMaxWidth() else Modifier,
     )
 }
 
 internal const val MAP_BAR_TAG = "map_bar"
 private const val DISABLED_ALPHA = 0.38f
+private const val SLOT_LINES = 2
+private val MIDDLE_EDGE = 22.dp
+
+/** Compose nennt die kleinste Breite eines Textes bei manchen Dichten einen Bildpunkt zu klein (538 dpi: 246 statt 247), dann bräche „richtig“ im Wort. */
+private val MIDDLE_SPARE = 4.dp

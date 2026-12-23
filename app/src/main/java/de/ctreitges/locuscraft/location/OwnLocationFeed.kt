@@ -9,8 +9,8 @@ import de.ctreitges.locuscraft.share.LocationFix
 import de.ctreitges.locuscraft.track.GeoPoint
 
 /**
- * Standort ohne Karte: [MapLocation] misst erst, wenn eine Karte geladen ist. Die Notfall-Seite braucht die Position auch
- * auf einem Handy ohne Karte oder mit einer kaputten.
+ * Standort ohne Karte: [MapLocation] misst erst, wenn eine Karte geladen ist. Der Kompass und „Suche GPS“
+ * ([DeviceLocation]) brauchen die Position auch auf einem Handy ohne Karte oder mit einer kaputten.
  */
 class OwnLocationFeed(private val manager: LocationManager) {
     private var last: Location? = null

@@ -72,9 +72,9 @@ class NavigationPanelTest {
     @Test
     fun nextTurnIsShownLargeWithRemainingDistanceAndTime() {
         show(NavState(base, voice = VoiceStatus.READY))
-        rule.onNodeWithText("120 m").assertIsDisplayed()
+        rule.onNodeWithText("120\u00A0m").assertIsDisplayed()
         rule.onNodeWithText("Links abbiegen").assertIsDisplayed()
-        rule.onNodeWithText("noch 2,3 km · 35 min").assertIsDisplayed()
+        rule.onNodeWithText("noch 2,3\u00A0km · 35\u00A0min").assertIsDisplayed()
     }
 
     /** Prüfer TF-RIDE: Ohne GPS blieb der letzte Rest stehen und sah gültig aus. */
@@ -82,7 +82,7 @@ class NavigationPanelTest {
     fun withoutAFreshPositionTheRestIsADash() {
         show(NavState(base, noGps = true))
         rule.onNodeWithText("noch –").assertIsDisplayed()
-        rule.onNodeWithText("2,3 km", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("2,3\u00A0km", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -101,8 +101,8 @@ class NavigationPanelTest {
     @Test
     fun offRouteWithoutRoutingDataShowsWarningAndBeeline() {
         show(NavState(base.copy(off = true, offsetM = 64.0, nextTurn = null, beeline = Beeline(64.0, 2.0))))
-        rule.onNodeWithText("Route verlassen, 60 m daneben").assertIsDisplayed()
-        rule.onNodeWithText("Zurück zur Route: 60 m Richtung Nord").assertIsDisplayed()
+        rule.onNodeWithText("Route verlassen, 60\u00A0m daneben").assertIsDisplayed()
+        rule.onNodeWithText("Zurück zur Route: 60\u00A0m Richtung Nord").assertIsDisplayed()
     }
 
     @Test
@@ -118,15 +118,15 @@ class NavigationPanelTest {
         val live = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
         val quiet = !live and !hasAnyAncestor(live)
         show(NavState(base.copy(off = true, offsetM = 64.0, nextTurn = null, beeline = Beeline(64.0, 2.0))))
-        rule.onNodeWithText("Route verlassen, 60 m daneben", useUnmergedTree = true).assert(quiet)
-        rule.onNodeWithText("Zurück zur Route: 60 m Richtung Nord", useUnmergedTree = true).assert(quiet)
+        rule.onNodeWithText("Route verlassen, 60\u00A0m daneben", useUnmergedTree = true).assert(quiet)
+        rule.onNodeWithText("Zurück zur Route: 60\u00A0m Richtung Nord", useUnmergedTree = true).assert(quiet)
     }
 
     @Test
     fun turnDistanceIsQuietButTheActionIsAnnounced() {
         val live = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
         show(NavState(base))
-        rule.onNodeWithText("120 m", useUnmergedTree = true).assert(!live and !hasAnyAncestor(live))
+        rule.onNodeWithText("120\u00A0m", useUnmergedTree = true).assert(!live and !hasAnyAncestor(live))
         rule.onNodeWithText("Links abbiegen", useUnmergedTree = true).assert(live)
     }
 
@@ -146,8 +146,8 @@ class NavigationPanelTest {
     fun trackShowsNameWarningAndNoDestinationWording() {
         show(NavState(base.copy(isTrack = true, title = "Ahrsteig", nextTurn = null, remainingS = null, off = true, offsetM = 85.0)))
         rule.onNodeWithText("Track folgen: Ahrsteig").assertIsDisplayed()
-        rule.onNodeWithText("Track verlassen, 90 m daneben").assertIsDisplayed()
-        rule.onNodeWithText("noch 2,3 km").assertIsDisplayed()
+        rule.onNodeWithText("Track verlassen, 90\u00A0m daneben").assertIsDisplayed()
+        rule.onNodeWithText("noch 2,3\u00A0km").assertIsDisplayed()
     }
 
     @Test

@@ -26,6 +26,7 @@ import de.ctreitges.locuscraft.share.TrackImage
 import de.ctreitges.locuscraft.track.Elevation
 import de.ctreitges.locuscraft.track.ElevationProfile
 import de.ctreitges.locuscraft.track.GeoPoint
+import de.ctreitges.locuscraft.track.Measure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -201,7 +202,7 @@ class TrackImageMaker(
         text.textAlign = Paint.Align.LEFT
         canvas.drawText("0", chart.left, chart.bottom + 42f, text)
         text.textAlign = Paint.Align.RIGHT
-        canvas.drawText(LiveFormat.distance(profile.lengthM), chart.right, chart.bottom + 42f, text)
+        canvas.drawText(Measure.plain(LiveFormat.distance(profile.lengthM)), chart.right, chart.bottom + 42f, text)
         text.textAlign = Paint.Align.LEFT
     }
 

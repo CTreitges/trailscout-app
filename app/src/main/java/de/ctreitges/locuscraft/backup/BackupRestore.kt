@@ -65,7 +65,7 @@ class BackupRestore(
         val job = currentCoroutineContext()
         var ready = false
         try {
-            clear()
+            clear(workDir)
             workDir.mkdirs()
             val unpacked = source().use {
                 RestoreZip.unpack(it.buffered(), workDir, BackupMaker.SCHEMA_VERSION, freeSpace) { job.ensureActive() }
@@ -84,7 +84,7 @@ class BackupRestore(
             Log.w(TAG, "Sicherung nicht lesbar", e)
             RestoreOpen.Failed(RestoreError.READ_FAILED)
         } finally {
-            if (!ready) clear()
+            if (!ready) clear(workDir)
         }
     }
 
@@ -125,11 +125,7 @@ class BackupRestore(
     }
 
     /** Kopie und Fotos im Cache löschen. */
-    suspend fun discard() = withContext(NonCancellable + Dispatchers.IO) { clear() }
-
-    private fun clear() {
-        workDir.deleteRecursively()
-    }
+    suspend fun discard() = clear(workDir)
 
     /** Neuer Name, nie überschreiben; [created] merkt sich die Datei vor dem Schreiben (Aufräumen bei Fehler). */
     private fun takePhoto(backup: OpenedBackup, name: String, created: (File) -> Unit): String? {
@@ -243,6 +239,11 @@ class BackupRestore(
 
         /** Eigener Ordner: der Ordner der Sicherung ([BackupRunner.WORK_DIR]) wird bei jedem Anlegen geleert. */
         const val WORK_DIR = "restore"
+
+        /** Nur die ausgepackte Kopie; Sicherungen des Nutzers liegen nie in [workDir]. */
+        internal suspend fun clear(workDir: File) {
+            withContext(NonCancellable + Dispatchers.IO) { workDir.deleteRecursively() }
+        }
 
         private const val PAGE = 5_000
         private const val ORPHANS = "SELECT COUNT(*) FROM track_point NOT INDEXED " +

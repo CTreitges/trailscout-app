@@ -15,7 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** Position ohne geladene Karte: ohne sie stünde auf der Notfall-Seite für immer „Suche GPS-Signal“. */
+/** Position ohne geladene Karte: ohne sie stünde auf dem Kompass für immer „Suche GPS-Signal“. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
 class OwnLocationFeedTest {

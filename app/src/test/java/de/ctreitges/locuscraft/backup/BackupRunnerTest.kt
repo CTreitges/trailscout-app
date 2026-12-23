@@ -49,6 +49,7 @@ class BackupRunnerTest {
         override fun canRename(id: String) = true
         override fun rename(id: String, name: String) = name
         override fun describe(id: String): Pair<String, Long?> = id to null
+        override fun hasContent(id: String) = true
         override fun delete(id: String) = if (keepPart) throw IOException("bleibt") else Unit
     }
 
@@ -109,7 +110,7 @@ class BackupRunnerTest {
         scope.testScheduler.advanceUntilIdle()
         assertTrue(folder.message!!.contains("Es liegt dort keine halbe Datei"))
         assertTrue(partLeft.message!!.contains("unfertige Datei"))
-        assertTrue(broken.message!!.startsWith("Sicherung konnte nicht erstellt werden"))
+        assertTrue(broken.message!!.startsWith("Die Sicherung ließ sich nicht erstellen"))
         assertFalse(folder.running || partLeft.running || broken.running)
     }
 }

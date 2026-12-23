@@ -6,15 +6,22 @@ import androidx.compose.runtime.setValue
 import de.ctreitges.locuscraft.library.DeletedTrack
 import de.ctreitges.locuscraft.library.LibraryDao
 import de.ctreitges.locuscraft.library.PointEntity
+import de.ctreitges.locuscraft.ui.NoticeAction
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /**
- * Ein Vorgang, den „Rückgängig“ zurücknimmt. Das Objekt selbst ist die Kennung: Eine Meldung trägt ihren Vorgang, ihr
+ * Ein Vorgang, zu dem die Meldung einen Knopf hat, meist „Rückgängig“ ([action]). Das Objekt selbst ist die Kennung: Eine Meldung trägt ihren Vorgang, ihr
  * Text ([message]) entscheidet nie, wen der Knopf trifft. Darum keine `data class`.
  */
 interface Undoable {
     val message: String
+    val action: NoticeAction get() = NoticeAction.UNDO
+}
+
+/** Punkt [pointId] liegt im ausgeblendeten Ordner [folderId]; „Einblenden“ zeigt diesen Punkt und seinen Ordner. */
+class HiddenPoint(val folderId: Long, val pointId: Long, override val message: String) : Undoable {
+    override val action get() = NoticeAction.SHOW_FOLDER
 }
 
 /** Gelöschter Eintrag, der noch zurückkommen kann. */
@@ -58,6 +65,10 @@ class UndoDelete {
 
     /** Fotos, die noch gebraucht werden, falls ihr Punkt zurückkommt. */
     val heldPhotos: List<String> get() = (waiting + failed + restoring).mapNotNull { it.photo } + leaving
+
+    /** Der gelöschte Punkt [pointId], solange „Rückgängig“ ihn noch zurückholen kann. */
+    fun point(pointId: Long): PointEntity? =
+        (waiting + failed + restoring).firstNotNullOfOrNull { item -> (item as? DeletedItem.Point)?.point?.takeIf { it.id == pointId } }
 
     /**
      * Löscht mit [take] und merkt sich das Gelöschte; null = es gab nichts zu löschen. Endet die Activity dazwischen,

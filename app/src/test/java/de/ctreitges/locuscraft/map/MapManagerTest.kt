@@ -174,7 +174,7 @@ class MapManagerTest {
         assertTrue(maps.active is MapSource.OpenAndroMaps)
         assertEquals(listOf("OpenAndroMaps"), shown)
         assertEquals(
-            listOf("OpenAndroMaps-Karte hinzugefügt und gewählt: Germany-Mid. Weitere Teile der Datei fehlen, bitte die ZIP noch einmal herunterladen."),
+            listOf("OpenAndroMaps-Karte hinzugefügt und gewählt: Germany-Mid. Ein Teil der Datei fehlt. Lade die ZIP-Datei noch einmal herunter."),
             messages,
         )
     }
@@ -189,7 +189,7 @@ class MapManagerTest {
         maps.import(Uri.parse("content://test/Germany.zip"))
         advanceUntilIdle()
         assertEquals(1, messages.size)
-        assertTrue(messages.single(), messages.single().contains("reicht der Speicher nicht"))
+        assertTrue(messages.single(), messages.single().contains("fehlt Platz"))
     }
 
     @Test
@@ -262,7 +262,7 @@ class MapManagerTest {
         advanceUntilIdle()
         assertEquals("probe.pmtiles", maps.active?.name)
         assertEquals(listOf("probe.pmtiles"), shown)
-        assertEquals(true, messages.single().startsWith("Die Datei ließ sich nicht vollständig lesen"))
+        assertEquals(true, messages.single().startsWith("Die Datei ließ sich nicht ganz lesen"))
     }
 
     /** Prüfer Teil 2 (review-t2-r2): Löschen gescheitert — melden, Teil und Karte bleiben. */
@@ -286,7 +286,7 @@ class MapManagerTest {
         assertTrue(part.exists())
         assertTrue(maps.active is MapSource.OpenAndroMaps)
         assertEquals(emptyList<String>(), shown)
-        assertEquals(listOf("Teilkarte Germany-Mid ließ sich nicht löschen. Bitte noch einmal versuchen."), messages)
+        assertEquals(listOf("Teilkarte Germany-Mid ließ sich nicht löschen. Versuche es noch einmal."), messages)
     }
 
     /** Audit S11: „alte Karten löschen“ riet die App, ein Knopf fehlte. */
@@ -371,7 +371,7 @@ class MapManagerTest {
         advanceUntilIdle()
         assertEquals(null, maps.importProgress)
         assertEquals("eifel.pmtiles", maps.active?.name)
-        assertEquals(listOf("Abgebrochen. Es wurde keine Karte übernommen."), messages)
+        assertEquals(listOf("Abgebrochen. Es wurde keine Karte hinzugefügt."), messages)
     }
 
     @Test
@@ -389,7 +389,7 @@ class MapManagerTest {
         assertEquals(true, maps.hasElevate)
         assertEquals(File(themeDir, OamImporter.ELEVATE_FILE), (maps.active as MapSource.OpenAndroMaps).theme)
         assertEquals(listOf("OpenAndroMaps"), shown)
-        assertEquals(listOf("Kartenstil Elevate übernommen."), messages)
+        assertEquals(listOf("Kartenstil Elevate hinzugefügt."), messages)
     }
 
     /** Wandern/Rad oder Bergschatten umgestellt: dieselbe Karte wird neu gezeichnet, ohne Sprung und ohne Meldung. */

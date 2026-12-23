@@ -15,6 +15,7 @@ import de.ctreitges.locuscraft.ui.library.UndoDelete
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -105,7 +106,7 @@ class PointPhotoLifecycleTest {
 
         controller.savePoint(edit, form("Quelle"))
 
-        until("Punkt mit Foto gespeichert") { lib.lastPoint()?.photo == photo }
+        until("Punkt mit Foto gespeichert") { newestPoint()?.photo == photo }
         assertTrue(exists(photo))
     }
 
@@ -164,8 +165,8 @@ class PointPhotoLifecycleTest {
     fun quickPointIsSavedAtOnceAndCanBeUndone() = runBlocking {
         controller.quickPoints.add(50.3412, 6.9518)
 
-        until("Schnellpunkt gespeichert") { lib.lastPoint() != null }
-        val point = lib.lastPoint()!!
+        until("Schnellpunkt gespeichert") { newestPoint() != null }
+        val point = newestPoint()!!
         assertEquals("PIN", point.symbol)
         assertTrue(point.name, Regex("^Punkt \\d{2}:\\d{2}$").matches(point.name))
         assertEquals(50.3412, point.lat, 0.0)
@@ -181,6 +182,8 @@ class PointPhotoLifecycleTest {
         until("Schnellpunkt entfernt") { lib.point(point.id) == null }
     }
 
+    private suspend fun newestPoint() = lib.allPoints().maxByOrNull { it.id }
+
     @Test
     fun quickPointFollowsFolderOfLastPoint() = runBlocking {
         val folderId = lib.insertFolder(FolderEntity(name = "Ahr"))
@@ -188,8 +191,8 @@ class PointPhotoLifecycleTest {
 
         controller.quickPoints.add(50.3, 6.9)
 
-        until("Schnellpunkt im Ordner des letzten Punkts") { lib.lastPoint()?.name?.startsWith("Punkt ") == true }
-        assertEquals(folderId, lib.lastPoint()!!.folderId)
+        until("Schnellpunkt im Ordner des letzten Punkts") { newestPoint()?.name?.startsWith("Punkt ") == true }
+        assertEquals(folderId, newestPoint()!!.folderId)
         assertNotNull(controller.quickPoints.last)
         assertFalse(controller.photo.busy)
     }
@@ -211,14 +214,16 @@ class PointPhotoLifecycleTest {
         assertTrue(exists(pending))
     }
 
-    /** Review PR #33: landet der Schnellpunkt in einem ausgeblendeten Ordner, sagt die Meldung das. */
+    /** Review PR #33: der Schnellpunkt landet nie unbemerkt unsichtbar. Ist „Meine Punkte“ ausgeblendet, bleibt er ohne Ordner. */
     @Test
-    fun quickPointInHiddenFolderSaysSo() = runBlocking {
+    fun quickPointIsOnTheMapEvenIfItsUsualFolderIsHidden() = runBlocking {
         lib.insertFolder(FolderEntity(name = "Meine Punkte", visible = false))
 
         controller.quickPoints.add(50.3, 6.9)
 
         until("Meldung") { controller.quickPoints.last != null }
-        assertTrue(controller.quickPoints.last!!.message, controller.quickPoints.last!!.message.contains("ausgeblendet"))
+        assertEquals("ohne Ordner", null, newestPoint()!!.folderId)
+        assertEquals("auf der Karte", listOf(controller.quickPoints.last!!.id), lib.observeMapPoints().first().map { it.id })
+        assertFalse(controller.quickPoints.last!!.message, controller.quickPoints.last!!.message.contains("ausgeblendet"))
     }
 }

@@ -22,9 +22,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -35,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -43,10 +47,15 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.map.MapArea
+import de.ctreitges.locuscraft.map.NeedleState
+import de.ctreitges.locuscraft.map.RotationMode
 import de.ctreitges.locuscraft.recording.ProblemAction
 import de.ctreitges.locuscraft.ui.components.TsMessage
 import de.ctreitges.locuscraft.ui.components.TsMessageBar
@@ -60,6 +69,9 @@ data class MapScreenState(
     val recording: RecordingUi = RecordingUi.Idle,
     /** Gezeigt wird die OpenAndroMaps-Karte (Mapsforge): Quellenangabe nennt OpenAndroMaps. */
     val openAndroMaps: Boolean = false,
+    /** Quellen, die eine PMTiles-Datei selbst nennt ([de.ctreitges.locuscraft.map.PmtilesSources]). */
+    val fileSources: String? = null,
+    val needle: NeedleState = NeedleState(RotationMode.NORTH_UP),
 )
 
 /** Rückmeldungen des Kartenbildschirms an die Activity; die Einträge des Menüs stehen in [MenuActions]. */
@@ -68,12 +80,17 @@ data class MapScreenActions(
     /** „Schließen“ an der Meldung oder abgelaufene Frist, und ihr zweiter Knopf. */
     val onMessageClose: () -> Unit = {},
     val onMessageAction: () -> Unit = {},
+    /** Eine Bestätigung ohne Knopf geht von selbst. */
+    val onMessageTimeout: () -> Unit = {},
+    /** Wo die Meldung liegt ([MessagePlace]); ohne das bleiben ihre Knöpfe gesperrt. */
+    val messagePlace: Modifier = Modifier,
     val onRecord: () -> Unit = {},
     val onPauseResume: () -> Unit = {},
     val onStop: () -> Unit = {},
     /** Abhilfe zu einem Problem der Aufzeichnung (Erlauben, Standort einschalten, Speicher ansehen, Fortsetzen). */
     val onRecordingProblem: (ProblemAction) -> Unit = {},
     val onMenu: () -> Unit = {},
+    /** Nadel angetippt: öffnet das Blatt „Kartendrehung“ ([RotationSheet]). */
     val onNeedle: () -> Unit = {},
     /** Um so viele Stufen vergrößern (negativ: verkleinern). */
     val onZoom: (Int) -> Unit = {},
@@ -107,6 +124,8 @@ fun MapScreen(
     onTop: Boolean = true,
     /** Ist etwas aufgeklappt, kommt hier, wie man es zuklappt; sonst null. */
     onOpenPanel: (close: (() -> Unit)?) -> Unit = {},
+    /** Wo eine ganze Linie auf der Karte frei liegt ([lineArea]); kommt bei jeder Änderung neu. */
+    onLineArea: (MapArea) -> Unit = {},
 ) {
     val recording = state.recording
     val active = recording as? RecordingUi.Active
@@ -124,6 +143,13 @@ fun MapScreen(
         }
     }
     LaunchedEffect(guiding) { if (!guiding && opened == OPEN_NAVIGATION) opened = null }
+    // „Stopp“ in der Benachrichtigung: „Weiter aufzeichnen“ beginnt danach zugeklappt. Nur wer sie hier schon gesehen hat,
+    // schließt: Nach dem Drehen fehlt sie im ersten Bild noch.
+    var recorded by remember { mutableStateOf(false) }
+    LaunchedEffect(active != null) {
+        if (recorded && active == null && (opened == OPEN_RECORDING || opened == OPEN_RUNNING && !guiding)) opened = null
+        recorded = active != null
+    }
     // Jede Arbeit beginnt zugeklappt. Gemerkt wird die vorige, damit das Drehen den offenen Bereich nicht schließt.
     var lastWork by rememberSaveable { mutableStateOf(work?.id) }
     LaunchedEffect(work?.id) {
@@ -180,13 +206,9 @@ fun MapScreen(
             }
         },
         // Der Hinweis fehlt, solange etwas aufgeklappt ist: Dann klappt Tippen auf die Karte nur zu.
-        controls = { if (state.hasMap) MapOverlay(state, actions, top, mapBearing, metersPerPixel, work?.tapHint.takeIf { open == null }) },
+        controls = { if (state.hasMap) MapOverlay(state, actions, top, mapBearing, metersPerPixel, work?.tapHint.takeIf { open == null }, work?.crosshair == true, onLineArea) },
         // Solange etwas aufgeklappt ist, macht die gespeicherte Aufzeichnung Platz; sie ist danach wieder da.
-        finished = {
-            if (open == null && active == null && finishedPanel != null) {
-                Column(Modifier.fillMaxWidth().panelScroll()) { finishedPanel() }
-            }
-        },
+        finished = finishedPanel.takeIf { open == null && active == null },
         lines = {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
                 if (active?.problem != null && open != OPEN_RECORDING && open != OPEN_RUNNING) {
@@ -264,14 +286,15 @@ fun MapScreen(
     )
 }
 
-/** Lange Meldungen rollen bei wenig Platz, damit ihre Knöpfe erreichbar bleiben. */
+/** Lange Meldungen rollen bei wenig Platz, aber nur ihr Text: „Schließen“ und der zweite Knopf sind immer ganz zu sehen. */
 @Composable
 private fun MapMessage(message: TsMessage, actions: MapScreenActions) {
     val scroll = key(message) { rememberScrollState() }
-    Surface(shape = MaterialTheme.shapes.medium, shadowElevation = 6.dp, modifier = Modifier.testTag(MAP_MESSAGE_TAG)) {
-        Column(Modifier.scrollbar(scroll).verticalScroll(scroll)) {
-            TsMessageBar(message, actions.onMessageClose, onAction = actions.onMessageAction)
-        }
+    Surface(shape = MaterialTheme.shapes.medium, shadowElevation = 6.dp, modifier = actions.messagePlace.testTag(MAP_MESSAGE_TAG)) {
+        TsMessageBar(
+            message, actions.onMessageClose,
+            onAction = actions.onMessageAction, onTimeout = actions.onMessageTimeout, textScroll = Modifier.scrollbar(scroll).verticalScroll(scroll),
+        )
     }
 }
 
@@ -292,12 +315,16 @@ private fun WorkDetails(work: BarWork, recordingIdle: Boolean, actions: MapBarAc
  * Von oben nach unten: Abbiege-Karte, Karte, gespeicherte Aufzeichnung, Zeilen, Aufgeklapptes, Zeile darunter, Leiste.
  * Aufgeklapptes ([details]) legt sich über die Karte und schiebt nur Zeilen und Bedienelemente hoch; die Karte behält
  * ihre Größe, der Standort springt nicht. [finished] und Aufgeklapptes lassen mindestens [MIN_MAP] Karte frei; ist dafür zu wenig Platz,
- * bekommen sie [MIN_PANEL] bzw. 40 % der Höhe.
- * Ist der Bildschirm niedrig (Handy quer), rollt die ganze Leiste, damit kein Knopf abgeschnitten wird. Eine Meldung
+ * bekommen sie [MIN_PANEL] bzw. 40 % der Höhe. Für seine Knöpfe darf [finished] höher werden, bis nur noch [LOW_MAP] Karte frei ist, und
+ * noch höher, wenn sonst ein Knopf nicht ganz in seinen rollenden Teil passte ([FinishedHeights]). Reicht es auch ganz ohne Karte nicht, rollt
+ * das ganze Feld; niedriger als ein Knopf wird es nie, notfalls liegt die Meldung auf der Abbiege-Karte. Lassen Abbiege-Karte, Zeilen und
+ * Leiste auch dafür zu wenig Platz, rollt die ganze Leiste samt Feld.
+ * Ist der Bildschirm niedrig (Handy quer), rollt immer die ganze Leiste, damit kein Knopf abgeschnitten wird. Eine Meldung
  * zeigt dort immer eine Zeile und ihre Knöpfe: Die Leiste macht Platz bis auf [LOW_PANEL_BESIDE_MESSAGE], reicht das
  * nicht, liegt die Meldung auf der Abbiege-Karte.
  * Die Meldung ([message]) liegt [messageGap] über der Leiste auf der Karte. Auch über ihr bleiben [MIN_MAP] Karte frei,
- * solange sie dafür nicht unter [MIN_MESSAGE] schrumpfen müsste; Aufgeklapptes macht ihr Platz.
+ * solange sie dafür nicht unter [MIN_MESSAGE] schrumpfen müsste; Aufgeklapptes macht ihr Platz. Eine Zeile Text und alle
+ * Knöpfe der Meldung haben in jedem Fall Platz, auch wenn sie bei großer Schrift untereinander stehen.
  */
 @Composable
 private fun MapScreenLayout(
@@ -308,7 +335,7 @@ private fun MapScreenLayout(
     turnCard: @Composable () -> Unit,
     map: @Composable () -> Unit,
     controls: @Composable () -> Unit,
-    finished: @Composable () -> Unit,
+    finished: (@Composable () -> Unit)?,
     lines: @Composable () -> Unit,
     details: @Composable () -> Unit,
     below: @Composable () -> Unit,
@@ -318,11 +345,15 @@ private fun MapScreenLayout(
     BoxWithConstraints(modifier) {
         val largeFont = (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
         val low = maxHeight < LOW_SCREEN + LOW_SCREEN_LARGE_FONT * largeFont
-        val scroll = rememberScrollState()
+        val lowScroll = rememberScrollState()
+        // Hochkant hat jedes Feld nach „Stopp“ seine eigene Rollstelle: Ein neues beginnt oben.
+        val finishedScroll = key(finished == null) { rememberScrollState() }
+        val scroll = if (low) lowScroll else finishedScroll
         val sizes = remember { PanelSizes() }
+        val rolls = low || finished != null && sizes.finishedTooLow
         val panel = @Composable {
-            // Gleicher Aufbau in beiden Fällen: Beim Drehen bleiben offene Rückfragen und Eingaben stehen.
-            PanelLayout(if (low) Modifier.scrollbar(scroll).verticalScroll(scroll) else Modifier, sizes, coveredTop, finished, lines, details, below, bar)
+            // Gleicher Aufbau in beiden Fällen: Beim Drehen und Umschalten bleiben offene Rückfragen und Eingaben stehen, die Rollstelle auch.
+            PanelLayout(if (rolls) Modifier.scrollbar(scroll).verticalScroll(scroll) else Modifier, sizes, coveredTop, finished, lines, details, below, bar)
         }
         Layout(contents = listOf(turnCard, map, controls, panel, message), modifier = Modifier.fillMaxSize()) { parts, constraints ->
             val (width, height) = constraints.maxWidth to constraints.maxHeight
@@ -335,27 +366,42 @@ private fun MapScreenLayout(
             val messageWidth = maxOf(width - (MAP_EDGE + BESIDE_FOLLOW).roundToPx(), 0)
             val wideGap = messageGap.roundToPx()
             val messageWants = parts[4].maxOfOrNull { it.maxIntrinsicHeight(messageWidth) } ?: 0
-            val reserved = if (messageWants == 0) 0 else minOf(messageWants, MIN_MESSAGE.roundToPx()) + wideGap
-            // Nur auf niedrigen Bildschirmen: So viel bekommt die Meldung auf jeden Fall.
-            val messageLeast = if (low) minOf(messageWants, (LOW_MESSAGE + LOW_MESSAGE_LARGE_FONT * largeFont).roundToPx()) else 0
+            // Eine Zeile Text und alle Knöpfe, so hoch sie mit dieser Schrift und Breite sind.
+            val messageNeeds = parts[4].maxOfOrNull { it.minIntrinsicHeight(messageWidth) } ?: 0
+            val messageMin = maxOf(MIN_MESSAGE.roundToPx(), messageNeeds)
+            val reserved = if (messageWants == 0) 0 else minOf(messageWants, messageMin) + wideGap
+            // So viel bekommt die Meldung auf jeden Fall.
+            val messageLeast = if (low) minOf(messageWants, maxOf((LOW_MESSAGE + LOW_MESSAGE_LARGE_FONT * largeFont).roundToPx(), messageNeeds)) else messageNeeds
+            // Die Knöpfe nach „Stopp“ gehen der Karte vor, eine Meldung behält dabei nur eine Zeile und ihre Knöpfe.
+            val withoutMap = space - if (messageWants == 0) 0 else messageLeast + MESSAGE_GAP_OPEN.roundToPx()
+            sizes.withoutMap = withoutMap
+            val rollingMost = maxOf(withoutMap - coveredTop.roundToPx(), LOW_PANEL.roundToPx()).coerceAtMost(space)
+            sizes.rollingMost = rollingMost
+            // Nur gemessene Höhen, die in beiden Fällen gleich sind: Das Umschalten ändert die Antwort nicht.
+            fun finishedTooLow() = finished != null && space - sizes.besideFinished < sizes.finished.button
             val limit = when {
-                !low -> maxOf(space - reserved, 0)
+                !rolls -> maxOf(space - reserved, 0)
+                // Rollt die Leiste gleich nicht mehr, behält sie in diesem letzten Bild ihre Höhe, sonst ginge die Rollstelle verloren.
+                !low -> if (finishedTooLow()) rollingRoom(rollingMost, sizes.finishedLeast) else sizes.room.coerceAtMost(space)
                 messageWants == 0 -> maxOf(space - LOW_MAP.roundToPx(), LOW_PANEL.roundToPx()).coerceAtMost(space)
                 else -> {
                     val forMessage = coveredTop.roundToPx() + messageLeast + MESSAGE_GAP_OPEN.roundToPx()
                     maxOf(space - maxOf(LOW_MAP.roundToPx(), forMessage), LOW_PANEL_BESIDE_MESSAGE.roundToPx()).coerceAtMost(space)
                 }
             }
-            val panelPart = measure(3, limit)
+            sizes.room = limit
+            // Ohne Feld gleich mit der Grenze: Aus [PanelSizes.room] erführe die Leiste sie erst nach dem Bild und spränge, wenn eine Meldung kommt.
+            val panelPart = measure(3, if (rolls || finished == null) limit else space)
             val panelHeight = panelPart.height()
+            sizes.finishedTooLow = finishedTooLow()
             // Wird es eng, verdeckt die Meldung Quellenangabe und Maßstab, solange sie steht.
-            val tight = low && space - panelHeight - coveredTop.roundToPx() - wideGap < messageLeast
+            val tight = (rolls || panelHeight > limit) && space - panelHeight - coveredTop.roundToPx() - wideGap < messageLeast
             val gap = if (tight) minOf(wideGap, MESSAGE_GAP_OPEN.roundToPx()) else wideGap
-            val mapHeight = space - minOf(sizes.content - sizes.details, limit)
+            val mapHeight = space - minOf(sizes.content - sizes.details, panelHeight)
             val mapPart = parts[1].map { it.measure(Constraints.fixed(width, maxOf(mapHeight, 0))) }
             val controlsPart = parts[2].map { it.measure(Constraints.fixed(width, space - panelHeight)) }
             val aboveGap = maxOf(space - panelHeight - gap - coveredTop.roundToPx(), 0)
-            val messageLimit = maxOf(aboveGap - MIN_MAP.roundToPx(), MIN_MESSAGE.roundToPx()).coerceAtMost(aboveGap)
+            val messageLimit = maxOf(aboveGap - MIN_MAP.roundToPx(), messageMin).coerceAtMost(aboveGap)
                 .coerceAtLeast(minOf(messageLeast, maxOf(height - panelHeight - gap, 0)))
             val messagePart = parts[4].map { it.measure(Constraints(minWidth = messageWidth, maxWidth = messageWidth, maxHeight = messageLimit)) }
             layout(width, height) {
@@ -370,7 +416,30 @@ private fun MapScreenLayout(
 }
 
 /** Maße, die [PanelLayout] und [MapScreenLayout] beim Messen austauschen (in Pixeln). */
-private class PanelSizes(var screen: Int = 0, var content: Int = 0, var details: Int = 0)
+private class PanelSizes(var screen: Int = 0, var content: Int = 0, var details: Int = 0) {
+    /** Höhe für die Leiste; rollt sie, ihre sichtbare Höhe. Ein Zustand, damit die Leiste nach einer Änderung neu misst. */
+    var room by mutableIntStateOf(0)
+
+    /** Höhe für die Leiste, wenn die Knöpfe nach „Stopp“ hochkant auch den Platz der Karte brauchen. */
+    var withoutMap by mutableIntStateOf(0)
+
+    /** So hoch darf die Leiste höchstens zu sehen sein, wenn sie hochkant wegen [finishedTooLow] rollt. */
+    var rollingMost by mutableIntStateOf(0)
+
+    /** [FinishedHeights.least] als Zustand: Ändert es sich, bekommt die rollende Leiste eine neue Höhe. */
+    var finishedLeast by mutableIntStateOf(0)
+
+    val finished = FinishedHeights()
+
+    /** So viel brauchen Zeilen und Leiste neben dem Feld nach „Stopp“. Ein Zustand: Endet der Planer, rollt die Leiste nicht weiter. */
+    var besideFinished by mutableIntStateOf(0)
+
+    /** Unter der Abbiege-Karte bleibt für das Feld nach „Stopp“ weniger als sein höchster Knopf: Dann rollt die ganze Leiste. */
+    var finishedTooLow by mutableStateOf(false)
+}
+
+/** Sichtbare Höhe der hochkant rollenden Leiste: [LOW_MAP] Karte bleibt frei, außer die Knöpfe nach „Stopp“ brauchen den Platz. */
+private fun Density.rollingRoom(most: Int, least: Int) = if (least <= most) maxOf(most - LOW_MAP.roundToPx(), least) else most
 
 /** Gespeicherte Aufzeichnung, Zeilen, Aufgeklapptes, Zeile darunter und Leiste untereinander; in einem rollenden Bereich so hoch, wie der Inhalt es braucht. */
 @Composable
@@ -378,32 +447,57 @@ private fun PanelLayout(
     modifier: Modifier,
     sizes: PanelSizes,
     coveredTop: Dp,
-    finished: @Composable () -> Unit,
+    finished: (@Composable () -> Unit)?,
     lines: @Composable () -> Unit,
     details: @Composable () -> Unit,
     below: @Composable () -> Unit,
     bar: @Composable () -> Unit,
 ) {
-    Layout(contents = listOf(finished, lines, details, below, bar), modifier = modifier) { parts, constraints ->
+    val heights = sizes.finished
+    // Das Feld rollt selbst.
+    val finishedPart = @Composable { if (finished != null) CompositionLocalProvider(LocalFinishedHeights provides heights, content = finished) }
+    Layout(contents = listOf(finishedPart, lines, details, below, bar), modifier = modifier) { parts, constraints ->
         val width = constraints.maxWidth
-        val rolls = !constraints.hasBoundedHeight
-        // Teile, die selbst rollen, brauchen eine endliche Höhe.
-        val available = if (rolls) ROLLING_CONTENT.roundToPx() else constraints.maxHeight
         fun measure(part: Int, maxHeight: Int) =
             parts[part].map { it.measure(Constraints(minWidth = width, maxWidth = width, maxHeight = maxHeight.coerceAtLeast(0))) }
 
-        val barPart = measure(4, available)
-        val belowPart = measure(3, available - barPart.height())
-        val linesPart = measure(1, available - barPart.height() - belowPart.height())
-        val free = maxOf(available - barPart.height() - belowPart.height() - linesPart.height(), 0)
+        // Teile, die selbst rollen, brauchen eine endliche Höhe.
+        val endless = ROLLING_CONTENT.roundToPx()
+        // Neben dem Feld zeigen Zeilen und Leiste ihre ganze Höhe, auch wenn eine Meldung Platz braucht.
+        val most = if (!constraints.hasBoundedHeight) endless else if (finished == null) sizes.room else constraints.maxHeight
+        val barPart = measure(4, most)
+        val belowPart = measure(3, most - barPart.height())
+        val linesPart = measure(1, most - barPart.height() - belowPart.height())
+        val others = barPart.height() + belowPart.height() + linesPart.height()
+        sizes.besideFinished = others
+        val finishedNeeds = parts[0].maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0
+        sizes.finishedLeast = heights.least
+        // Rollen kann die Leiste erst im nächsten Bild; so hoch wie dann ist alles schon jetzt, sonst spränge das Feld.
+        val rollsNext = finished != null && constraints.hasBoundedHeight && constraints.maxHeight - others < heights.button
+        val rolls = !constraints.hasBoundedHeight || rollsNext
+        val room = if (rollsNext) rollingRoom(sizes.rollingMost, heights.least) else sizes.room
+        val free = maxOf((if (rolls) endless else room) - others, 0)
         val least = minOf(MIN_PANEL.roundToPx(), sizes.screen * 2 / 5)
-        val limit = if (rolls) free else maxOf(free - coveredTop.roundToPx() - MIN_MAP.roundToPx(), least).coerceAtMost(free)
-        val finishedPart = measure(0, limit)
+        val top = coveredTop.roundToPx()
+        val limit = if (rolls) free else maxOf(free - top - MIN_MAP.roundToPx(), least).coerceAtMost(free)
+        // Rollt die Leiste, rutschen Zeilen und Leiste erst nach unten, wenn die Knöpfe den Platz brauchen.
+        val finishedMost = if (rolls) room else free - top - LOW_MAP.roundToPx()
+        val withoutMap = if (rolls) room else sizes.withoutMap - others - top
+        val finishedRoom = if (rolls) room - others else limit
+        val finishedHeight = when {
+            finishedNeeds <= finishedMost -> minOf(maxOf(finishedRoom, finishedNeeds), finishedMost)
+            // Die übrigen Knöpfe rollen mit, der höchste passt ganz hinein. Niedrig ist es die ganze sichtbare Leiste.
+            heights.least <= withoutMap -> maxOf(minOf(limit, finishedMost), heights.least)
+            // Alles rollt: mit der Leiste, sonst im Feld.
+            rolls -> free
+            else -> maxOf(minOf(least, withoutMap), heights.button)
+        }
+        val finishedPlaced = measure(0, finishedHeight)
         val detailsPart = measure(2, limit)
-        val order = listOf(finishedPart, linesPart, detailsPart, belowPart, barPart)
+        val order = listOf(finishedPlaced, linesPart, detailsPart, belowPart, barPart)
         sizes.details = detailsPart.height()
         sizes.content = order.sumOf { it.height() }
-        layout(width, sizes.content) {
+        layout(width, if (rollsNext) room else sizes.content) {
             var y = 0
             order.forEach { part ->
                 part.forEach { it.place(0, y) }
@@ -424,16 +518,22 @@ private fun MapOverlay(
     mapBearing: () -> Float,
     metersPerPixel: () -> Double,
     tapHint: String?,
+    crosshair: Boolean,
+    onLineArea: (MapArea) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val free = maxHeight - top
+        val whole = DpSize(maxWidth, maxHeight)
+        var topRow by remember { mutableIntStateOf(0) }
+        val area = with(LocalDensity.current) { lineArea(maxWidth, maxHeight, top, topRow.toDp(), ABOVE_SOURCES + sourcesLift(state)) }
+        SideEffect { onLineArea(area) }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.align(Alignment.TopStart).padding(start = MAP_EDGE, top = top + 8.dp, end = MAP_EDGE),
+            modifier = Modifier.align(Alignment.TopStart).padding(start = MAP_EDGE, top = top + NEEDLE_TOP, end = MAP_EDGE).onSizeChanged { topRow = it.height },
         ) {
-            CompassNeedle(mapBearing, actions.onNeedle)
-            tapHint?.let { TapHint(it) }
+            CompassNeedle(state.needle, mapBearing, actions.onNeedle)
+            tapHint?.let { TapHint(it, if (crosshair) Modifier.clearOfCrosshair(whole, top + NEEDLE_TOP, MAP_EDGE) else Modifier) }
         }
         Column(
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = MAP_EDGE, bottom = FOLLOW_BOTTOM),
@@ -447,18 +547,19 @@ private fun MapOverlay(
         MapSources(
             stringResource(if (state.openAndroMaps) R.string.map_attribution_oam else R.string.map_attribution),
             Modifier.align(Alignment.BottomStart).padding(start = MAP_EDGE, end = BESIDE_FOLLOW, bottom = lift),
+            state.fileSources,
         )
         MapScaleBar(metersPerPixel, Modifier.align(Alignment.BottomStart).padding(start = MAP_EDGE, bottom = ABOVE_SOURCE_TEXT + lift))
     }
 }
 
-/** Links unten zeichnet MapLibre Logo und (i), die frei bleiben müssen; Mapsforge zeichnet dort nichts. */
+/** Links unten zeichnet MapLibre sein Logo, das frei bleiben muss; Mapsforge zeichnet dort nichts. */
 private fun sourcesLift(state: MapScreenState): Dp = if (state.hasMap && !state.openAndroMaps) MAPLIBRE_LOGO else 0.dp
 
 /** Was das nächste Tippen auf die Karte bewirkt; wird vorgelesen, sobald es sich ändert. */
 @Composable
-private fun TapHint(text: String) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.large, shadowElevation = 3.dp) {
+private fun TapHint(text: String, modifier: Modifier) {
+    Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.large, shadowElevation = 3.dp) {
         Box(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
             Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
@@ -495,9 +596,13 @@ private val MIN_MAP = 240.dp
 /** Zwei große Knöpfe untereinander (Schrift 200 %) und etwas Inhalt darüber. */
 private val MIN_PANEL = 256.dp
 
-/** Darunter gilt der Bildschirm als niedrig (Handy quer, geteilter Bildschirm); bei Schrift 200 % kommt der Zuschlag dazu. */
-private val LOW_SCREEN = 480.dp
-private val LOW_SCREEN_LARGE_FONT = 160.dp
+/**
+ * Darunter gilt der Bildschirm als niedrig (Handy quer, geteilter Bildschirm); bei Schrift 200 % kommt der Zuschlag dazu.
+ * Bei 560 passten Meldung und „Navigation beenden“ beim Planen noch nicht ganz zusammen, ein Pixel 9 quer hat mit der
+ * kleinsten Anzeigegröße 484.
+ */
+private val LOW_SCREEN = 600.dp
+private val LOW_SCREEN_LARGE_FONT = 40.dp
 
 /** So viel Karte bleibt auf einem niedrigen Bildschirm frei, solange die Leiste [LOW_PANEL] hat. */
 private val LOW_MAP = 96.dp

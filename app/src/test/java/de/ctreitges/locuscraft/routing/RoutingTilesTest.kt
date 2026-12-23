@@ -8,7 +8,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** Liste „Routing-Daten“: geladene Kacheln finden, Reihenfolge, Reste abgebrochener Downloads, Gebietstext. */
+/** Liste „Offline-Routen“: geladene Kacheln finden, Reihenfolge, Reste abgebrochener Downloads, Gebietstext. */
 class RoutingTilesTest {
     @get:Rule
     val tmp = TemporaryFolder()

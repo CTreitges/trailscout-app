@@ -8,6 +8,7 @@ import de.ctreitges.locuscraft.location.LocationState
 import de.ctreitges.locuscraft.navigation.GuidanceView
 import de.ctreitges.locuscraft.recording.LiveFormat
 import de.ctreitges.locuscraft.recording.RecordingProblem
+import de.ctreitges.locuscraft.track.Measure
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -45,6 +46,8 @@ data class RideInput(
     val navigation: NavState?,
     val access: LocationAccess = LocationAccess.PRECISE,
     val locationOn: Boolean = true,
+    /** Erlaubnis schon abgelehnt, siehe [permissionHelp]. */
+    val denied: Boolean = false,
 )
 
 /** Was auf der großen Anzeige steht; ohne Android. */
@@ -111,5 +114,5 @@ object RideRules {
     }
 
     /** „2,35 km“ → Zahl und Einheit getrennt. */
-    private fun measured(field: RideField, text: String) = RideValue(field, text.substringBeforeLast(' '), text.substringAfterLast(' '))
+    private fun measured(field: RideField, text: String) = RideValue(field, text.substringBeforeLast(Measure.SPACE), text.substringAfterLast(Measure.SPACE))
 }

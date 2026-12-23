@@ -7,22 +7,29 @@ import androidx.compose.ui.Modifier
 import de.ctreitges.locuscraft.location.LocationAccess
 import de.ctreitges.locuscraft.offline.PlaceIndex
 import de.ctreitges.locuscraft.search.Place
+import de.ctreitges.locuscraft.ui.FindFrame
 import de.ctreitges.locuscraft.ui.MapPlaces
 import de.ctreitges.locuscraft.ui.NearbyActions
 import de.ctreitges.locuscraft.ui.NearbyScreen
 import de.ctreitges.locuscraft.ui.PlaceActions
-import de.ctreitges.locuscraft.ui.Screen
-import de.ctreitges.locuscraft.ui.ScreenOverlay
+import de.ctreitges.locuscraft.ui.RecentMessage
 import de.ctreitges.locuscraft.ui.SearchScreen
+import de.ctreitges.locuscraft.ui.closeLibraryMessage
 import de.ctreitges.locuscraft.ui.label
 import de.ctreitges.locuscraft.ui.routeToPlace
 import java.io.File
 
 /** Finden: „In der Nähe“ liegt über der Suche; Zurück führt dorthin, wo man die Art angetippt hat. */
 @Composable
-internal fun MainActivity.FindOverlay(padding: PaddingValues, requestLocation: () -> Unit) {
+internal fun MainActivity.FindOverlay(padding: PaddingValues, saved: RecentMessage?, covered: Boolean, requestLocation: () -> Unit) {
     val places = PlaceActions(onShow = ::showFound, onRoute = ::routeToFound, onSave = ::saveFound)
-    ScreenOverlay {
+    FindFrame(
+        saved,
+        Modifier.padding(padding),
+        covered,
+        onDismiss = { closeLibraryMessage(library, messages, saved) },
+        onAction = { messages.undo(saved, library::undo) },
+    ) {
         if (nearby.isOpen) {
             NearbyScreen(
                 nearby = nearby,
@@ -32,10 +39,9 @@ internal fun MainActivity.FindOverlay(padding: PaddingValues, requestLocation: (
                     onAllowLocation = requestLocation,
                     onOpenSettings = {
                         closeFind()
-                        library.screen = Screen.SETTINGS
+                        openMapSettings()
                     },
                 ),
-                modifier = Modifier.padding(padding),
             )
         } else {
             SearchScreen(
@@ -44,7 +50,6 @@ internal fun MainActivity.FindOverlay(padding: PaddingValues, requestLocation: (
                 places = places,
                 onNearby = nearby::show,
                 onEnterCoordinates = coords::openEntry,
-                modifier = Modifier.padding(padding),
             )
         }
     }
@@ -64,13 +69,12 @@ private fun MainActivity.showFound(place: Place) {
     camera.jumpTo(place.point, place.zoom)
 }
 
-/** Hinführen: Route vom Standort im Planer; ohne Standort der Treffer auf der Karte mit dem Hinweis, dass ein Start fehlt. */
+/** Hinführen: Route vom Standort oder vom gewählten Start im Planer; ohne Standort der Treffer auf der Karte mit dem Hinweis, dass ein Start fehlt. */
 private fun MainActivity.routeToFound(place: Place) {
-    val here = location.lastPosition()
-    routeToPlace(place.point, place.name.ifEmpty { null }, coords, planner, routeFromHere, here) { routed ->
+    routeToPlace(place.point, place.name.ifEmpty { null }, coords, routeFromHere, location.lastPosition()) { routed ->
         closeFind()
         messages.say(null)
-        if (routed) camera.showAll(listOfNotNull(here, place.point)) else camera.jumpTo(place.point, place.zoom)
+        if (routed) camera.showAll(planner.plan.points) else camera.jumpTo(place.point, place.zoom)
     }
 }
 

@@ -159,6 +159,34 @@ class LandscapePanelsTest {
     @Test fun stopWithLowStorageAt150() = checkStop(1.5f, lowStorage, guided = true)
     @Test fun stopWithLowStorageAt200() = checkStop(2f, lowStorage, guided = true)
 
+    /** Drei lange Werte, im geteilten Bildschirm (480 dp) untereinander: Knöpfe und Zuklappen bleiben erreichbar. */
+    private fun checkLongValues(guided: Boolean, stacked: Boolean) {
+        state = state.copy(recording = recording.copy(values = LiveValues(durationMillis = 84_255_000, distanceM = 112_340.0)))
+        navigation = guiding.takeIf { guided }
+        show(2f)
+        val place = hasText("23:24:15") and hasClickAction() and hasAnyAncestor(hasTestTag(MAP_BAR_TAG))
+        val inValues = hasAnyAncestor(hasTestTag(RECORDING_VALUES_TAG))
+        tap(place)
+        listOf("23:24:15", "112,34\u00A0km", "4,8\u00A0km/h").forEach { assertReachable(hasText(it) and inValues, it, 24f) }
+        val height = with(rule.density) { rule.onNodeWithTag(RECORDING_VALUES_TAG).fetchSemanticsNode().size.height.toDp() }
+        println("MESSWERT quer 200 % lange Werte: zusammen $height hoch")
+        if (stacked) assertTrue("Werte nebeneinander ($height hoch)", height > 150.dp)
+        assertReachable(button("Pause"), "Pause", 64f)
+        assertReachable(button("Stopp"), "Stopp", 64f)
+        assertReachable(place, "Zuklappen", 64f)
+        tap(place)
+        rule.onNodeWithTag(RECORDING_VALUES_TAG).assertDoesNotExist()
+        tap(place)
+        tap(button("Stopp"))
+        rule.onNode(button("Beenden und speichern") and hasAnyAncestor(isDialog())).performClick()
+        assertEquals(1, stopped)
+    }
+
+    @Test fun longValuesAt200() = checkLongValues(guided = false, stacked = false)
+    @Test fun longValuesWhileNavigatingAt200() = checkLongValues(guided = true, stacked = false)
+    @Test @Config(qualifiers = "w480dp-h411dp-land") fun stackedValuesAt200() = checkLongValues(guided = false, stacked = true)
+    @Test @Config(qualifiers = "w480dp-h411dp-land") fun stackedValuesWhileNavigatingAt200() = checkLongValues(guided = true, stacked = true)
+
     @Test fun endNavigationAt100() = checkNavigationStop(1f, recording)
     @Test fun endNavigationAt150() = checkNavigationStop(1.5f, recording)
     @Test fun endNavigationAt200() = checkNavigationStop(2f, recording)
@@ -206,7 +234,7 @@ class LandscapePanelsTest {
 
     private fun visibleHeight(node: SemanticsMatcher) = with(rule.density) { rule.onNode(node).fetchSemanticsNode().boundsInRoot.height.toDp() }
 
-    /** Eine Meldung mit einer Zeile ist ohne Rollen ganz da; eine lange zeigt mindestens so viel, der Rest rollt. */
+    /** Eine Meldung mit einer Zeile ist ohne Rollen ganz da; von einer langen rollt nur der Text, die Knöpfe bleiben stehen. */
     private fun checkMessage(name: String, failures: MutableList<String>) {
         fun check(ok: Boolean, text: String) {
             if (!ok) failures += "$name: $text"
@@ -226,11 +254,17 @@ class LandscapePanelsTest {
         rule.runOnIdle { state = state.copy(message = TsMessage(TsMessageKind.ERROR, long, "Rückgängig")) }
         val start = visibleHeight(hasText(long) and inMessage)
         check(start >= full - 0.5.dp, "lange Meldung zeigt nur $start Text")
-        buttons.forEach {
-            rule.onNode(button(it) and inMessage).performScrollTo()
+        fun checkButtons(at: String) = buttons.forEach {
             val height = visibleHeight(button(it) and inMessage)
-            check(height >= 47.5.dp, "$it an der langen Meldung nur $height")
+            check(height >= 47.5.dp, "$it an der langen Meldung $at nur $height")
         }
+        checkButtons("ohne Rollen")
+        val text = rule.onNode(hasText(long) and inMessage)
+        repeat(12) { text.performTouchInput { swipe(Offset(centerX, visibleSize.height - 2f), Offset(centerX, 2f), 400) } }
+        val end = text.getUnclippedBoundsInRoot().bottom
+        val above = rule.onNode(button("Rückgängig") and inMessage).getUnclippedBoundsInRoot().top
+        check(end <= above + 1.dp, "das Ende der langen Meldung bleibt verdeckt ($end, Knöpfe ab $above)")
+        checkButtons("nach dem Rollen")
         val before = undone
         rule.onNode(button("Rückgängig") and inMessage).performClick()
         rule.runOnIdle { check(undone == before + 1, "Rückgängig wirkt nicht") }
@@ -270,6 +304,12 @@ class LandscapePanelsTest {
     @Test fun messageIsReadableInEveryStateAt100() = checkMessages(1f)
     @Test fun messageIsReadableInEveryStateAt150() = checkMessages(1.5f)
     @Test fun messageIsReadableInEveryStateAt200() = checkMessages(2f)
+
+    /** Kleinste Anzeigegröße eines Pixel 9 und die erste Höhe, die nicht mehr als niedrig gilt (Prüfer TF-SHELL2, R6). */
+    @Test @Config(qualifiers = "w1087dp-h484dp-land") fun messageOnTheSmallestDisplaySizeAt100() = checkMessages(1f)
+    @Test @Config(qualifiers = "w1087dp-h484dp-land") fun messageOnTheSmallestDisplaySizeAt150() = checkMessages(1.5f)
+    @Test @Config(qualifiers = "w1087dp-h484dp-land") fun messageOnTheSmallestDisplaySizeAt200() = checkMessages(2f)
+    @Test @Config(qualifiers = "w1200dp-h600dp-land") fun messageJustAboveALowScreenAt100() = checkMessages(1f)
 
     /** „Navigation beenden“ über die Restzeile, während die Meldung steht. */
     private fun checkNavigationStopWithMessage(font: Float) {
