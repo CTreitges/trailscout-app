@@ -156,7 +156,8 @@ internal class WorkBench(
     val measure = MeasureController(draw)
     /** Stellen, für die sich das Punkt-Formular geöffnet hätte. */
     val placed = mutableListOf<GeoPoint>()
-    val mapPoint = MapPointController(onPlace = { placed += it })
+    val crossMap = FakePlacingMap(HERE)
+    val mapPoint = MapPointController(crossMap, clock = crossMap::now, onPlace = { placed += it })
     val coords = CoordinatesController(onMarked = { mapPoint.close() })
     val works = WorkSwitch(planner, round, measure, mapPoint, coords)
     val routeFromHere = RouteFromHere(planner, works, startHint)
@@ -247,7 +248,7 @@ internal class WorkBench(
             when (back) {
                 BackTarget.NEARBY -> nearby.back()
                 BackTarget.SEARCH -> search.close()
-                BackTarget.MAP_POINT -> mapPoint.close()
+                BackTarget.MAP_POINT -> mapPoint.cancel()
                 BackTarget.TARGET -> coords.clearTarget()
                 BackTarget.OTHER_WORK -> works.backFromOther()
                 BackTarget.PLANNER_FORM -> planner.saving = false
@@ -293,7 +294,7 @@ internal class WorkBench(
             actions = MapScreenActions({}, {}, {}, {}, onPauseResume = { called += "Pause" }, onStop = { called += "Stopp" }),
             modifier = if (overlay) Modifier.clearAndSetSemantics {} else Modifier,
             onTop = !overlay,
-            work = if (mapPoint.active) mapPointWork(mapPoint, planning = works.active) { HERE } else targetWork(
+            work = if (mapPoint.active) mapPointWork(mapPoint, planning = works.active) else targetWork(
                 coords, planner, routeFromHere, navigating = false, here = { here }, onUsed = { messages.say(null) }, onSavePoint = { _, _ -> }, onDirection = { _, _ -> },
                 toPlanner = works::toPlanner,
             ) ?: works.openWork(

@@ -180,6 +180,25 @@ class MapCameraStartTest {
         }
     }
 
+    /**
+     * P2-POINTPLACE: Beim Gleiten zum Fadenkreuz gedreht. Die Karte geht an der gemeinten Stelle auf, nicht auf halbem
+     * Weg; MapLibre stellte sonst seine eigene Kamera her.
+     */
+    @Test
+    fun aRebuildOnTheWayToTheCrosshairOpensAtItsPlace() {
+        for (each in MapKind.entries) {
+            kind = each
+            loads = true
+            val engine = engine()
+            val location = LocationController(activity, engine, null) { null }
+            val camera = MapCamera(activity, engine, location).apply { showMap(eifel, moveCamera = false) }
+            view = MapPosition(GeoPoint(50.36, 6.98), 15.0, bearing = 30.0) // halber Weg
+            val saved = Bundle().also { camera.saveState(it, crosshair = summit); location.saveState(it) }
+            rebuild(eifel, saved, ready = true)
+            assertEquals("$each", MapPosition(summit, 15.0, bearing = 30.0), view)
+        }
+    }
+
     /** Folgen hat noch nicht begonnen, weil die Karte lädt oder die Erlaubnis fehlt: Der Wunsch bleibt. */
     @Test
     fun aRebuildBeforeTheMapIsReadyStillWantsToFollow() {

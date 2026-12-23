@@ -55,6 +55,7 @@ import de.ctreitges.locuscraft.ui.theme.TsDimens
  * [onCancel] schließt ohne Speichern; wurde etwas geändert, fragt das Formular vorher nach ([rememberFormClose]).
  * [onShowOnMap] zeigt den gespeicherten Punkt auf der Karte (null bei einem neuen Punkt); mit Formular erst nach dem Speichern.
  * Bei ungespeicherten Änderungen fragt das Formular vorher; ohne Speichern bleibt es offen, bis die Karte wirklich kommt.
+ * [onMove] stellt die Stelle des Punkts auf der Karte neu ein (null bei einem neuen Punkt); `changed` = hier steht noch Ungespeichertes.
  * [onCompass] öffnet den Kompass mit diesem Punkt als Ziel (bekommt den Namen aus dem Feld).
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -71,6 +72,7 @@ fun PointEditScreen(
     onShare: ((PointForm, GeoFormat) -> Unit)? = null,
     onCompass: ((String) -> Unit)? = null,
     onShowOnMap: ((save: PointForm?) -> Unit)? = null,
+    onMove: ((changed: Boolean) -> Unit)? = null,
     /** Ist der Ordner mit diesem Namen auf der Karte ausgeblendet? */
     isHiddenFolder: (String) -> Boolean = { false },
     /** Foto-Bereich (F25, [PointPhotoSection]) unter dem Namen; null = ohne. */
@@ -161,6 +163,9 @@ fun PointEditScreen(
         }
         if (toMap != null) {
             TsSecondaryButton(stringResource(R.string.library_show_on_map), { focus.clearFocus(); toMap() }, Modifier.fillMaxWidth())
+        }
+        if (onMove != null) {
+            TsSecondaryButton(stringResource(R.string.pointplace_move), { focus.clearFocus(); onMove(changed) }, Modifier.fillMaxWidth())
         }
         if (onCompass != null) {
             TsSecondaryButton(stringResource(R.string.compass_point), { focus.clearFocus(); onCompass(name) }, Modifier.fillMaxWidth())
