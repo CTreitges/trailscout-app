@@ -288,6 +288,7 @@ class MainActivity : ComponentActivity() {
         ride.restoreState(savedInstanceState)
         help.restoreState(savedInstanceState)
         parking.restoreState(savedInstanceState)
+        backup.restoreState(savedInstanceState)
         parking.start()
         if (savedInstanceState == null) {
             importSharedMap(intent)

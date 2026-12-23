@@ -82,6 +82,8 @@ data class SettingsActions(
     val routing: RoutingDataActions,
     /** Öffnet die Ordnerwahl für die Sicherung. */
     val onBackup: () -> Unit = {},
+    /** „Sicherung verschicken“: Teilen-Blatt mit der eben angelegten Datei. */
+    val onSendBackup: () -> Unit = {},
     /** Eine Einstellung wurde geändert (sofort speichern). */
     val onSettings: (AppSettings) -> Unit = {},
     val onTestVoice: () -> Unit = {},
@@ -154,7 +156,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions, modifier: Mod
                     SettingsPage.RECORDING -> recordingSection(state.app, actions.onSettings)
                     SettingsPage.DISPLAY -> coordinatesSection(state.app, actions.onSettings)
                     SettingsPage.BACKUP -> {
-                        backupSection(state.backup, enabled = state.restore.step == null, actions.onBackup)
+                        backupSection(state.backup, enabled = state.restore.step == null, actions.onBackup, actions.onSendBackup)
                         restoreSection(state.restore, actions.restore, enabled = !state.backup.running)
                     }
                     SettingsPage.ABOUT -> aboutSection(state.version, state.notice, actions.onCrashReport)

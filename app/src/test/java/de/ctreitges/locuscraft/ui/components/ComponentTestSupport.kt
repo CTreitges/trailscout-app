@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.ui.theme.TrailScoutTheme
@@ -45,6 +47,22 @@ internal fun TextLayoutResult.needlesslySplitWords(): List<String> {
         // Knapp passend zählt nicht: Android rechnet den Überhang der Buchstaben mit.
         text.substring(start, end).takeIf { width < size.width - 2 }
     }
+}
+
+/** Erste Zeile eines Texts: wie viel von ihr zu sehen ist und wie hoch sie im gesetzten Text wirklich ist. */
+internal class FirstLine(val visible: Dp, val whole: Dp) {
+    val isWhole get() = whole > 0.dp && visible >= whole
+}
+
+/** Gemessen statt aus `lineHeight` gerechnet: Bei großer Schrift ist eine Zeile höher, als `lineHeight.toDp()` sagt. */
+internal fun SemanticsNodeInteraction.firstLine(): FirstLine {
+    val results = mutableListOf<TextLayoutResult>()
+    performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+    val node = fetchSemanticsNode()
+    val top = node.positionInRoot.y
+    val whole = results.single().getLineBottom(0)
+    val visible = minOf(node.boundsInRoot.bottom, top + whole) - maxOf(node.boundsInRoot.top, top)
+    return with(node.layoutInfo.density) { FirstLine(visible.coerceAtLeast(0f).toDp(), whole.toDp()) }
 }
 
 /**

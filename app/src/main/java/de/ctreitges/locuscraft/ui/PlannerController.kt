@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.area.BrokenRouteNotes
 import de.ctreitges.locuscraft.io.ExportTarget
 import de.ctreitges.locuscraft.io.GeoFormat
 import de.ctreitges.locuscraft.library.TrackEntity
@@ -53,8 +54,10 @@ class PlannerController(
     /** Zeigt Linie, Luftlinien und Planerpunkte auf der Karte (`MapLayers.showPlan`); Plan null = nichts. */
     private val showPlan: (route: List<GeoPoint>, offRoad: List<OffRoad>, plan: RoutePlan?) -> Unit,
     private val shareFile: (ExportTarget, GeoFormat) -> Unit,
-    private val calculator: RouteCalculator = BRouterCalculator(context),
+    calculator: RouteCalculator = BRouterCalculator(context),
     private val background: CoroutineDispatcher = Dispatchers.Default,
+    /** Merkt sich kaputte Offline-Routen für das Blatt „Daten für diese Gegend“. */
+    brokenRoutes: BrokenRouteNotes = brokenRouteNotes(context),
     private val onMessage: (String) -> Unit,
 ) {
     var active by mutableStateOf(false)
@@ -112,6 +115,7 @@ class PlannerController(
     var storing by mutableStateOf(false)
         private set
 
+    private val calculator: RouteCalculator = NotingCalculator(calculator, brokenRoutes)
     private val engineLock = Mutex()
     private var job: Job? = null
 
@@ -548,6 +552,8 @@ class PlannerController(
         out.putDoubleArray(KEY_LON, plan.points.map { it.lon }.toDoubleArray())
         out.putString(KEY_PROFILE, plan.profile.name)
         out.putInt(KEY_ALTERNATIVE, plan.alternative)
+        // Wohin es danach gehen sollte ([afterClose]), lässt sich nicht sichern: Dann fragt der Planer beim nächsten Antippen neu.
+        out.putBoolean(KEY_CONFIRM_CLOSE, confirmClose && afterClose == null)
     }
 
     fun restoreState(saved: Bundle?) {
@@ -563,6 +569,7 @@ class PlannerController(
             suspended = true
         } else {
             load(points, profile, alternative)
+            confirmClose = saved.getBoolean(KEY_CONFIRM_CLOSE)
         }
     }
 
@@ -574,5 +581,6 @@ class PlannerController(
         const val KEY_LON = "planner.lon"
         const val KEY_PROFILE = "planner.profile"
         const val KEY_ALTERNATIVE = "planner.alternative"
+        const val KEY_CONFIRM_CLOSE = "planner.confirmClose"
     }
 }

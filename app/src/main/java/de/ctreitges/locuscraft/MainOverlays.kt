@@ -18,6 +18,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.lifecycle.lifecycleScope
 import de.ctreitges.locuscraft.backup.RestoreRunner
 import de.ctreitges.locuscraft.compass.CompassTarget
 import de.ctreitges.locuscraft.compass.CompassTargets
@@ -36,7 +37,6 @@ import de.ctreitges.locuscraft.points.PointRules
 import de.ctreitges.locuscraft.routing.TileName
 import de.ctreitges.locuscraft.routing.files.RoutingTiles
 import de.ctreitges.locuscraft.track.GeoPoint
-import de.ctreitges.locuscraft.ui.BackupUiState
 import de.ctreitges.locuscraft.ui.CoordinateEntryScreen
 import de.ctreitges.locuscraft.ui.LibraryMessageTouch
 import de.ctreitges.locuscraft.ui.LibraryScreen
@@ -60,6 +60,7 @@ import de.ctreitges.locuscraft.ui.WeatherScreen
 import de.ctreitges.locuscraft.ui.WeatherSpot
 import de.ctreitges.locuscraft.ui.messagePlace
 import de.ctreitges.locuscraft.ui.rememberMessagePlace
+import de.ctreitges.locuscraft.ui.uiState
 import de.ctreitges.locuscraft.ui.settings.AppNotice
 import de.ctreitges.locuscraft.ui.settings.RestoreUiActions
 import de.ctreitges.locuscraft.ui.settings.RestoreUiState
@@ -67,6 +68,7 @@ import de.ctreitges.locuscraft.ui.closeLibraryMessage
 import de.ctreitges.locuscraft.ui.newPointSaved
 import de.ctreitges.locuscraft.weather.ApproxPlace
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -274,7 +276,7 @@ internal fun MainActivity.MainOverlays(
                     state = SettingsState(
                         maps.maps, maps.active, maps.importing, recent?.takeIf { it.undo == null }?.text, routingState(),
                         AppInfo.greeting(BuildConfig.VERSION_NAME),
-                        BackupUiState(backup.running, backup.progress, backup.message),
+                        backup.uiState(),
                         app = settings,
                         voiceTest = voiceTest.status,
                         oamParts = maps.oamParts,
@@ -292,6 +294,7 @@ internal fun MainActivity.MainOverlays(
                         onAddMap = ::addMap,
                         routing = RoutingDataActions(routing::download, routing::cancel, routing::delete),
                         onBackup = { pickBackupFolder.launch(null) },
+                        onSendBackup = { lifecycleScope.launch { backup.send(::startActivity) } },
                         onSettings = ::changeSettings,
                         onTestVoice = { voiceTest.test(getString(R.string.settings_voice_test_text)) }, // auch bei „Ansagen aus“: prüft die Stimme
                         onSelectOam = maps::selectOam,

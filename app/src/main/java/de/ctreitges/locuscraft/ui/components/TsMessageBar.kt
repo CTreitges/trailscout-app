@@ -38,8 +38,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.ui.theme.TsDimens
@@ -113,7 +114,7 @@ private fun MessageContent(
             if (textScroll == null) {
                 MessageText(message)
             } else {
-                Box(Modifier.weight(1f, fill = false).then(OneLineElement(MaterialTheme.typography.bodyLarge.lineHeight)).then(textScroll)) { MessageText(message) }
+                Box(Modifier.weight(1f, fill = false).then(oneLineOf(MaterialTheme.typography.bodyLarge)).then(textScroll)) { MessageText(message) }
             }
             MessageButtons(Modifier.align(Alignment.End)) {
                 MessageButton(stringResource(R.string.base_message_close), onDismiss)
@@ -147,23 +148,30 @@ private fun MessageButtons(modifier: Modifier, buttons: @Composable () -> Unit) 
     }
 }
 
-/** Meldet als kleinste Höhe eine Zeile statt des ganzen Texts: Der Rest rollt. */
+/**
+ * Meldet als kleinste Höhe eine Zeile in diesem Stil statt des ganzen Texts: Der Rest rollt. Die Zeile wird gesetzt statt aus
+ * `lineHeight` gerechnet: Bei großer Schrift behält Compose das Verhältnis zur Schriftgröße, die Zeile ist höher als `lineHeight.toPx()`.
+ */
+@Composable
+internal fun oneLineOf(style: TextStyle): Modifier = OneLineElement(rememberTextMeasurer(cacheSize = 1).measure("A", style).size.height)
+
 // Context7: Compose UI — LayoutModifierNode darf die Intrinsics unabhängig vom Messen angeben.
-private data class OneLineElement(val lineHeight: TextUnit) : ModifierNodeElement<OneLineNode>() {
-    override fun create() = OneLineNode(lineHeight)
+private data class OneLineElement(val line: Int) : ModifierNodeElement<OneLineNode>() {
+    override fun create() = OneLineNode(line)
     override fun update(node: OneLineNode) {
-        node.lineHeight = lineHeight
+        node.line = line
     }
 }
 
-private class OneLineNode(var lineHeight: TextUnit) : Modifier.Node(), LayoutModifierNode {
+/** [line] in Pixeln. */
+private class OneLineNode(var line: Int) : Modifier.Node(), LayoutModifierNode {
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
         val placeable = measurable.measure(constraints)
         return layout(placeable.width, placeable.height) { placeable.place(0, 0) }
     }
 
     override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int =
-        minOf(measurable.minIntrinsicHeight(width), lineHeight.roundToPx())
+        minOf(measurable.minIntrinsicHeight(width), line)
 }
 
 @Composable

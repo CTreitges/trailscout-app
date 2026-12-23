@@ -232,7 +232,7 @@ fun HelpTopic.page(): HelpPage = when (this) {
                 R.drawable.ic_ts_settings, R.string.help_backup_1,
                 R.string.shell_menu, R.string.shell_group_help, R.string.settings_open, R.string.backup_title,
             ),
-            plain(R.string.help_backup_2, R.string.backup_start),
+            plain(R.string.help_backup_2, R.string.backup_start, R.string.backupsend_send),
             plain(R.string.help_backup_3),
             plain(R.string.help_backup_4, R.string.backup_title),
             plain(R.string.help_backup_5, R.string.set_restore_pick),

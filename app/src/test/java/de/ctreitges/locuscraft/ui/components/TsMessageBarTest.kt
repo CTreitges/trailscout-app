@@ -1,8 +1,15 @@
 package de.ctreitges.locuscraft.ui.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -16,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -108,6 +116,36 @@ class TsMessageBarTest {
 
     @Test
     fun buttonsAreLargeAndReadableAtDoubleFont() = checkButtons(2f)
+
+    @Test
+    fun leastHeightHoldsAWholeLineAndTheButtons() = checkLeastHeight(1f)
+
+    @Test
+    fun leastHeightHoldsAWholeLineAndTheButtonsAtLargeFont() = checkLeastHeight(1.3f)
+
+    @Test
+    fun leastHeightHoldsAWholeLineAndTheButtonsAtDoubleFont() = checkLeastHeight(2f)
+
+    /** So niedrig, wie die Leiste es zusagt (`minIntrinsicHeight`): eine ganze Zeile und beide Knöpfe, der Rest rollt. */
+    private fun checkLeastHeight(fontScale: Float) {
+        val text = List(30) { "Die Karte ist älter als ein Jahr." }.joinToString("\n")
+        rule.show(fontScale) {
+            Box(Modifier.width(300.dp).height(IntrinsicSize.Min)) {
+                TsMessageBar(
+                    TsMessage(TsMessageKind.INFO, text, actionLabel = "Noch einmal versuchen"), onDismiss = {},
+                    textScroll = Modifier.verticalScroll(rememberScrollState()),
+                )
+            }
+        }
+        val shown = rule.onNodeWithText(text, useUnmergedTree = true)
+        val line = shown.firstLine()
+        assertTrue("Text rollt nicht", with(shown.fetchSemanticsNode()) { boundsInRoot.height < size.height })
+        assertTrue("nur ${line.visible} Text, eine Zeile braucht ${line.whole}", line.isWhole)
+        listOf("Schließen", "Noch einmal versuchen").forEach { label ->
+            val button = rule.onNodeWithText(label).assertHeightIsAtLeast(48.dp).fetchSemanticsNode()
+            assertEquals("„$label“ sichtbar", button.size.height.toFloat(), button.boundsInRoot.height, 0f)
+        }
+    }
 
     private fun checkButtons(fontScale: Float) {
         show(TsMessage(TsMessageKind.INFO, "Die Karte ist älter als ein Jahr.", actionLabel = "Noch einmal versuchen"), fontScale)

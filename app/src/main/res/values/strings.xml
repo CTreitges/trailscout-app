@@ -773,7 +773,7 @@
 
     <string name="help_backup_title">Sicherung und neues Handy</string>
     <string name="help_backup_1">Öffne „%1$s“, „%2$s“, „%3$s“ und dort „%4$s“.</string>
-    <string name="help_backup_2">Tippe auf „%1$s“ und wähle einen Ordner, zum Beispiel „Documents“.</string>
+    <string name="help_backup_2">Tippe auf „%1$s“ und wähle einen Ordner, zum Beispiel „Documents“. Danach kannst du die Datei mit „%2$s“ weitergeben.</string>
     <string name="help_backup_3">Kopiere die Datei auf einen Computer oder schicke sie Christof. Nur auf dem Handy ist sie nicht sicher.</string>
     <string name="help_backup_4">Neues Handy: Kopiere die Datei auf das neue Handy und öffne dort in TrailScout wieder „%1$s“.</string>
     <string name="help_backup_5">Tippe auf „%1$s“ und wähle die Datei. Du siehst zuerst, was darin steckt.</string>
@@ -1181,4 +1181,9 @@
     <string name="fixes5_file_sources">Angabe der Kartendatei: %1$s</string>
     <string name="fixes5_only_tracks">Tracks: %1$d</string>
     <string name="fixes5_only_points">Punkte: %1$d</string>
+
+    <!-- Sicherung verschicken (P2-BACKUPSEND) -->
+    <string name="backupsend_content">In der Datei stecken deine Touren, Punkte und Fotos.</string>
+    <string name="backupsend_send">Sicherung verschicken</string>
+    <string name="backupsend_gone">TrailScout findet die Sicherung nicht mehr. Vielleicht wurde sie verschoben oder gelöscht. Lege eine neue an.</string>
 </resources>

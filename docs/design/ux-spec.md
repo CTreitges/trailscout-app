@@ -104,8 +104,13 @@ Primär = gefüllter Knopf, Sekundär = Tonal bzw. umrandet, Tertiär = Text-Kno
 Kartenbildschirm: Karte bis zum oberen Rand mit dunklem Verlauf hinter der Statusleiste, darauf nur Nadel, Plus/Minus und
 Folgen; unten die Leiste Aufzeichnen · Menü · Punkt hier (`MapBar`), alles Weitere im Menü (`ToolboxSheet`, je Funktion
 eine Zeile in `MenuEntries.kt`). Maße und Zustände: `docs/design/map-screen.md`. Meldungen liegen in jedem
-Zustand als `TsMessageBar` auf der Karte über der Leiste (`MapMessages`, map-screen.md §2.6), höchstens eine zugleich. Den
-Hinweis auf das lange Tippen zeigt das Menü. Quellenangabe klein unten links über MapLibre-Logo und (i), Tippen öffnet den
+Zustand als `TsMessageBar` auf der Karte über der Leiste (`MapMessages`, map-screen.md §2.6), höchstens eine zugleich. Nach
+„Stopp“ ist jeder Knopf ganz zu sehen oder durch Rollen ganz erreichbar. Normal stehen alle, nur der Text darüber rollt, und
+240 dp Karte bleiben frei; brauchen die Knöpfe den Platz, bis hinunter zu 96 dp. Reicht das nicht, rollen die übrigen Knöpfe
+mit dem Text, „Verwerfen“ und „Schließen“ stehen. Weniger als 96 dp Karte gibt es nur, wenn ein Knopf sonst nicht ganz in den
+rollenden Teil passte: Knöpfe gehen der Karte vor. Reicht es auch ganz ohne Karte nicht (hohe Abbiege-Karte, Meldung und
+Planer zugleich), rollt das ganze Feld samt diesen beiden, auf niedrigem Bildschirm die ganze Leiste. Den Hinweis auf das lange Tippen zeigt das Menü. Quellenangabe klein unten links über
+MapLibre-Logo und (i), Tippen öffnet den
 vollen Wortlaut; darüber der Maßstab. Knopfreihen und Vorschlags-Chips brechen
 um, statt abgeschnitten zu werden oder seitlich zu scrollen. System-Leisten randlos mit hellen
 Symbolen (`enableDarkEdgeToEdge()`), Fenster-Hintergrund `ts_background` schon vor dem ersten Compose-Frame.

@@ -118,6 +118,7 @@ class HelpTopicTest {
         says(HelpTopic.INTERNET, "11 mal 7 Kilometer", "api.brightsky.dev", "photon.komoot.io")
         says(HelpTopic.GUIDANCE, "„Einstellungen“, „Navigation“")
         says(HelpTopic.TROUBLE, "„Einstellungen“, „Navigation“")
+        says(HelpTopic.BACKUP, "Danach kannst du die Datei mit „Sicherung verschicken“ weitergeben.")
     }
 
     /** Wunsch des Besitzers, 22.12.2026: keine Notfall-Seite. Kein Text der App nennt sie noch. */

@@ -159,6 +159,8 @@ Ausgewertet wird von oben nach unten, die erste passende Zeile gilt. „Randpunk
 | M8 | nirgends Daten, alles im Ausland | „Diese Gegend liegt nicht in Deutschland.“ | „Karte im Browser holen“ | nein | nein |
 | M9 | nirgends Daten, aber der Teil ist schon geladen (offenes Meer) | „Gibt es für diese Gegend nicht“ | – | nein | nein |
 
+**Kaputte Dateien (Nachtrag AREADATA-KAPUTT, 23.12.2026, geht M3 vor):** Einer der drei Teile zählt nur in seinem eingebauten Gebiet (`MapPart`) als kaputt; jede andere kaputte Datei steht nur in der Kartenliste, für die Zeile „Karte“, „Alles laden“ und den Schlusssatz ist sie so gut wie nicht da.
+
 „In Deutschland“ entscheidet ein grober, selbst gezeichneter Umriss. Er dient nur dem Vorschlag für eine **noch nicht geladene** Karte, nie dem Stand einer vorhandenen.
 
 **Wann ist eine Karte alt?** Nach 18 Monaten. Das Alter kommt aus dem Kopf der `.map`-Datei: Byte 36 bis 43, Tag der Herstellung in Millisekunden seit 1970 (bei der Karte Rheinland-Pfalz nachgemessen: 01.12.2026). Der Tag des Ladens zählt nicht. Bei PMTiles, bei 0 und bei einem Tag in der Zukunft ist das Alter unbekannt, dann gibt es kein „Alt“.

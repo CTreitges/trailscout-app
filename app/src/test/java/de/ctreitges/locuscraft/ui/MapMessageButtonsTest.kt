@@ -26,6 +26,7 @@ import de.ctreitges.locuscraft.navigation.GuidanceView
 import de.ctreitges.locuscraft.recording.LiveValues
 import de.ctreitges.locuscraft.ui.components.TsMessage
 import de.ctreitges.locuscraft.ui.components.TsMessageKind
+import de.ctreitges.locuscraft.ui.components.firstLine
 import de.ctreitges.locuscraft.ui.components.show
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -106,7 +107,8 @@ class MapMessageButtonsTest {
                     node.performClick()
                     if (called != listOf(if (label == action) "action" else "close")) failures += "$name: „$label“ wirkt nicht"
                 }
-                if (visibleHeight(message) < (20 * font).dp) failures += "$name: nur ${visibleHeight(message)} Text"
+                val line = rule.onNode(hasText(message) and hasAnyAncestor(hasTestTag(MAP_MESSAGE_TAG)), useUnmergedTree = true).firstLine()
+                if (!line.isWhole) failures += "$name: nur ${line.visible} Text, eine Zeile braucht ${line.whole}"
             }
         }
         assertTrue("${failures.size} Fehler:\n" + failures.joinToString("\n"), failures.isEmpty())

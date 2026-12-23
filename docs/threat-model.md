@@ -68,12 +68,14 @@ Beispiel noch hinaus: MGRS mit Bindestrichen („32U-LB-54321-78901“) oder ohn
 Hochwert in Dreiergruppen mit Wort dazwischen, „50, 3467 6, 95“ (zweite Zahl grob), „50, 3467 Nürburg 6, 9534“, „Lat. 50 Lon. 7“ und ein Waze-Link ohne `https://`. Keine bekannte App teilt eine Position so;
 solche Texte entstehen nur beim Abtippen oder Kürzen.
 
-## S1–S10: Sicherung einspielen (TF-RESTORE)
+## S1–S11: Sicherung einspielen (TF-RESTORE) und verschicken (P2-BACKUPSEND)
 
 Wer liefert die Daten: der Nutzer wählt eine ZIP-Datei über die Dateiauswahl des Systems. Sie kann aus einem anderen
 Handy, einer Cloud oder einer Nachricht stammen und gilt deshalb als fremd, auch wenn sie wie eine eigene Sicherung
 heißt. Die Prüfsummen in `SHA256SUMS` erkennen nur Beschädigung; wer die Datei absichtlich ändert, kann sie neu
-berechnen. Was das Gerät verlässt: nichts, das Einspielen arbeitet ohne Netz und ohne neue Berechtigung.
+berechnen. Was das Gerät verlässt: beim Einspielen nichts, es arbeitet ohne Netz und ohne neue Berechtigung. „Sicherung
+verschicken“ (S11) gibt die eben angelegte Datei an die App, die der Nutzer im Teilen-Blatt von Android wählt; TrailScout
+selbst geht dabei nicht ins Netz (`NetworkBoundaryTest` unverändert).
 
 | ID | Bedrohung | Abwehr | Test |
 |---|---|---|---|
@@ -87,10 +89,12 @@ berechnen. Was das Gerät verlässt: nichts, das Einspielen arbeitet ohne Netz u
 | S8 | Unsinnige Werte (Lage außerhalb der Erde, Zeit jenseits des Jahres 9999, sehr lange Texte) lassen Karte oder Listen abstürzen | Tracks und Punkte mit solcher Lage oder Zeit werden ausgelassen und gezählt (`unreadable`), einzelne Trackpunkte ohne Zählung. Alle Texte zusammen dürfen höchstens 32 MB haben, gemessen in SQLite, bevor Room sie in den Speicher der App lädt; darüber wird die Datei abgelehnt (`TOO_LARGE`). Einzelne Texte werden danach auf 10 000 Zeichen gekürzt | `RestorePlanTest.nonsenseValuesAreLeftOutAndCounted`, `RestoreRulesTest.textLimitCountsAllTables`, `BackupRestoreTest.hugeTextsAreRejected` |
 | S9 | Fotoname aus der Datenbank steuert einen Dateipfad | Nur Namen nach dem Muster `pt-<32 Hex>.jpg` aus der ZIP, Zielname immer neu vergeben, nie überschrieben; nur Dateien mit JPEG-Kopf | `BackupRestoreTest.photosComeBackOnlyForNewPoints` |
 | S10 | Laufende Aufzeichnung der Sicherung erscheint als zweite Aufzeichnung | Nur gespeicherte Tracks werden gelesen, ausgelassene gezählt (`unsaved`) | `RestorePlanTest.runningRecordingIsLeftOutAndCounted`, `BackupRestoreTest.roundTripIntoEmptyDatabase` |
+| S11 | Die Sicherung mit allen Touren, Punkten und Fotos geht an die falsche App oder Person | Nur auf Tipp, direkt darüber der Satz zum Inhalt. Das Ziel wählt immer der Nutzer: Das Teilen-Blatt erscheint auch, wenn nur eine App ZIP-Dateien annimmt. TrailScout selbst steht nicht zur Wahl. Nur lesende Freigabe für diese eine Datei, nicht für den Ordner; keine Kopie. Vor dem Teilen wird geprüft, ob die Datei noch da und so groß wie beim Anlegen ist, sonst sagt eine Meldung, dass sie fehlt. TrailScout selbst schickt nichts | `BackupSendTest` |
 
 Grenzen: Ein Foto in der Sicherung wird nicht neu kodiert; der Bild-Decoder von Android sieht es wie ein Bild aus der
 Galerie. Wer nach der Sicherung einen Track oder Punkt umbenennt oder verschiebt, bekommt den alten Stand beim
-Einspielen zusätzlich zurück (ergänzen, nie ersetzen).
+Einspielen zusätzlich zurück (ergänzen, nie ersetzen). Die verschickte Datei ist nicht verschlüsselt: Wer sie bekommt, liest
+alles darin. Die Ziel-App sieht mit der Adresse der Datei auch den Namen des Ordners, in dem sie liegt.
 
 ## K1–K6: Karten übernehmen und löschen, Einspielen bedienen (TF-SETTINGS)
 

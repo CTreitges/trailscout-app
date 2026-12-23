@@ -74,6 +74,32 @@ class PlannerHandoverTest {
         assertEquals(route, after.plan.points)
     }
 
+    /** Abnahme F17: Nach dem Drehen war „Geplante Route verwerfen?“ weg. */
+    @Test
+    fun closeQuestionSurvivesRotatingUntilItIsAnswered() {
+        val asked = rotated(planner().apply { load(route, RoutingProfile.HIKING); requestClose() })
+        assertTrue("die Rückfrage steht noch da", asked.confirmClose)
+        assertEquals(route, asked.plan.points)
+        asked.keepPlan()
+        val kept = rotated(asked)
+        assertFalse("„Weiter planen“ ist beantwortet", kept.confirmClose)
+        assertEquals(route, kept.plan.points)
+        val discarded = rotated(planner().apply { load(route, RoutingProfile.HIKING); requestClose() }).apply { close() }
+        assertFalse(rotated(discarded).active)
+    }
+
+    /** Was nach dem Beenden kommen sollte (Messen, Rundtour), übersteht das Drehen nicht: Dann fragt der Planer beim nächsten Antippen neu. */
+    @Test
+    fun closeQuestionOnTheWayElsewhereIsAskedAgainAfterRotating() {
+        val after = rotated(planner().apply { load(route, RoutingProfile.HIKING); requestClose { } })
+        assertFalse(after.confirmClose)
+        var measuring = false
+        after.requestClose { measuring = true }
+        assertTrue(after.confirmClose)
+        after.close()
+        assertTrue(measuring)
+    }
+
     @Test
     fun emptyPlannerDoesNotComeBackAfterTheNavigation() {
         val planner = planner().apply { open(); suspendForNavigation(); resumeAfterNavigation() }
