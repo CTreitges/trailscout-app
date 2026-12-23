@@ -25,6 +25,7 @@ import de.ctreitges.locuscraft.library.PointEntity
 import de.ctreitges.locuscraft.navigation.GuidanceSession
 import de.ctreitges.locuscraft.offline.PlaceSearch
 import de.ctreitges.locuscraft.points.ParkingBlock
+import de.ctreitges.locuscraft.points.ParkingRules
 import de.ctreitges.locuscraft.share.LocationFix
 import de.ctreitges.locuscraft.share.LocationShare
 import de.ctreitges.locuscraft.track.GeoPoint
@@ -105,9 +106,10 @@ private fun Return(car: PointEntity, parking: ParkingController, here: ParkingHe
     Text(car.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
     Body(stringResource(R.string.parking_since, LocationShare.time(car.createdAtMillis)))
     if (fix != null) {
-        val way = Compass.distance(TrackStats.distanceMeters(fix.point, at))
+        val away = TrackStats.distanceMeters(fix.point, at)
         Text(
-            stringResource(R.string.parking_way, way, GuidanceSession.compassWord(PlaceSearch.bearing(fix.point, at))),
+            if (ParkingRules.atCar(away, fix.accuracyM)) stringResource(R.string.pointfix_at_car)
+            else stringResource(R.string.parking_way, Compass.distance(away), GuidanceSession.compassWord(PlaceSearch.bearing(fix.point, at))),
             style = MaterialTheme.typography.titleLarge,
         )
         if (inexact) Reason(stringResource(R.string.fix3_start_inexact, LocationShare.accuracy(fix.accuracyM, stringResource(R.string.parking_accuracy_unknown))))

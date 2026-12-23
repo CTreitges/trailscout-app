@@ -238,7 +238,8 @@ Ein Punkt entsteht in drei Schritten: Stelle suchen, bestätigen, benennen. Lang
 - In der Mitte der Karte steht ein Fadenkreuz: heller Strich mit dunklem Rand, 72 × 72, die Mitte bleibt bis auf einen kleinen Punkt frei. Es sitzt auf der Kartenfläche und rückt nicht, wenn etwas aufklappt. Der Nutzer schiebt die Karte, nicht das Kreuz: So verdeckt der Finger die Stelle nicht.
 - Nach langem Tippen gleitet die Karte, bis die Stelle genau unter dem Kreuz liegt, dazu ein kurzes Vibrieren. Aus dem Menü steht das Kreuz sofort in der Kartenmitte. Folgen geht aus; wer selbst auf Folgen tippt, dem folgt die Karte wieder.
 - Solange die Karte gleitet oder nur um wenige Bildpunkte neben der Stelle anhält, gilt die gemeinte Stelle, sonst die Kartenmitte.
-- In der Leiste steht „Zieh den Ort ins Kreuz.“ Unter Zoom 14 kommt oben „Geh mit Plus näher heran.“ dazu; gesperrt wird nichts.
+- In der Leiste steht „Zieh den Ort ins Kreuz.“ Unter Zoom 14 kommt oben „Geh mit Plus näher heran.“ dazu; gesperrt wird nichts. Der Rat verdeckt nie das Kreuz: Ist darüber kein Platz (schmale Anzeige, große Schrift, Navigation und Aufzeichnung zugleich), fällt er weg. Quer steht er links neben dem Kreuz, solange er dort Platz hat (bei Schrift 200 % nicht mehr).
+- Braucht „Abbrechen“ neben „Liegt richtig“ mehr als zwei Zeilen (320 dp, Schrift ab etwa 150 %), bricht „Liegt richtig“ zwischen den Wörtern um und macht Platz.
 - Beim Planen, bei der Rundtour und beim Messen setzt langes Tippen keinen neuen Punkt. Liegt ein Ziel auf der Karte, führt es hierher.
 - Kurzes Tippen auf die Karte setzt keinen Planerpunkt und öffnet keinen gespeicherten Punkt; ist etwas aufgeklappt, klappt es das zu.
 
@@ -246,13 +247,13 @@ Ein Punkt entsteht in drei Schritten: Stelle suchen, bestätigen, benennen. Lang
 - „Liegt richtig“ öffnet das vorhandene Punkt-Formular mit dieser Stelle. Erst „Speichern“ legt den Punkt an und beendet den Zustand. Nach „Abbrechen“ im Formular, und wenn das Speichern scheitert, steht das Kreuz noch an derselben Stelle.
 - „Abbrechen“ und die Zurück-Taste gehen einen Schritt zurück, ohne Rückfrage. Zurück kommt nach dem aufgeklappten Bereich und vor dem Ziel.
 - Ziel, Plan und Maß darunter bleiben erhalten und sind danach wieder da. „Route planen“, „Route hierher“, ein neu gewählter Ort und der Start einer Navigation beenden den Zustand.
-- Aufgeklappt steht, was nach „Liegt richtig“ kommt, und der Tipp „Punkt setzen: lange auf die Karte tippen.“ Beim Planen und beim Verschieben fehlt der Tipp.
-- Wer einen Punkt speichert (auch mit „Punkt hier“ und als Parkplatz), verschiebt, antippt oder mit „Auf der Karte zeigen“ holt, hat ihn gewählt: Die Karte zeigt ihn obenauf, auch bei ausgeblendetem Ordner, bis ein anderer Punkt gewählt ist, ein Tipp eine freie Stelle der Karte trifft oder er selbst oder sein Ordner ausgeblendet wird. Die gespeicherte Sichtbarkeit bleibt dabei, wie sie ist (`SelectedPoint`).
+- Aufgeklappt steht, dass man die Karte mit dem Finger schiebt, was nach „Liegt richtig“ kommt, und der Tipp „Punkt setzen: lange auf die Karte tippen.“ Beim Planen und beim Verschieben fehlt der Tipp.
+- Wer einen Punkt speichert (auch mit „Punkt hier“ und als Parkplatz), verschiebt, antippt oder mit „Auf der Karte zeigen“ holt, hat ihn gewählt: Die Karte zeigt ihn obenauf, auch bei ausgeblendetem Ordner, bis ein anderer Punkt gewählt ist, ein Tipp eine freie Stelle der Karte trifft oder er selbst oder sein Ordner ausgeblendet wird. Das gilt auch, wenn der Ordner ausgeblendet wird, während der Punkt gelöscht ist: Nach „Rückgängig“ steht er wieder in der Bibliothek, aber nicht auf der Karte. Die gespeicherte Sichtbarkeit bleibt dabei, wie sie ist (`SelectedPoint`).
 
 **Verschieben**
 - Der Knopf steht im Formular eines gespeicherten Punkts, solange eine Karte da ist. Das Formular macht dem Kreuz an der alten Stelle Platz, die Karte geht dafür mindestens auf Zoom 16.
 - „Liegt richtig“ ändert nur die Stelle in der Datenbank; Name, Symbol, Ordner, Notiz und Foto bleiben. Die Meldung „Punkt verschoben“ bietet „Rückgängig“. Ist der Punkt seitdem noch einmal verschoben worden, lässt „Rückgängig“ ihn stehen und sagt das.
-- Steht im Formular Ungespeichertes, kommt es nach „Liegt richtig“ mit allem Getippten zurück, sonst bleibt die Karte. Nach „Speichern“ bietet die Meldung dann noch einmal „Rückgängig“ für die Stelle.
+- Steht im Formular Ungespeichertes, kommt es nach „Liegt richtig“ mit allem Getippten zurück, sonst bleibt die Karte. Nach „Speichern“ bietet die Meldung dann noch einmal „Rückgängig“ für die Stelle. Ist der Ordner ausgeblendet, steht die Meldung mit „Einblenden“ da, sobald die mit „Rückgängig“ benutzt, geschlossen oder abgelaufen ist.
 - „Abbrechen“ und die Zurück-Taste führen in das Formular zurück, die Stelle bleibt die alte. Übernimmt eine andere Arbeit die Karte, kommt das Formular nur zurück, wenn dort sonst etwas verloren ginge. Dasselbe gilt, wenn währenddessen ein anderes Punkt-Formular aufgehen soll, etwa mit „Als Punkt speichern“ an einem Suchtreffer: Steht Ungespeichertes da, geht das alte Formular vor; die Trefferliste liegt danach noch da.
 
 **Drehen, Neuaufbau, Unterbrechungen**
