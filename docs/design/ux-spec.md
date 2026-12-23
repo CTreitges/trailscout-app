@@ -109,7 +109,8 @@ Zustand als `TsMessageBar` auf der Karte über der Leiste (`MapMessages`, map-sc
 240 dp Karte bleiben frei; brauchen die Knöpfe den Platz, bis hinunter zu 96 dp. Reicht das nicht, rollen die übrigen Knöpfe
 mit dem Text, „Verwerfen“ und „Schließen“ stehen. Weniger als 96 dp Karte gibt es nur, wenn ein Knopf sonst nicht ganz in den
 rollenden Teil passte: Knöpfe gehen der Karte vor. Reicht es auch ganz ohne Karte nicht (hohe Abbiege-Karte, Meldung und
-Planer zugleich), rollt das ganze Feld samt diesen beiden, auf niedrigem Bildschirm die ganze Leiste. Den Hinweis auf das lange Tippen zeigt das Menü. Quellenangabe klein unten links über
+Planer zugleich), rollt das ganze Feld samt diesen beiden, auf niedrigem Bildschirm die ganze Leiste. Auch hochkant rollt die ganze Leiste,
+sobald für das Feld weniger als sein höchster Knopf übrig bliebe. Den Hinweis auf das lange Tippen zeigt das Menü. Quellenangabe klein unten links über
 MapLibre-Logo und (i), Tippen öffnet den
 vollen Wortlaut; darüber der Maßstab. Knopfreihen und Vorschlags-Chips brechen
 um, statt abgeschnitten zu werden oder seitlich zu scrollen. System-Leisten randlos mit hellen

@@ -392,7 +392,7 @@ class WorkSwitchTest {
             val work = active()
             val marks = bench.drawn.marks
             bench.mapPoint.open()
-            assertShown("Schieb die Karte, bis das Kreuz richtig steht.")
+            assertShown("Punkt auf der Karte")
             bench.tapMap(place)
             assertEquals("$before: Tippen setzt keine Stelle", marks, bench.drawn.marks)
             back()
@@ -414,7 +414,7 @@ class WorkSwitchTest {
             start()
             assertFalse("$name: das Fadenkreuz läge darüber", bench.mapPoint.active)
             assertEquals(listOf(name), active())
-            assertAbsent("Schieb die Karte, bis das Kreuz richtig steht.")
+            assertAbsent("Schieb die Karte unter das Kreuz")
         }
     }
 
@@ -424,14 +424,11 @@ class WorkSwitchTest {
         for (before in Before.entries) {
             start(before)
             bench.longPress(place)
-            assertFalse("$before: die Arbeit behält das Tippen", bench.mapPoint.active)
             assertEquals("$before", emptyList<GeoPoint>(), bench.placed)
         }
         bench = WorkBench()
         bench.longPress(place)
-        assertShown("Schieb die Karte, bis das Kreuz richtig steht.")
-        assertEquals("ohne Arbeit steht das Kreuz an der Stelle", place, bench.mapPoint.spotNow())
-        assertEquals("gesetzt ist noch nichts", emptyList<GeoPoint>(), bench.placed)
+        assertEquals("ohne Arbeit wie bisher", listOf(place), bench.placed)
     }
 
     /** Beim Messen und bei der Rundtour selbst: Zurück trifft genau sie, eine Suche hält es nur an. */

@@ -101,12 +101,12 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) =
 private fun MainActivity.MainContent(padding: PaddingValues) {
     val activity = this
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        activity.refreshAccess()
+        location.refreshAccess()
         // Abgelehnt oder Dialog geschlossen: Hinweis mit Weg zu den Einstellungen. „Folgen“ fragt trotzdem wieder das
         // System — zeigt Android keinen Dialog mehr, bleibt es beim Hinweis.
         if (location.access == LocationAccess.NONE) {
             location.onDenied()
-        } else if (!mapPoint.active) {
+        } else {
             location.follow()
             // Ohne Karte folgt nichts, dann wäre die Meldung falsch.
             if (camera.shown != null) messages.sayFollow(followTap(allowed = true, FollowState.OFF, location.fix))
@@ -136,7 +136,7 @@ private fun MainActivity.MainContent(padding: PaddingValues) {
     val recordingStatus by RecordingHub.status.collectAsState()
     // „Erlauben“ im Aufzeichnungsfeld: danach läuft eine unterbrochene Aufzeichnung von selbst weiter.
     val askResume = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        activity.refreshAccess()
+        location.refreshAccess()
         when {
             location.access == LocationAccess.PRECISE ->
                 if (finished.shown != null) finished.continueRecording() else resumeRecordingService()
@@ -155,6 +155,7 @@ private fun MainActivity.MainContent(padding: PaddingValues) {
     // Wird gerade gemessen oder eine Rundtour gewählt, erst danach: nie zwei zugleich.
     val otherWork = measure.active || round.active
     LaunchedEffect(navigation == null, otherWork) { if (navigation == null && !otherWork) planner.resumeAfterNavigation() }
+    val pointEdit = library.pointEdit
     val trackEdit = library.trackEdit
     // Fehlten Routing-Daten für den Plan, nach dem Laden neu rechnen.
     LaunchedEffect(routing.loaded, routing.progress) {
@@ -172,7 +173,7 @@ private fun MainActivity.MainContent(padding: PaddingValues) {
             search = search.open,
             mapPoint = mapPoint.active,
             target = coords.target != null,
-            pointForm = library.pointForm != null,
+            pointForm = pointEdit != null,
             trackForm = trackEdit != null,
             trackImage = library.trackImage != null,
             screen = library.screen != Screen.MAP,
@@ -191,7 +192,7 @@ private fun MainActivity.MainContent(padding: PaddingValues) {
             BackTarget.SHARING -> coords.closeShare()
             BackTarget.NEARBY -> nearby.back()
             BackTarget.SEARCH -> search.close()
-            BackTarget.MAP_POINT -> mapPoint.cancel()
+            BackTarget.MAP_POINT -> mapPoint.close()
             BackTarget.TARGET -> coords.clearTarget()
             BackTarget.TRACK_IMAGE -> library.closeImage()
             BackTarget.TRACK_FORM -> library.trackEdit = null
@@ -313,7 +314,7 @@ private fun MainActivity.MainContent(padding: PaddingValues) {
         modifier = if (overlay) Modifier.clearAndSetSemantics {} else Modifier,
         insets = padding,
         // „Punkt auf der Karte“ liegt vor allem, das Ziel vor dem Planer; nach „Schließen“ ist er unverändert wieder da.
-        work = if (mapPoint.active) mapPointWork(mapPoint, planning = works.active, moving = library.mover.move != null) else targetWork(
+        work = if (mapPoint.active) mapPointWork(mapPoint, planning = works.active) { mapEngine.position()?.center } else targetWork(
             coords,
             planner,
             routeFromHere,
@@ -378,7 +379,7 @@ private fun MainActivity.MainContent(padding: PaddingValues) {
             onPick = { profile ->
                 showProfileDialog = false
                 RecordingService.send(activity, RecordingService.ACTION_START, profile)
-                mapPoint.holdStill(location::follow)
+                location.follow()
                 showNotificationHint()
             },
             onDismiss = { showProfileDialog = false },

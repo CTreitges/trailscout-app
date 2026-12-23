@@ -31,6 +31,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -44,6 +45,7 @@ import de.ctreitges.locuscraft.ui.components.TsMessage
 import de.ctreitges.locuscraft.ui.components.TsMessageKind
 import de.ctreitges.locuscraft.ui.components.firstLine
 import de.ctreitges.locuscraft.ui.components.show
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -72,6 +74,10 @@ class FinishedPanelButtonsTest {
     private var work by mutableStateOf<BarWork?>(null)
     private var finished by mutableStateOf<FinishedRecording?>(null)
     private var message by mutableStateOf<TsMessage?>(null)
+
+    /** So viel höher sind Abbiege-Karte und Leiste, als das Werkzeug sie misst; beide wachsen über den Rand zur Systemleiste. */
+    private var cardExtra by mutableStateOf(0.dp)
+    private var barExtra by mutableStateOf(0.dp)
 
     /** Jeder Zustand beginnt frisch, sonst bliebe der Text vom vorigen gerollt. */
     private var round by mutableIntStateOf(0)
@@ -252,7 +258,7 @@ class FinishedPanelButtonsTest {
                         mapView = remember { View(context) },
                         state = MapScreenState(hasMap = true, follow = FollowState.OFF, message = message),
                         actions = MapScreenActions({}),
-                        insets = PaddingValues(top = STATUS_BAR, bottom = 24.dp),
+                        insets = PaddingValues(top = STATUS_BAR + cardExtra, bottom = 24.dp + barExtra),
                         work = work,
                         navigation = navigation?.let { NavigationUi(it, {}, {}, {}) },
                         finishedPanel = finished?.let { { Panel(it) } },
@@ -292,6 +298,9 @@ class FinishedPanelButtonsTest {
         checkFixed(shown, check)
     }
 
+    /** Rollt die ganze Leiste samt Feld? Die Rollbereiche im Feld liegen unter [PANEL_TAG] und zählen nicht. */
+    private fun stripRolls() = rule.onAllNodes(hasTestTag(PANEL_TAG) and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()
+
     private fun checkEveryState() {
         showMap()
         val failures = mutableListOf<String>()
@@ -306,7 +315,7 @@ class FinishedPanelButtonsTest {
             check(line.isWhole) { "nur ${line.visible} Text, eine Zeile braucht ${line.whole}" }
             // Mitrollen dürfen die übrigen Knöpfe nur, wenn sonst weniger als 96 dp Karte frei blieben. Rollt die Leiste, darf sie dafür weichen.
             val rolling = others(shown).keys.filter { button(it).notWhole() }
-            val stripRolls = rule.onAllNodes(hasTestTag(PANEL_TAG) and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()
+            val stripRolls = stripRolls()
             val map = rule.onNode(hasTestTag(MAP_AREA_TAG))
             val panel = rule.onNode(hasTestTag(PANEL_TAG))
             val most = if (stripRolls) {
@@ -386,11 +395,171 @@ class FinishedPanelButtonsTest {
     @Test @Config(qualifiers = "w411dp-h450dp") fun reachableBesideMessagesOnASplitScreen() = checkBesideMessages()
     @Test @Config(qualifiers = "w923dp-h411dp-land") fun reachableBesideMessagesInLandscape() = checkBesideMessages()
 
+    /** Platz in der unteren Leiste; „Mitte“ steht beim Planen dort, wo sonst das Menü ist. */
+    private fun barPlace(planning: Boolean) =
+        rule.onNode(hasText(if (planning) "Mitte" else text(R.string.shell_menu)) and hasClickAction() and hasAnyAncestor(hasTestTag(MAP_BAR_TAG)))
+
+    private fun mapTop() = with(rule.density) { rule.onNode(hasTestTag(MAP_AREA_TAG)).fetchSemanticsNode().positionInRoot.y.toDp() }
+
+    /** Um so viel ist die Abbiege-Karte hier niedriger als am Handy ([PHONE_CARD]); in der CI 0, dort bricht der Text wirklich um. */
+    private fun missingLines(font: Float, nav: NavState?): Dp {
+        if (font < 2f || nav != offTrack || context.resources.configuration.screenWidthDp != 320) return 0.dp
+        show(font, nav, false, saved)
+        return (PHONE_CARD - mapTop()).coerceAtLeast(0.dp)
+    }
+
+    /**
+     * Abbiege-Karte oder Leiste sind bis zu 80 dp höher als gemessen (CI-Lauf 14: 44 dp, eine Zeile mehr): Jeder Knopf des Felds bleibt
+     * erreichbar, das Feld ist nie niedriger als ein Knopf, und auch die untere Leiste lässt sich noch bedienen.
+     */
+    private fun checkTallerParts() {
+        showMap()
+        val tall = context.resources.configuration.screenHeightDp > 640
+        val failures = mutableListOf<String>()
+        for (font in listOf(1f, 2f)) for ((way, nav) in ways) {
+            cardExtra = 0.dp
+            barExtra = 0.dp
+            val lines = missingLines(font, nav)
+            for (extra in 0..80 step 20) for (part in listOf("Karte", "Leiste")) {
+                if (part == "Karte" && nav == null || part == "Leiste" && extra == 0 && nav != null) continue
+                rule.runOnIdle {
+                    cardExtra = lines + if (part == "Karte") extra.dp else 0.dp
+                    barExtra = if (part == "Leiste") extra.dp else 0.dp
+                }
+                for (planning in listOf(false, true)) for (state in listOf("gespeichert", "hat nicht geklappt")) for (said in listOf("ohne", "Punkt hier")) {
+                    val shown = states.getValue(state)
+                    show(font, nav, planning, shown, messages[said])
+                    val name = "${(font * 100).toInt()} %, $part $extra dp höher, Meldung $said, Navigation $way, Planer $planning, $state"
+                    fun check(ok: Boolean, problem: () -> String) {
+                        if (!ok) failures += "$name: ${problem()}"
+                    }
+                    messages[said]?.let { checkMessage(it, ::check) }
+                    if (tall && said == "ohne" && stripRolls()) {
+                        // Auch jetzt weicht die Karte nur unter 96 dp, wenn die Knöpfe den Platz brauchen.
+                        val panel = rule.onNode(hasTestTag(PANEL_TAG))
+                        val needed = panel.visible() == least || fixed(shown).any { button(it).notWhole() }
+                        check(needed || freeAbove(panel, nav) >= LEAST_MAP) { "nur ${freeAbove(panel, nav)} Karte, Feld ${panel.visible()}, nötig $least" }
+                    }
+                    checkButtons(shown, nav, ::check)
+                    val place = barPlace(planning)
+                    if (place.notWhole()) runCatching { place.performScrollTo() }
+                    check(!place.notWhole()) { "untere Leiste nicht erreichbar, nur ${place.visible()} von ${place.whole()}" }
+                }
+            }
+        }
+        assertTrue("${failures.size} Fehler:\n" + failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test fun reachableWithTallerPartsUpright() = checkTallerParts()
+    @Test @Config(qualifiers = "w320dp-h680dp") fun reachableWithTallerPartsOnTheLargestDisplaySize() = checkTallerParts()
+    @Test @Config(qualifiers = "w320dp-h645dp") fun reachableWithTallerPartsJustAboveALowScreen() = checkTallerParts()
+    @Test @Config(qualifiers = "w411dp-h450dp") fun reachableWithTallerPartsOnASplitScreen() = checkTallerParts()
+    @Test @Config(qualifiers = "w923dp-h411dp-land") fun reachableWithTallerPartsInLandscape() = checkTallerParts()
+
+    private fun panelTop() = with(rule.density) { rule.onNode(hasTestTag(PANEL_TAG)).fetchSemanticsNode().positionInRoot.y.toDp() }
+
+    /** Andere Abbiege-Karte im selben Bildschirm, anders als [show] ohne Neuaufbau. */
+    private fun card(nav: NavState, extra: Dp) {
+        rule.runOnIdle { navigation = nav; cardExtra = extra }
+        rule.waitForIdle()
+    }
+
+    /** Wer im Feld bis „Weiter aufzeichnen“ gerollt hat, sieht den Knopf auch noch, wenn stattdessen die ganze Leiste rollt. */
+    @Test
+    @Config(qualifiers = "w320dp-h645dp")
+    fun scrolledButtonStaysInViewWhenTheStripStartsRolling() {
+        showMap()
+        val shown = states.getValue("hat nicht geklappt")
+        show(2f, guiding, true, shown)
+        val last = button(others(shown).keys.last())
+        val natural = mapTop()
+        val end = panelTop() + rule.onNode(hasTestTag(PANEL_TAG)).whole()
+        card(guiding, end - least - 10.dp - natural)
+        assertTrue("„Weiter aufzeichnen“ steht schon da", !stripRolls() && last.notWhole())
+        last.performScrollTo()
+        assertTrue("nicht herangerollt", !last.notWhole())
+        card(guiding, end - tallest + 20.dp - natural)
+        assertTrue("Die Leiste rollt nicht", stripRolls())
+        assertTrue("„Weiter aufzeichnen“ nur noch ${last.visible()} von ${last.whole()}", !last.notWhole())
+    }
+
+    /**
+     * Wird die Abbiege-Karte hoch, rollt die ganze Leiste; wird sie wieder niedrig, nur noch das Feld. Dabei bleiben die Rollstelle der
+     * Leiste und eine offene Rückfrage stehen. Ein neues Feld beginnt wieder oben.
+     */
+    @Test
+    @Config(qualifiers = "w320dp-h645dp")
+    fun placeAndQuestionSurviveTheSwitchToARollingStrip() {
+        showMap()
+        val high = missingLines(2f, offTrack) + 40.dp // auch mit einzeiligen Knöpfen zu wenig für das Feld
+        show(2f, offTrack, true, saved)
+
+        card(offTrack, high)
+        assertTrue("hohe Abbiege-Karte: Die Leiste rollt nicht", stripRolls())
+        val start = panelTop()
+        barPlace(planning = true).performScrollTo()
+        val rolled = panelTop()
+        assertTrue("nicht gerollt: $start, $rolled", rolled < start)
+        card(guiding, 0.dp)
+        assertTrue("niedrige Abbiege-Karte: Die Leiste rollt noch", !stripRolls())
+        card(offTrack, high)
+        assertEquals("Rollstelle", rolled, panelTop())
+
+        val discard = text(R.string.save_discard)
+        val confirm = rule.onNode(hasText(discard) and hasClickAction() and hasAnyAncestor(isDialog()))
+        button(discard).performScrollTo().performClick()
+        for ((nav, extra) in listOf(guiding to 0.dp, offTrack to high)) {
+            card(nav, extra)
+            confirm.assertExists("Rückfrage weg, Leiste rollt: ${stripRolls()}")
+        }
+        called.clear()
+        confirm.performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("discard"), called)
+
+        barPlace(planning = true).performScrollTo()
+        rule.runOnIdle { finished = null }
+        rule.waitForIdle()
+        rule.runOnIdle { finished = saved } // dasselbe Feld wie bei [start]: „nicht gespeichert“ ist am Handy niedriger
+        rule.waitForIdle()
+        assertTrue("Die Leiste rollt nicht", stripRolls())
+        assertEquals("Ein neues Feld beginnt oben", start, panelTop())
+    }
+
+    /** Endet der Planer, reicht der Platz wieder: Die untere Leiste steht ganz da, ohne zu rollen, genau wie frisch aufgebaut. */
+    @Test
+    @Config(qualifiers = "w320dp-h645dp")
+    fun stripStandsAgainWhenThePlannerEnds() {
+        fun places() = listOf(mapTop(), panelTop(), with(rule.density) { barPlace(planning = false).fetchSemanticsNode().positionInRoot.y.toDp() })
+        showMap()
+        rule.runOnIdle { cardExtra = -STATUS_BAR }
+        show(2f, offTrack, false, saved)
+        // Ohne Planer passt der höchste Knopf gerade noch unter die Abbiege-Karte, mit der Zeile des Planers nicht mehr.
+        val card = panelTop() + rule.onNode(hasTestTag(PANEL_TAG)).whole() - tallest - 4.dp
+        val extra = card - mapTop() - STATUS_BAR
+        rule.runOnIdle { cardExtra = extra }
+        show(2f, offTrack, false, saved)
+        assertTrue("Ohne Planer rollt die Leiste", !stripRolls())
+        val fresh = places()
+
+        show(2f, offTrack, true, saved)
+        assertTrue("Mit Planer rollt die Leiste nicht", stripRolls())
+        rule.runOnIdle { work = null }
+        rule.waitForIdle()
+        assertTrue("Der Planer ist zu Ende, die Leiste rollt noch", !stripRolls())
+        val menu = barPlace(planning = false)
+        assertTrue("untere Leiste nur ${menu.visible()} von ${menu.whole()} zu sehen", !menu.notWhole())
+        assertEquals("Karte, Feld und Leiste stehen anders als frisch aufgebaut", fresh, places())
+    }
+
     private companion object {
         const val PANEL_TAG = "finished_panel"
         val STATUS_BAR = 40.dp
 
         /** So viel Karte bleibt neben dem Feld frei, bis auf die Ausnahme in [checkEveryState] (docs/design/ux-spec.md §4). */
         val LEAST_MAP = 96.dp
+
+        /** Abbiege-Karte „Track verlassen“ am Handy, 320 dp breit, 200 %: sieben Zeilen zu 44 dp und Rand (CI-Lauf 14). */
+        val PHONE_CARD = 356.dp
     }
 }

@@ -109,7 +109,7 @@ class HelpTopicTest {
         }
         says(HelpTopic.MAP, "Hohl:", "Gefüllt:", "Gestrichelt:")
         says(HelpTopic.MAP, "Dreieck: „Norden oben“", "zwei Punkte: „Gehrichtung oben“", "Fächer: „Blickrichtung oben“", "Von Hand gedreht", "nur als Umriss: Die Karte folgt dir gerade nicht")
-        says(HelpTopic.POINTS, "„Punkt hier“", "lange auf die Karte", "„Punkt auf der Karte“", "Kreuz", "„Liegt richtig“", "„Verschieben“")
+        says(HelpTopic.POINTS, "„Punkt hier“", "„Punkt auf der Karte“", "Fadenkreuz", "„Hier setzen“")
         says(HelpTopic.RECORDING, "sofort gespeichert", "„Name ändern“", "„Weiter aufzeichnen“", "„Verwerfen“")
         says(HelpTopic.RECORDING, "„Große Anzeige“", "Tempo")
         says(HelpTopic.POINTS, "nur grob")

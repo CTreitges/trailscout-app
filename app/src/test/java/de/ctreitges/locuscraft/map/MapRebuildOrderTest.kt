@@ -74,18 +74,6 @@ class MapRebuildOrderTest {
         assertEquals(listOf("setPosition", "follow"), calls)
     }
 
-    /** Die Activity läuft im Unit-Test nicht (MapLibre). Fehlt einer der beiden Aufrufe, geht die Karte nach dem Drehen auf 0°/0° auf. */
-    @Test
-    fun theActivityLetsTheCameraSaveAndRestoreTheView() {
-        val source = File("src/main/java/de/ctreitges/locuscraft/MainActivity.kt").readText()
-        fun body(name: String) = source.substringAfter("override fun $name(").substringBefore("\n    }\n").lines()
-            .map { it.substringBefore("//").trim() }
-        assertTrue("onCreate öffnet die Karte nicht mit dem Bundle", body("onCreate").any { "camera.open(it, savedInstanceState)" in it })
-        val save = body("onSaveInstanceState").singleOrNull { it.startsWith("camera.saveState(outState") }
-        assertTrue("onSaveInstanceState sichert die Lage nicht", save != null)
-        assertTrue("Stelle des Fadenkreuzes fehlt: $save", "mapPoint.spotNow()" in save!!)
-    }
-
     @Test
     fun bothEnginesOfferTheLocationOnlyAfterTheView() {
         for (engine in listOf("maplibre/MapLibreEngine.kt", "mapsforge/MapsforgeEngine.kt")) {

@@ -28,7 +28,7 @@ fun mapCovers(
     parking: ParkingController,
 ) = MapCovers(
     listOf(
-        MapCover("Punkt-Formular", { library.pointForm != null }, close = null),
+        MapCover("Punkt-Formular", { library.pointEdit != null }, close = null),
         MapCover("Track-Formular", { library.trackEdit != null }, close = null),
         MapCover("Route speichern", { planner.showsSaveScreen }, close = null),
         MapCover("Bibliothek und Einstellungen", { library.screen != Screen.MAP }) {

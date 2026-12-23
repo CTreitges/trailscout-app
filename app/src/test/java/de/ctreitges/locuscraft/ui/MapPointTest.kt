@@ -52,7 +52,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.nio.file.Files
 
 /**
- * „Punkt auf der Karte“ (map-screen.md §2.8): Menü → Fadenkreuz → „Liegt richtig“; dazu, was mit einem markierten Ziel
+ * „Punkt auf der Karte“ (map-screen.md §2.8): Menü → Fadenkreuz → „Hier setzen“; dazu, was mit einem markierten Ziel
  * geschieht, bis der Punkt gespeichert bzw. der Start gesetzt ist. 923 dp Höhe, 52 davon Statusleiste, 20 unten.
  */
 @RunWith(AndroidJUnit4::class)
@@ -64,12 +64,12 @@ class MapPointTest {
 
     private val a = GeoPoint(50.3434, 6.9524)
     private val b = GeoPoint(50.352, 6.97)
-    private val map = FakePlacingMap(a)
+    private var center = a
 
     /** Stellen, mit denen das Punkt-Formular aufging. */
     private val placed = mutableListOf<GeoPoint>()
     private val called = mutableListOf<String>()
-    private val mapPoint = MapPointController(map, clock = map::now, onPlace = { placed += it })
+    private val mapPoint = MapPointController(onPlace = { placed += it })
     private val coords = CoordinatesController(onMarked = mapPoint::close)
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val scope = TestScope()
@@ -106,7 +106,7 @@ class MapPointTest {
     /** Wie in der Activity: Fadenkreuz vor Ziel vor Planer. */
     @Composable
     private fun work(): BarWork? = if (mapPoint.active) {
-        mapPointWork(mapPoint, planning = planner.active)
+        mapPointWork(mapPoint, planning = planner.active) { center }
     } else {
         targetWork(
             coords, planner, route, navigating = false, here = { null }, onUsed = {},
@@ -158,9 +158,9 @@ class MapPointTest {
         place("Menü").performClick()
         rule.onNode(hasText("Punkt auf der Karte") and hasClickAction()).performClick()
         crosshair().assertIsDisplayed()
-        rule.onNodeWithText("Schieb die Karte, bis das Kreuz richtig steht.").assertIsDisplayed()
-        map.drag(GeoPoint(50.123456789, 7.987654321))
-        place("Liegt richtig").performClick()
+        rule.onNodeWithText("Schieb die Karte unter das Kreuz").assertIsDisplayed()
+        center = GeoPoint(50.123456789, 7.987654321) // Karte verschoben
+        place("Hier setzen").performClick()
         assertEquals(listOf(GeoPoint(50.123456789, 7.987654321)), placed)
     }
 
@@ -168,7 +168,7 @@ class MapPointTest {
     fun endingPlacesNothing() {
         mapPoint.open()
         show()
-        place("Abbrechen").performClick()
+        place("Punkt setzen beenden").performClick()
         crosshair().assertDoesNotExist()
         place("Menü").assertIsDisplayed()
         assertEquals(emptyList<GeoPoint>(), placed)
@@ -178,7 +178,7 @@ class MapPointTest {
     fun cancelledFormKeepsTheCrosshairSavedFormEndsIt() {
         mapPoint.open()
         show()
-        place("Liegt richtig").performClick()
+        place("Hier setzen").performClick()
         crosshair().assertIsDisplayed()
         rule.runOnIdle { newPointSaved(placed.single(), mapPoint, coords) }
         crosshair().assertDoesNotExist()
@@ -186,9 +186,8 @@ class MapPointTest {
 
     @Test
     fun withoutAMapPositionNothingHappens() {
-        map.at = null
         mapPoint.open()
-        mapPoint.place()
+        mapPoint.place(null)
         assertEquals(emptyList<GeoPoint>(), placed)
         assertTrue(mapPoint.active)
     }
@@ -197,8 +196,8 @@ class MapPointTest {
     fun crosshairSurvivesRotating() {
         mapPoint.open()
         val saved = Bundle().also(mapPoint::saveState)
-        assertTrue(MapPointController(map) {}.apply { restoreState(saved) }.active)
-        assertFalse(MapPointController(map) {}.apply { restoreState(null) }.active)
+        assertTrue(MapPointController {}.apply { restoreState(saved) }.active)
+        assertFalse(MapPointController {}.apply { restoreState(null) }.active)
     }
 
     // --- Lage und Leiste ---
@@ -269,7 +268,7 @@ class MapPointTest {
         button("Stopp").assertIsDisplayed().performClick()
         assertTrue("Pause ausgelöst: $called", "Pause" in called)
         assertTrue("das Fadenkreuz bleibt", mapPoint.active)
-        place("Liegt richtig").assertIsDisplayed()
+        place("Hier setzen").assertIsDisplayed()
     }
 
     @Test
@@ -291,11 +290,11 @@ class MapPointTest {
         println("MESSWERT 200 %, Navigieren + Aufzeichnen: ${mapHeight()}")
         assertTrue("nur ${mapHeight()} Karte", mapHeight() >= 480.dp * 0.95f)
         crosshair().assertIsDisplayed()
-        rule.onNodeWithText("Schieb die Karte, bis das Kreuz richtig steht.").assertIsDisplayed()
+        rule.onNodeWithText("Schieb die Karte unter das Kreuz").assertIsDisplayed()
         rule.onNodeWithTag(RUNNING_LINE_TAG).performClick()
         listOf("Pause", "Stopp", "Navigation beenden").forEach { button(it).performScrollTo().assertIsDisplayed() }
-        listOf("Liegt richtig", "Abbrechen").forEach { place(it).assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp) }
-        place("Liegt richtig").performClick()
+        listOf("Hier setzen", "Punkt setzen beenden").forEach { place(it).assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp) }
+        place("Hier setzen").performClick()
         assertEquals(listOf(a), placed)
     }
 
@@ -304,11 +303,11 @@ class MapPointTest {
     /** Befund K12: Langes Tippen öffnete auch beim Planen das Punkt-Formular. */
     @Test
     fun longPressSetsNoPointWhilePlanning() {
-        planner.open()
         mapPoint.longPress(b, planning = planner.active)
-        assertFalse("beim Planen kein Kreuz", mapPoint.active)
-        assertEquals("die Karte bleibt stehen", a, map.at)
-        assertEquals(emptyList<GeoPoint>(), placed)
+        assertEquals("ohne Planer wie bisher", listOf(b), placed)
+        planner.open()
+        mapPoint.longPress(a, planning = planner.active)
+        assertEquals("beim Planen kein Punkt", listOf(b), placed)
     }
 
     @Test
@@ -322,7 +321,7 @@ class MapPointTest {
         rule.runOnIdle { assertTrue(mapPoint.tapMap(closePanel)) }
         rule.runOnIdle { assertNull("Tippen klappt zu", closePanel) }
         assertTrue(planner.plan.points.isEmpty())
-        place("Abbrechen").performClick()
+        place("Punkt setzen beenden").performClick()
         assertTrue("der Planer ist unverändert da", planner.active)
     }
 
@@ -385,7 +384,7 @@ class MapPointTest {
 
     // --- Neue Arbeit bei offenem Fadenkreuz (Review 1 und 2) ---
 
-    /** Der Planer ging unter dem Fadenkreuz auf: Leiste „Liegt richtig“, Tippen auf die Karte ohne Wirkung. */
+    /** Der Planer ging unter dem Fadenkreuz auf: Leiste „Hier setzen“, Tippen auf die Karte ohne Wirkung. */
     @Test
     fun routeToAFoundPlaceEndsTheCrosshair() {
         mapPoint.open()
@@ -414,7 +413,7 @@ class MapPointTest {
         mapPoint.open()
         show()
         crosshair().assertIsDisplayed()
-        place("Abbrechen").performClick()
+        place("Punkt setzen beenden").performClick()
         rule.onNodeWithText("Nürburg").assertIsDisplayed()
     }
 

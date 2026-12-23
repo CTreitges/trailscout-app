@@ -519,7 +519,7 @@ internal fun MessageTouch(shown: Shown?, place: MessagePlace, uncovered: Boolean
  */
 internal object MessageKinds {
     private val ERRORS = listOf(
-        R.string.share_failed, R.string.track_gone, R.string.pointplace_gone, R.string.maps_part_delete_failed, R.string.set_map_delete_failed,
+        R.string.share_failed, R.string.track_gone, R.string.maps_part_delete_failed, R.string.set_map_delete_failed,
         R.string.maps_get_no_browser, R.string.map_import_failed, R.string.map_import_raster, R.string.map_import_unsupported,
         R.string.map_import_read_failed, R.string.map_import_no_space, R.string.map_import_too_large, R.string.map_import_broken_zip,
         R.string.map_import_no_map_in_zip, R.string.map_import_unsafe_zip, R.string.view_style_broken, R.string.lib_change_failed,

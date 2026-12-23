@@ -68,9 +68,6 @@ class MapCamera(
     /** Schon einmal stand eine Karte: Die Kamera ist gültig (vorher steht sie auf 0°/0°). */
     private var placed = false
 
-    /** Die Karte steht, ihre Kamera ist aktuell. */
-    val loaded: Boolean get() = placed && waiting == null
-
     /** Lage aus dem Bundle, auch wenn MapLibre sie selbst herstellt: [saveState] reicht sie weiter, solange die Karte lädt. */
     private var handedOn: MapPosition? = null
 
@@ -91,17 +88,14 @@ class MapCamera(
         )
     }
 
-    /**
-     * Kamera für den Neuaufbau sichern ([open]); solange die Karte lädt, das, was sie noch zeigen soll. Steht das
-     * Fadenkreuz, gilt seine Stelle ([crosshair]) statt der Mitte: Die Karte kann noch unterwegs dorthin sein.
-     */
-    fun saveState(out: Bundle, crosshair: GeoPoint? = null) {
+    /** Kamera für den Neuaufbau sichern ([open]); solange die Karte lädt, das, was sie noch zeigen soll. */
+    fun saveState(out: Bundle) {
         val task = waiting
         out.putString(KEY_ENGINE, map.kind.name)
-        out.putBoolean(KEY_UNPLACED, task != null || crosshair != null)
+        out.putBoolean(KEY_UNPLACED, task != null)
         out.putBoolean(KEY_MOVE, task?.moveCamera ?: false)
-        val view = (if (task != null && !placed) task.restore ?: handedOn else map.position()) ?: return
-        (crosshair ?: view.center)?.let { out.putDoubleArray(KEY_CAMERA, doubleArrayOf(it.lat, it.lon, view.zoom, view.bearing)) }
+        val view = if (task != null && !placed) task.restore ?: handedOn else map.position()
+        view?.center?.let { out.putDoubleArray(KEY_CAMERA, doubleArrayOf(it.lat, it.lon, view.zoom, view.bearing)) }
     }
 
     private fun positionFrom(values: DoubleArray): MapPosition? =
@@ -114,7 +108,7 @@ class MapCamera(
 
     /** Mitte und Zoom für den nächsten Start merken (App geht in den Hintergrund). */
     fun saveView() {
-        if (loaded) map.position()?.let { LastMapView.save(context, it) }
+        if (placed && waiting == null) map.position()?.let { LastMapView.save(context, it) }
     }
 
     /**
@@ -162,7 +156,7 @@ class MapCamera(
         const val KEY_ENGINE = "map.engine"
         const val KEY_CAMERA = "map.camera"
 
-        /** Die Karte lud beim Sichern noch oder glitt noch zum Fadenkreuz; [KEY_MOVE]: danach sollte sie nach der Sprung-Regel springen. */
+        /** Die Karte lud beim Sichern noch; [KEY_MOVE]: danach sollte sie nach der Sprung-Regel springen. */
         const val KEY_UNPLACED = "map.unplaced"
         const val KEY_MOVE = "map.move"
         const val CAMERA_PADDING_DP = 48

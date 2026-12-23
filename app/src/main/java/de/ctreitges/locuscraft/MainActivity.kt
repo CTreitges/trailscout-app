@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
-import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -76,7 +75,6 @@ import de.ctreitges.locuscraft.ui.MapMessages
 import de.ctreitges.locuscraft.ui.MeasureController
 import de.ctreitges.locuscraft.ui.MapPointController
 import de.ctreitges.locuscraft.ui.NoticeAction
-import de.ctreitges.locuscraft.ui.PlacingMap
 import de.ctreitges.locuscraft.ui.PlannerController
 import de.ctreitges.locuscraft.ui.RoundTripController
 import de.ctreitges.locuscraft.ui.WorkSwitch
@@ -152,7 +150,7 @@ class MainActivity : ComponentActivity() {
     internal val startHint by lazy { StartHint(resources, location::lastFix, location::lastFixNanos, ::positionIsOld, kept.startNotes, messages::sayStart) }
     internal lateinit var routeFromHere: RouteFromHere
     internal val coords = CoordinatesController(onMarked = { mapPoint.close() })
-    internal val mapPoint = MapPointController(mapUnderCross(), onClosed = { library.mover.crossClosed(it) }, onPlace = { library.onPlaced(it) })
+    internal val mapPoint = MapPointController(onPlace = { library.startNewPoint(it.lat, it.lon) })
 
     /** Klappt den offenen Bereich der Leiste zu; null, solange nichts aufgeklappt ist. */
     internal var closePanel: (() -> Unit)? = null
@@ -224,11 +222,6 @@ class MainActivity : ComponentActivity() {
             quickUndo = kept.quickUndo,
             onUndoable = messages::say,
             onShowPoint = ::showPointOnMap,
-            onMovePoint = {
-                covers.showMap()
-                mapPoint.openAt(it)
-            },
-            onMoveEnd = mapPoint::close,
             onMessage = { messages.say(it) },
             mapImage = { region -> maps.active?.takeIf { it.kind == mapEngine.kind }?.let { mapEngine.image(it, region) } },
         )
@@ -363,25 +356,8 @@ class MainActivity : ComponentActivity() {
         maps.applyLook() // zeichnet nur neu, wenn sich das Aussehen der Karte geändert hat
     }
 
-    /** Die Karte für das Fadenkreuz ([MapPointController]). */
-    private fun mapUnderCross() = object : PlacingMap {
-        // Vor dem Laden steht MapLibre auf 0°/0°.
-        override fun center() = if (camera.loaded) mapEngine.position()?.center else null
-        override fun zoom() = mapEngine.position()?.zoom
-        override fun metersPerPixel() = metersPerPixel
-        override fun widthPx() = mapEngine.view.width
-        override fun glideTo(point: GeoPoint, closer: Boolean) {
-            val now = zoom() ?: MapCamera.JUMP_ZOOM
-            camera.jumpTo(point, if (closer) maxOf(now, MapCamera.JUMP_ZOOM) else now)
-        }
-        override fun stopFollowing() = location.stopFollowing()
-        override fun buzz() {
-            mapEngine.view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        }
-    }
-
     /**
-     * Langes Tippen auf die Karte stellt das Fadenkreuz an diese Stelle (nicht beim Planen); Tippen auf einen Punkt öffnet ihn zum Bearbeiten. Ist der
+     * Langes Tippen auf die Karte legt einen Punkt an (nicht beim Planen); Tippen auf einen Punkt öffnet ihn zum Bearbeiten. Ist der
      * Routenplaner offen, gehört das kurze Tippen ihm: Planerpunkt wählen bzw. Punkt setzen/verschieben.
      */
     private fun listenForPointTaps() {
@@ -555,15 +531,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         mapEngine.onResume()
-        refreshAccess()
+        location.refreshAccess()
     }
-
-    /**
-     * Erlaubnis neu lesen. Die erste schaltet Folgen selbst ein; steht das Fadenkreuz, bleibt die Karte trotzdem dort. Wer schon
-     * folgt, folgt weiter.
-     */
-    internal fun refreshAccess() =
-        if (location.following || !camera.loaded) location.refreshAccess() else mapPoint.holdStill(location::refreshAccess)
 
     override fun onPause() {
         super.onPause()
@@ -597,7 +566,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         mapEngine.onSaveInstanceState(outState)
-        camera.saveState(outState, crosshair = if (mapPoint.active) mapPoint.spotNow() else null)
+        camera.saveState(outState)
         location.saveState(outState)
         firstRun.steps.saveState(outState)
         outState.putBoolean(KEY_PROFILE, showProfileDialog)

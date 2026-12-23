@@ -197,7 +197,7 @@ fun HelpTopic.page(): HelpPage = when (this) {
                 R.drawable.ic_ts_point, R.string.help_point_2,
                 R.string.shell_menu, R.string.shell_group_go, R.string.mappoint_open, R.string.mappoint_place,
             ),
-            plain(R.string.help_point_3, R.string.point_photo_take, R.string.pointplace_move),
+            plain(R.string.help_point_3, R.string.point_photo_take),
             step(
                 R.drawable.ic_ts_parking, R.string.help_point_4,
                 R.string.shell_menu, R.string.shell_group_go, R.string.parking_title, R.string.parking_set,

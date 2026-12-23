@@ -1,18 +1,14 @@
 package de.ctreitges.locuscraft.ui
 
 import android.os.Bundle
-import android.os.SystemClock
-import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -20,133 +16,37 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.track.GeoPoint
-import de.ctreitges.locuscraft.track.TrackStats
 import de.ctreitges.locuscraft.ui.components.TsHelpButton
-import kotlin.math.cos
-
-/** Was „Punkt auf der Karte“ von der Karte braucht. */
-interface PlacingMap {
-    /** Kartenmitte, null = Karte noch nicht bereit. */
-    fun center(): GeoPoint?
-    fun zoom(): Double?
-    fun metersPerPixel(): Double
-    fun widthPx(): Int
-
-    /** Gleitet hin und beendet Folgen; mit [closer] mindestens bis zur Wegebene heran. */
-    fun glideTo(point: GeoPoint, closer: Boolean)
-    fun stopFollowing()
-    fun buzz()
-}
 
 /**
- * „Punkt auf der Karte“ (map-screen.md §2.8): Die Karte wird unter das Fadenkreuz geschoben. Langes Tippen, das Menü und
- * „Verschieben“ ([openAt]) führen in diesen einen Zustand; gespeichert ist darin noch nichts. „Liegt richtig“ gibt die
- * Stelle an [onPlace]. Liegt vor Ziel und Planer; beide sind nach „Abbrechen“ unverändert da.
+ * „Punkt auf der Karte“ (map-screen.md §2.8): Die Karte wird unter das Fadenkreuz geschoben, „Hier setzen“ öffnet das
+ * Punkt-Formular mit der Kartenmitte ([onPlace]). Liegt vor Ziel und Planer; beide sind nach „Beenden“ unverändert da.
  */
-class MapPointController(
-    private val map: PlacingMap,
-    /** Das Kreuz ist weg; `cancelled` = der Nutzer hat abgebrochen, sonst hat etwas anderes die Karte übernommen. */
-    private val onClosed: (cancelled: Boolean) -> Unit = {},
-    private val clock: () -> Long = SystemClock::uptimeMillis,
-    private val onPlace: (GeoPoint) -> Unit,
-) {
+class MapPointController(private val onPlace: (GeoPoint) -> Unit) {
     var active by mutableStateOf(false)
         private set
 
-    /** Stelle, an die das Kreuz gehört; null = dort, wo die Karte gerade steht. */
-    private var spot: GeoPoint? = null
-    private var glidingUntil = 0L
-
-    /** Aus dem Menü: Das Kreuz steht sofort in der Kartenmitte. */
     fun open() {
-        close()
         active = true
-        map.stopFollowing()
     }
 
-    /** Kreuz an eine vorhandene Stelle („Verschieben“). */
-    fun openAt(point: GeoPoint) {
-        close()
-        active = true
-        glideTo(point, closer = true)
+    fun close() {
+        active = false
+    }
+
+    /** Bleibt offen, bis der Punkt gespeichert ist: Wer das Formular abbricht, kann die Stelle noch verschieben. */
+    fun place(center: GeoPoint?) {
+        center?.let(onPlace)
     }
 
     /** Langes Tippen: der schnelle Weg ohne Menü. Beim Planen gehört das Tippen dem Planer. */
     fun longPress(point: GeoPoint, planning: Boolean) {
-        if (planning) return
-        map.buzz()
-        active = true
-        glideTo(point)
-    }
-
-    /** „Abbrechen“ und Zurück-Taste: einen Schritt zurück. */
-    fun cancel() = end(cancelled = true)
-
-    /** Eine andere Arbeit übernimmt die Karte, oder der Punkt ist gespeichert. */
-    fun close() = end(cancelled = false)
-
-    private fun end(cancelled: Boolean) {
-        if (!active) return
-        active = false
-        spot = null
-        onClosed(cancelled)
-    }
-
-    /**
-     * „Liegt richtig“. Das Kreuz bleibt, bis gespeichert ist: Wer das Formular abbricht, ist wieder an derselben Stelle.
-     * Darum endet hier auch ein inzwischen eingeschaltetes Folgen.
-     */
-    fun place() {
-        val here = spotNow() ?: return
-        glideTo(here)
-        onPlace(here)
-    }
-
-    /**
-     * Die Stelle unter dem Kreuz. Solange die Karte noch gleitet oder nur um Bildpunkte daneben hält, zählt die gemeinte
-     * Stelle, sonst die Kartenmitte.
-     */
-    fun spotNow(): GeoPoint? {
-        val center = map.center()
-        val meant = spot ?: return center
-        if (center == null || clock() < glidingUntil) return meant
-        return if (TrackStats.distanceMeters(meant, center) <= NEAR_PX * map.metersPerPixel()) meant else center
-    }
-
-    private fun glideTo(point: GeoPoint, closer: Boolean = false) {
-        spot = point
-        glidingUntil = clock() + GLIDE_MS
-        map.glideTo(point, closer)
-    }
-
-    /** Rückt die Karte um ein Zehntel der Bildbreite; der Weg für Vorleser statt Schieben. */
-    fun nudge(to: Compass4) {
-        val from = spotNow() ?: return
-        val radians = map.widthPx() * map.metersPerPixel() / 10 / EARTH_RADIUS_M
-        val lat = from.lat + Math.toDegrees(radians * to.north)
-        glideTo(GeoPoint(lat, from.lon + Math.toDegrees(radians * to.east / cos(Math.toRadians(from.lat)))))
-    }
-
-    /** Karte zu weit weg zum genauen Treffen. Liest den Maßstab, damit die Anzeige beim Zoomen nachkommt. */
-    fun tooFarAway(): Boolean = map.metersPerPixel() > 0 && (map.zoom() ?: CLOSE_ZOOM) < CLOSE_ZOOM
-
-    /**
-     * Führt [block] aus, das von sich aus Folgen einschalten kann (Aufzeichnung startet, Standort erlaubt). Steht das
-     * Kreuz, bleibt die Karte danach an seiner Stelle.
-     */
-    fun holdStill(block: () -> Unit) {
-        val here = if (active) spotNow() else null
-        block()
-        here?.let(::glideTo)
+        if (!planning) onPlace(point)
     }
 
     /**
@@ -158,28 +58,15 @@ class MapPointController(
         return active
     }
 
-    fun saveState(out: Bundle) {
-        out.putBoolean(KEY_ACTIVE, active)
-        if (active) spotNow()?.let { out.putDoubleArray(KEY_SPOT, doubleArrayOf(it.lat, it.lon)) }
-    }
+    fun saveState(out: Bundle) = out.putBoolean(KEY_ACTIVE, active)
 
     fun restoreState(saved: Bundle?) {
         active = saved?.getBoolean(KEY_ACTIVE) ?: false
-        spot = saved?.getDoubleArray(KEY_SPOT)?.let { (lat, lon) -> GeoPoint(lat, lon) }
     }
 
     private companion object {
         const val KEY_ACTIVE = "mapPoint.active"
-        const val KEY_SPOT = "mapPoint.spot"
     }
-}
-
-/** Himmelsrichtungen zum Rücken des Kreuzes. */
-enum class Compass4(@StringRes val label: Int, val north: Int, val east: Int) {
-    NORTH(R.string.pointplace_north, 1, 0),
-    SOUTH(R.string.pointplace_south, -1, 0),
-    EAST(R.string.pointplace_east, 0, 1),
-    WEST(R.string.pointplace_west, 0, -1),
 }
 
 /** Neuer Punkt gespeichert: Erst jetzt enden das Fadenkreuz und das Ziel, aus dem er entstand. */
@@ -188,43 +75,33 @@ fun newPointSaved(at: GeoPoint, mapPoint: MapPointController, coords: Coordinate
     if (coords.target == at) coords.clearTarget()
 }
 
-/** Leiste dazu; [moving] = ein gespeicherter Punkt bekommt eine neue Stelle, sonst entsteht ein neuer. */
+/** Leiste dazu; [center] = Kartenmitte in dem Moment, in dem „Hier setzen“ getippt wird. */
 @Composable
-fun mapPointWork(controller: MapPointController, planning: Boolean, moving: Boolean = false): BarWork {
-    val farAway by remember(controller) { derivedStateOf(controller::tooFarAway) }
-    val nudges = Compass4.entries.map { to -> CustomAccessibilityAction(stringResource(to.label)) { controller.nudge(to); true } }
-    return BarWork(
-        id = MAP_POINT_WORK,
-        left = null,
-        middle = BarPlace(R.drawable.ic_check, stringResource(R.string.mappoint_place), tinted = true, onClick = controller::place),
-        right = BarPlace(R.drawable.ic_close, stringResource(R.string.point_cancel), tinted = true, onClick = controller::cancel),
-        tapHint = if (farAway) stringResource(R.string.pointplace_closer) else null,
-        crosshair = true,
-        line = {
-            Text(
-                stringResource(R.string.mappoint_hint), style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { customActions = nudges },
-            )
-        },
-        details = {
-            Text(stringResource(if (moving) R.string.pointplace_about_move else R.string.mappoint_about), style = MaterialTheme.typography.bodyLarge)
-            // Beim Planen setzt langes Tippen keinen Punkt.
-            if (!planning && !moving) Text(stringResource(R.string.map_point_hint), style = MaterialTheme.typography.bodyLarge)
-            TsHelpButton(HelpPlace.POINT_ON_MAP, Modifier.fillMaxWidth())
-        },
-    )
-}
+fun mapPointWork(controller: MapPointController, planning: Boolean, center: () -> GeoPoint?): BarWork = BarWork(
+    id = MAP_POINT_WORK,
+    left = null,
+    middle = BarPlace(R.drawable.ic_check, stringResource(R.string.mappoint_place), tinted = true, onClick = { controller.place(center()) }),
+    right = BarPlace(
+        R.drawable.ic_close, stringResource(R.string.mappoint_close), stringResource(R.string.mappoint_close_spoken),
+        tinted = true, onClick = controller::close,
+    ),
+    tapHint = stringResource(R.string.mappoint_hint),
+    crosshair = true,
+    line = { Text(stringResource(R.string.mappoint_open), style = MaterialTheme.typography.titleMedium) },
+    details = {
+        Text(stringResource(R.string.mappoint_about), style = MaterialTheme.typography.bodyLarge)
+        // Beim Planen setzt langes Tippen keinen Punkt.
+        if (!planning) Text(stringResource(R.string.map_point_hint), style = MaterialTheme.typography.bodyLarge)
+        TsHelpButton(HelpPlace.POINT_ON_MAP, Modifier.fillMaxWidth())
+    },
+)
 
-/**
- * Fadenkreuz mit freier Mitte; der breite Rand darunter hält es auf heller wie dunkler Karte sichtbar. Vorleser sagen beim
- * Erscheinen, was zu tun ist (`paneTitle`; an der antippbaren Zeile in der Leiste stürzte Compose damit ab).
- */
+/** Fadenkreuz mit freier Mitte; der breite Rand darunter hält es auf heller wie dunkler Karte sichtbar. */
 @Composable
 internal fun MapCrosshair(modifier: Modifier = Modifier) {
     val edge = MaterialTheme.colorScheme.surface
     val line = MaterialTheme.colorScheme.onSurface
-    val sentence = stringResource(R.string.mappoint_hint)
-    Canvas(modifier.size(CROSSHAIR_SIZE).testTag(CROSSHAIR_TAG).semantics { paneTitle = sentence }) {
+    Canvas(modifier.size(CROSSHAIR_SIZE).testTag(CROSSHAIR_TAG)) {
         fun cross(color: Color, width: Dp) {
             val gap = 7.dp.toPx()
             val end = size.width / 2 - 4.dp.toPx()
@@ -241,13 +118,3 @@ internal fun MapCrosshair(modifier: Modifier = Modifier) {
 internal const val CROSSHAIR_TAG = "map_crosshair"
 private const val MAP_POINT_WORK = "work-map-point"
 private val CROSSHAIR_SIZE = 72.dp
-
-/** Ab hier trifft man genau genug; der kleine Abzug, weil die Karte beim Gleiten knapp unter der vollen Stufe stehen bleiben kann. */
-private const val CLOSE_ZOOM = 14.0 - 0.05
-
-/** Die Karte gleitet 600 ms (`MapCamera.CAMERA_ANIMATION_MS`), Mapsforge nach eigener Uhr; etwas Zugabe. */
-private const val GLIDE_MS = 800L
-
-/** Rund 2 dp: So weit darf die Mitte nach dem Gleiten neben der gemeinten Stelle liegen. */
-private const val NEAR_PX = 5.0
-private const val EARTH_RADIUS_M = 6_371_000.0
