@@ -49,7 +49,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import de.ctreitges.locuscraft.R
@@ -206,7 +205,7 @@ fun MapScreen(
             }
         },
         // Der Hinweis fehlt, solange etwas aufgeklappt ist: Dann klappt Tippen auf die Karte nur zu.
-        controls = { if (state.hasMap) MapOverlay(state, actions, top, mapBearing, metersPerPixel, work?.tapHint.takeIf { open == null }, work?.crosshair == true, onLineArea) },
+        controls = { if (state.hasMap) MapOverlay(state, actions, top, mapBearing, metersPerPixel, work?.tapHint.takeIf { open == null }, onLineArea) },
         // Solange etwas aufgeklappt ist, macht die gespeicherte Aufzeichnung Platz; sie ist danach wieder da.
         finished = finishedPanel.takeIf { open == null && active == null },
         lines = {
@@ -518,12 +517,10 @@ private fun MapOverlay(
     mapBearing: () -> Float,
     metersPerPixel: () -> Double,
     tapHint: String?,
-    crosshair: Boolean,
     onLineArea: (MapArea) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val free = maxHeight - top
-        val whole = DpSize(maxWidth, maxHeight)
         var topRow by remember { mutableIntStateOf(0) }
         val area = with(LocalDensity.current) { lineArea(maxWidth, maxHeight, top, topRow.toDp(), ABOVE_SOURCES + sourcesLift(state)) }
         SideEffect { onLineArea(area) }
@@ -533,7 +530,7 @@ private fun MapOverlay(
             modifier = Modifier.align(Alignment.TopStart).padding(start = MAP_EDGE, top = top + NEEDLE_TOP, end = MAP_EDGE).onSizeChanged { topRow = it.height },
         ) {
             CompassNeedle(state.needle, mapBearing, actions.onNeedle)
-            tapHint?.let { TapHint(it, if (crosshair) Modifier.clearOfCrosshair(whole, top + NEEDLE_TOP, MAP_EDGE) else Modifier) }
+            tapHint?.let { TapHint(it) }
         }
         Column(
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = MAP_EDGE, bottom = FOLLOW_BOTTOM),
@@ -558,8 +555,8 @@ private fun sourcesLift(state: MapScreenState): Dp = if (state.hasMap && !state.
 
 /** Was das nächste Tippen auf die Karte bewirkt; wird vorgelesen, sobald es sich ändert. */
 @Composable
-private fun TapHint(text: String, modifier: Modifier) {
-    Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.large, shadowElevation = 3.dp) {
+private fun TapHint(text: String) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.large, shadowElevation = 3.dp) {
         Box(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
             Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }

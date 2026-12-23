@@ -82,30 +82,15 @@ internal class SafeTileLayer(
     }
 
     override fun onRemove() {
+        workers?.stop()
         tileCache.removeObserver(this)
         super.onRemove()
     }
 
-    /**
-     * Zeichen-Threads beenden, danach Kacheln, Stil, Kartendatei und Symbole loslassen — in einem eigenen Thread, denn
-     * `MapWorkerPool.stop` wartet bis zu 400 ms auf eine angefangene Kachel, dazu kommen bis zu 2000 Kachel-Dateien, und
-     * beim Drehen ist das hier der Haupt-Faden. Nur die Kacheln im Speicher gehen sofort: Die nächste Karte braucht ihn.
-     */
     override fun onDestroy() {
+        themeFuture?.decrementRefCount()
+        store.close()
         super.onDestroy()
-        purgeMemory()
-        val release = Runnable {
-            ignoreMemoryError { workers?.stop() }
-            ignoreMemoryError { tileCache.destroy() }
-            ignoreMemoryError { themeFuture?.decrementRefCount() }
-            ignoreMemoryError { store.close() }
-            ignoreMemoryError { LoadedSymbols.forget() }
-        }
-        try {
-            Thread(release, "map-teardown").start()
-        } catch (_: OutOfMemoryError) { // kein Platz für einen weiteren Thread
-            release.run()
-        }
     }
 
     /** Zeichnen im Karten-Thread (`LayerManager`), ebenfalls ohne `catch`: Dieses Bild bleibt ohne Grundkarte, die App läuft. */
@@ -120,11 +105,9 @@ internal class SafeTileLayer(
 
     /** Kacheln im Speicher freigeben; auf der Platte bleiben sie, darum baut sich die Karte schnell wieder auf. */
     private fun freeMemory(e: OutOfMemoryError) {
-        purgeMemory()
+        ignoreMemoryError { ((tileCache as? TwoLevelTileCache)?.firstLevelTileCache ?: tileCache).purge() }
         ignoreMemoryError { onMemoryError(e) }
     }
-
-    private fun purgeMemory() = ignoreMemoryError { ((tileCache as? TwoLevelTileCache)?.firstLevelTileCache ?: tileCache).purge() }
 
     /** Ist der Speicher ganz voll, scheitert auch das Aufräumen; der nächste Speicherfehler versucht es erneut. */
     private inline fun ignoreMemoryError(action: () -> Unit) {

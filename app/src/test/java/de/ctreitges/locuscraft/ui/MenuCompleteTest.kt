@@ -76,7 +76,6 @@ class MenuCompleteTest {
         MenuEntry.RIDE -> "Große Anzeige"
         MenuEntry.COMPASS -> "Kompass"
         MenuEntry.CHOOSE_MAP -> "Blatt MAPS"
-        MenuEntry.AREA_DATA -> "Blatt AREA"
         MenuEntry.MODE -> "Blatt MODE"
         MenuEntry.SHADE -> "Blatt SHADE"
         MenuEntry.ROTATION -> "Blatt ROTATION"

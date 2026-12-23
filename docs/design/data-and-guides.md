@@ -658,7 +658,7 @@ Belegt war die Lücke beim Finden: Aus der Liste führte kein Weg zum Punkt auf 
 5. **Gespeichert.** Die Karte zeigt den Punkt in der Mitte, ein Ring hebt ihn 3 Sekunden hervor, die Meldung bietet „Rückgängig“. Ist der Ordner ausgeblendet, heißt der Knopf „Einblenden“ (aus TF-POINTSHOW), und die Meldung bleibt stehen (vorhanden durch TF-POINTVIS). Der Punkt bleibt zu sehen, solange er gewählt ist; das gilt auch für „Punkt hier“.
 
 - Die Nadel ersetzt das Fadenkreuz aus `map-screen.md` §2.8. Ihre Spitze ist die Stelle, dort sitzt ein kleiner Punkt mit hellem Rand. Sie ist in Compose gezeichnet und sieht darum auf beiden Kartenarten gleich aus.
-- Steht die Karte unter Zoom 14, kommt dazu: „Geh mit Plus näher heran.“ Gesperrt wird nichts.
+- Steht die Karte unter Zoom 14, kommt dazu: „Geh mit Plus näher heran, dann triffst du genauer.“ Gesperrt wird nichts.
 - „Hier setzen“ heißt künftig „Liegt richtig“, „Beenden“ heißt „Abbrechen“. Beim Planen bleibt langes Tippen wie heute ohne neuen Punkt.
 - TalkBack: Beim Eintritt wird der Satz aus Schritt 3 vorgelesen. Für das Zurechtrücken gibt es vier Aktionen „Nach Norden, Süden, Osten, Westen rücken“, je ein Zehntel der Bildbreite.
 

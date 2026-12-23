@@ -18,7 +18,6 @@ import de.ctreitges.locuscraft.map.MapTapListener
 import de.ctreitges.locuscraft.map.MapZoom
 import de.ctreitges.locuscraft.map.OfflineStyle
 import de.ctreitges.locuscraft.map.ScaleReporter
-import de.ctreitges.locuscraft.map.VisibleBox
 import de.ctreitges.locuscraft.map.ZoomSteps
 import de.ctreitges.locuscraft.share.GeoBox
 import de.ctreitges.locuscraft.track.GeoPoint
@@ -100,25 +99,10 @@ class MapLibreEngine(
         return MapPosition(camera.target?.let { GeoPoint(it.latitude, it.longitude) }, camera.zoom, camera.bearing)
     }
 
-    // MapLibre Native android-v13.8.0, Projection.getVisibleRegion(): die Stellen in den vier Ecken der Ansicht, ohne
-    // Innenabstand. Für eine Ecke im Himmel nennt screenCoordinateToTileCoordinate (transform_state.cpp) die Stelle unter der Kamera.
-    override fun visibleBox(): GeoBox? {
-        val map = map ?: return null
-        val (center, zoom, bearing) = position() ?: return null
-        val worldPx = WORLD_DP * activity.resources.displayMetrics.density * 2.0.pow(zoom)
-        val flat = center?.let { VisibleBox.of(it, mapView.width, mapView.height, bearing, worldPx) } ?: return null
-        val seen = map.projection.visibleRegion
-        fun spots(vararg corners: LatLng?) = corners.filterNotNull().map { GeoPoint(it.latitude, it.longitude) }
-        return VisibleBox.tilted(flat, center, bearing, top = spots(seen.farLeft, seen.farRight), bottom = spots(seen.nearLeft, seen.nearRight))
-    }
-
     override fun setPosition(position: MapPosition) {
         val center = position.center ?: return
-        val map = map ?: return
-        location.keepFollowing {
-            map.cameraPosition = CameraPosition.Builder().target(LatLng(center.lat, center.lon))
-                .zoom(position.zoom).bearing(position.bearing).tilt(map.cameraPosition.tilt).build()
-        }
+        map?.cameraPosition = CameraPosition.Builder()
+            .target(LatLng(center.lat, center.lon)).zoom(position.zoom).bearing(position.bearing).tilt(0.0).build()
     }
 
     override fun moveTo(center: GeoPoint, zoom: Double) {

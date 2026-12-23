@@ -14,8 +14,8 @@ data class FileStamp(val bytes: Long, val modifiedMs: Long)
 
 /**
  * Vermerk „Offline-Routen kaputt“ (`docs/design/data-and-guides.md` A.3): das Gebiet, das die Engine nennt, sonst die,
- * die sich nicht öffnen lassen ([Attempt]). Jedes Gebiet zählt für sich: Es fällt heraus, sobald sich seine Datei ändert
- * oder fehlt oder eine Route hindurch gelingt. Die anderen Gebiete des Vermerks bleiben kaputt.
+ * die sich nicht öffnen lassen ([Attempt]). Ein Vermerk gilt nicht mehr, sobald sich eine seiner Dateien ändert oder
+ * fehlt; ein Gebiet fällt heraus, sobald eine Route hindurch gelingt.
  *
  * [file] = kleine Textdatei auf dem Handy, nicht in der Sicherung: je Zeile ein Vermerk, je Gebiet „Name Größe Zeit“.
  * [tileDir] = Ordner der Routing-Kacheln. Nicht auf dem Haupt-Thread aufrufen (liest Dateien).
@@ -58,12 +58,9 @@ class BrokenRouteNotes(private val file: File, private val tileDir: File) {
     /** Die vorhandenen Dateien zu [tiles], vor dem Rechnen aufgenommen: Was währenddessen neu kommt, gilt nicht als kaputt. */
     fun stamps(tiles: Collection<String>): Map<String, FileStamp> = tiles.mapNotNull { tile -> stamp(tile)?.let { tile to it } }.toMap()
 
-    /**
-     * Der Planer hat für diese Gebiete „kaputt“ gemeldet. Kam eins davon während der Rechnung neu, kann es das kaputte
-     * gewesen sein: Dann wird keins vermerkt, und die nächste Rechnung sagt es genau.
-     */
+    /** Der Planer hat für diese Gebiete „kaputt“ gemeldet. */
     fun report(tiles: Map<String, FileStamp>): Unit = synchronized(LOCK) {
-        if (tiles.isNotEmpty() && unchanged(tiles) == tiles) write((valid().filterNot { it.keys == tiles.keys } + tiles).takeLast(MAX_NOTES))
+        if (tiles.isNotEmpty()) write((valid().filterNot { it.keys == tiles.keys } + tiles).takeLast(MAX_NOTES))
     }
 
     /** Eine Route durch diese Gebiete ist gelungen. */
@@ -75,9 +72,7 @@ class BrokenRouteNotes(private val file: File, private val tileDir: File) {
     /** Gebiete, die gerade als kaputt gelten. */
     fun broken(): Set<String> = synchronized(LOCK) { valid().flatMap { it.keys }.toSet() }
 
-    private fun valid() = read().map(::unchanged).filter { it.isNotEmpty() }
-
-    private fun unchanged(note: Map<String, FileStamp>) = note.filter { (tile, stamp) -> stamp(tile) == stamp }
+    private fun valid() = read().filter { note -> note.all { (tile, stamp) -> stamp(tile) == stamp } }
 
     private fun stamp(tile: String): FileStamp? =
         File(tileDir, tile + TileDownloader.SUFFIX).takeIf { TileName.isValid(tile) && it.isFile }?.let { FileStamp(it.length(), it.lastModified()) }

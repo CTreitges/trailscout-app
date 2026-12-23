@@ -176,15 +176,6 @@ class MapLibreLocation(private val context: Context, private val mapView: MapVie
         return true
     }
 
-    /**
-     * Die Kamera setzen, ohne das Folgen zu lösen: [move] beendet es (Regel oben), danach folgt die Karte wie vorher. Anders
-     * als [zoomWhileFollowing] steht die Kamera damit sofort, auch ohne Position. Folgte sie nicht, bleibt es dabei.
-     */
-    internal fun keepFollowing(move: () -> Unit) {
-        val c = component ?: return move()
-        keepMode({ c.cameraMode }, { c.cameraMode = it }, move)
-    }
-
     override fun setRotation(mode: RotationMode) {
         mapView.getMapAsync { map -> setRotation(map, mode) }
     }
@@ -303,12 +294,5 @@ class MapLibreLocation(private val context: Context, private val mapView: MapVie
         /** Folgt die Kamera der Position (mit oder ohne Drehung)? */
         fun isTracking(cameraMode: Int): Boolean = cameraMode == CameraMode.TRACKING || cameraMode == CameraMode.TRACKING_COMPASS ||
             cameraMode == CameraMode.TRACKING_GPS || cameraMode == CameraMode.TRACKING_GPS_NORTH
-
-        /** Folgte die Kamera vor [move], folgt sie danach im selben Modus. */
-        internal fun keepMode(mode: () -> Int, setMode: (Int) -> Unit, move: () -> Unit) {
-            val before = mode()
-            move()
-            if (isTracking(before)) setMode(before)
-        }
     }
 }

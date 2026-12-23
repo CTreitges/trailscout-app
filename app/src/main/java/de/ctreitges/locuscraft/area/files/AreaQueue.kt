@@ -47,9 +47,7 @@ object AreaQueue {
 internal class RoutingParts(private val routing: RoutingData, private val notes: BrokenRouteNotes) : PartLoader {
     override val owner get() = routing.owner
     override fun receivedBytes(name: String): Long = routing.progress?.takeIf { it.name == name }?.receivedBytes ?: 0
-
     override fun isHere(name: String) = HereRule.routing(routing.dir, name, notes.broken(), System.currentTimeMillis())
-
     override suspend fun load(name: String): PartResult {
         val result = CompletableDeferred<PartResult>()
         routing.download(name, DownloadOwner.AREA) { result.complete(it.asPart()) }

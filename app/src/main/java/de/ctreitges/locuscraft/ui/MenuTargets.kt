@@ -45,7 +45,6 @@ internal class MenuTargets(
         onMapPoint = { onMap { mapPoint.open() } },
         onCompass = { compass.open() },
         onChooseMap = { onSheet(OpenMenu.MAPS) },
-        onAreaData = { onSheet(OpenMenu.AREA) },
         onMode = { onSheet(OpenMenu.MODE) },
         onShade = { onSheet(OpenMenu.SHADE) },
         onRotation = { onSheet(OpenMenu.ROTATION) },

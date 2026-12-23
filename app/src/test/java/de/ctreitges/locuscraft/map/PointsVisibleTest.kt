@@ -16,7 +16,6 @@ import de.ctreitges.locuscraft.points.PointRules
 import de.ctreitges.locuscraft.track.GeoPoint
 import de.ctreitges.locuscraft.ui.LibraryController
 import de.ctreitges.locuscraft.ui.ParkingController
-import de.ctreitges.locuscraft.ui.PointEdit
 import de.ctreitges.locuscraft.ui.RoomParkingPoints
 import de.ctreitges.locuscraft.ui.library.UndoDelete
 import de.ctreitges.locuscraft.ui.library.Undoable
@@ -217,32 +216,6 @@ class PointsVisibleTest(private val kind: MapKind) {
         assertDrawn("gelöscht")
         library.undo(button!!)
         assertDrawn("wieder da", "Bank")
-    }
-
-    /** Ausblenden gilt auch für den gewählten Punkt, der gerade gelöscht ist: „Rückgängig“ holt ihn in die Bibliothek, nicht auf die Karte. */
-    @Test
-    fun aFolderHiddenWhileItsPointIsDeletedStaysHiddenAfterUndo() {
-        val bank = point("Bank", dx = 0, folderId = folder("Mosel", visible = true))
-        point("Quelle", dx = 200)
-        library.selected.select(bank.id)
-        assertOnTop("gewählt", "Bank")
-        library.deletePoint(PointEdit(bank, isNew = false))
-        actions().onFolderVisible(stored.folders.single(), false)
-        library.undo(button!!)
-        assertEquals("wieder in der Bibliothek", listOf("Bank", "Quelle"), stored.points.map { it.name }.sorted())
-        assertDrawn("der Ordner ist ausgeblendet", "Quelle")
-    }
-
-    /** Wird ein anderer Ordner ausgeblendet, bleibt der gelöschte Punkt gewählt. */
-    @Test
-    fun hidingAnotherFolderLeavesTheDeletedChosenPointAlone() {
-        val bank = point("Bank", dx = 0, folderId = folder("Mosel"))
-        val ahr = folder("Ahr", visible = true)
-        library.selected.select(bank.id)
-        library.deletePoint(PointEdit(bank, isNew = false))
-        actions().onFolderVisible(stored.folders.single { it.id == ahr }, false)
-        library.undo(button!!)
-        assertDrawn("weiter gewählt", "Bank")
     }
 
     @Test

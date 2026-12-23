@@ -83,16 +83,6 @@ class HiddenPointMessageTest {
     @Test fun theButtonShowsThePointOnTheMap() = theButtonShowsThePoint(map = true)
     @Test fun theButtonShowsThePointInTheLibrary() = theButtonShowsThePoint(map = false)
 
-    /** „bleibt nicht auf der Karte“ las sich wie ein Verlust: Der Punkt ist gespeichert und gerade zu sehen, nur nicht auf Dauer. */
-    @Test
-    fun theMessageSaysThatThePointIsOnTheMapForNow() {
-        stage.show(rule, map = true)
-        saveIntoHiddenFolder()
-        rule.onNodeWithText("Punkt gespeichert: Bank. Der Ordner „Mosel“ ist ausgeblendet, darum ist der Punkt nur vorübergehend auf der Karte.").assertIsDisplayed()
-        val others = listOf(context.getString(R.string.parking_saved_hidden, "Parkplatz"), context.getString(R.string.vis_point_folder_hidden))
-        for (text in others) assertTrue(text, "ausgeblendet" in text && "nur vorübergehend auf der Karte" in text && "bleib" !in text)
-    }
-
     /** Drehen, dann tippen: Die Meldung und ihr Knopf bleiben. */
     @Test
     fun theButtonStillWorksAfterTheActivityIsRebuilt() {
@@ -224,61 +214,6 @@ class HiddenPointMessageTest {
         rule.waitForIdle()
         rule.onNodeWithText(hidden).assertDoesNotExist()
         assertEquals(emptyList<String>(), onMap())
-    }
-
-    private val movedText = context.getString(R.string.pointplace_saved_moved, "Bank")
-
-    /** Bank steht im ausgeblendeten Ordner, wird mit Ungespeichertem im Formular verschoben und dann gespeichert. */
-    private fun saveAfterMoving() {
-        val id = runBlocking {
-            lib.insertPoint(PointRules.newPoint(50.3, 6.9, "Bank", 9).copy(folderId = lib.insertFolder(FolderEntity(name = "Mosel", visible = false))))
-        }
-        rule.runOnUiThread {
-            stage.library.openPoint(id)
-            stage.library.mover.start(formChanged = true)
-            stage.library.mover.confirm(GeoPoint(50.4, 7.0))
-            val edit = stage.library.pointEdit!!
-            stage.library.savePoint(edit, PointRules.form(edit.point, "Mosel").copy(note = "neu"))
-        }
-        pass(1_100)
-    }
-    private fun bank() = lib.data.value.points.single()
-
-    /** Verschoben und der Ordner ausgeblendet: Erst steht „Rückgängig“ da, danach „Einblenden“; beide wirken. */
-    private fun movingIntoAHiddenFolderKeepsBothButtons(map: Boolean) {
-        stage.show(rule, map)
-        saveAfterMoving()
-        assertEquals("verschoben und gespeichert", listOf(50.4, "neu"), listOf(bank().lat, bank().note))
-        rule.onNodeWithText(movedText).assertIsDisplayed()
-        rule.onNodeWithText("Rückgängig").assertHeightIsAtLeast(48.dp).performClick()
-        rule.waitForIdle()
-        assertEquals("zurück geht nur die Stelle", listOf(50.3, "neu"), listOf(bank().lat, bank().note))
-        rule.onNodeWithText(context.getString(R.string.pointplace_moved_back, "Bank")).assertIsDisplayed()
-
-        pass(60_000)
-        rule.onNodeWithText(hidden).assertIsDisplayed()
-        assertEquals("nichts blendet sich von selbst ein", emptyList<String>(), onMap())
-        rule.onNodeWithText("Einblenden").performClick()
-        rule.waitForIdle()
-        assertEquals(listOf("Bank"), onMap())
-    }
-
-    @Test fun movingIntoAHiddenFolderKeepsBothButtonsOnTheMap() = movingIntoAHiddenFolderKeepsBothButtons(map = true)
-    @Test fun movingIntoAHiddenFolderKeepsBothButtonsInTheLibrary() = movingIntoAHiddenFolderKeepsBothButtons(map = false)
-
-    /** Wer „Rückgängig“ nicht braucht und schließt, sieht danach „Einblenden“; der Punkt bleibt an der neuen Stelle. */
-    @Test
-    fun closingTheMoveLeadsToTheHiddenFolder() {
-        stage.show(rule, map = true)
-        saveAfterMoving()
-        rule.onNodeWithText("Rückgängig").assertIsDisplayed()
-        rule.onNodeWithText("Schließen").performClick()
-        pass(1_100)
-        rule.onNodeWithText(hidden).assertIsDisplayed()
-        rule.onNodeWithText("Einblenden").performClick()
-        rule.waitForIdle()
-        assertEquals(listOf("Bank"), onMap())
-        assertEquals("bleibt verschoben", 50.4, bank().lat, 0.0)
     }
 
     private fun staysUntilClosed(map: Boolean, search: Boolean = false) {

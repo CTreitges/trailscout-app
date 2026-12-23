@@ -338,11 +338,13 @@ class LibraryController(
         // Foto ersetzt oder entfernt: das alte erst nach dem Speichern löschen.
         edit.savedPhoto?.takeIf { it != point.photo }?.let(::dropPhoto)
         val folder = folderId?.let { lib.folder(it) }
-        val hidden = folder?.takeUnless { it.visible }
-        // Beides hat einen Knopf: „ausgeblendet“ wartet hinter dem Verschieben und steht wieder da, sobald dessen Meldung weg ist (MapMessages).
-        if (hidden != null) announce(HiddenPoint(hidden.id, id, context.getString(R.string.point_saved_hidden, point.name, hidden.name)))
-        if (moved != null) announce(moved)
-        if (hidden == null && moved == null) onMessage(context.getString(R.string.point_saved, point.name))
+        if (folder != null && !folder.visible) {
+            announce(HiddenPoint(folder.id, id, context.getString(R.string.point_saved_hidden, point.name, folder.name)))
+        } else if (moved != null) {
+            announce(moved)
+        } else {
+            onMessage(context.getString(R.string.point_saved, point.name))
+        }
         if (show) showOnMap.goToPoint(id)
     }
 
@@ -580,9 +582,7 @@ class LibraryController(
     private suspend fun hideFolder(folderId: Long) {
         lib.setFolderVisible(folderId, false)
         val chosen = selected.id.value ?: return
-        // Auch gerade gelöscht: Sonst stünde er nach „Rückgängig“ trotz des ausgeblendeten Ordners auf der Karte.
-        val point = undoDelete.point(chosen) ?: lib.point(chosen)
-        if (point?.folderId == folderId) selected.clear()
+        if (lib.point(chosen)?.folderId == folderId) selected.clear()
     }
 
     private companion object {

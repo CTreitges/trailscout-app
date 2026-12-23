@@ -53,6 +53,7 @@ import de.ctreitges.locuscraft.map.MapTapListener
 import de.ctreitges.locuscraft.map.MapZoom
 import de.ctreitges.locuscraft.map.maplibre.MapLibreEngine
 import de.ctreitges.locuscraft.map.mapsforge.MapsforgeEngine
+import de.ctreitges.locuscraft.recording.AliveMarkFile
 import de.ctreitges.locuscraft.recording.LiveFormat
 import de.ctreitges.locuscraft.recording.RecordingHub
 import de.ctreitges.locuscraft.recording.RecordingService
@@ -462,15 +463,14 @@ class MainActivity : ComponentActivity() {
 
     /**
      * „Karten holen“: Downloadseite von OpenAndroMaps im Browser (Seite statt Direkt-Download, OAM
-     * verbietet Direktlinks). Die geladene ZIP kommt über „Karte hinzufügen“ oder „Öffnen mit“ zurück. False = kein Browser da,
-     * die Meldung steht auf der Karte.
+     * verbietet Direktlinks). Die geladene ZIP kommt über „Karte hinzufügen“ oder „Öffnen mit“ zurück.
      */
-    internal fun openMapsPage(): Boolean = try {
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(MapSource.OAM_PAGE)).addCategory(Intent.CATEGORY_BROWSABLE))
-        true
-    } catch (e: ActivityNotFoundException) {
-        messages.say(getString(R.string.maps_get_no_browser))
-        false
+    internal fun openMapsPage() {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(MapSource.OAM_PAGE)).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (e: ActivityNotFoundException) {
+            messages.say(getString(R.string.maps_get_no_browser))
+        }
     }
 
     /** „Teilen …“ auf „Mein Standort“: Android-Auswahl mit dem Text (ohne passende App meldet die Auswahl das selbst). */
@@ -526,7 +526,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 if (!precise) {
-                    dao.applyWithoutForeground(RecordingService.ACTION_RESTORE, System.currentTimeMillis())
+                    val mark = AliveMarkFile.of(this@MainActivity).read()
+                    dao.applyWithoutForeground(RecordingService.ACTION_RESTORE, System.currentTimeMillis(), mark)
                     return@launch
                 }
                 val state = dao.activeTrack()?.state
@@ -538,7 +539,7 @@ class MainActivity : ComponentActivity() {
                 throw e
             } catch (e: Exception) { // ForegroundServiceStartNotAllowedException oder Datenbankfehler
                 Log.w(TAG, "Aufzeichnung nicht fortgesetzt", e)
-                RecordingHub.resumeFailed()
+                RecordingHub.resumeFailed(AliveMarkFile.of(this@MainActivity).read())
             }
         }
     }

@@ -32,7 +32,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.After
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -276,32 +275,6 @@ class AreaQueueTest {
         assertEquals(ROUTING_FILE.size.toLong(), broken.length())
         assertEquals("der Vermerk ist weg", emptySet<String>(), notes.broken())
         assertEquals(StartResult.NothingToDo, queue.start(LoadPlan(listOf("N50E006"), listOf("E5_N50", "E0_N50"), map = null)))
-    }
-
-    /** Gelingt eine Route durch das Gebiet, ist es für die Schlange heil wie für das Blatt: nichts wird unnötig geladen. */
-    @Test
-    fun anAreaThatWorksAgainIsNotLoadedOnceMore() {
-        for (name in listOf("E0_N50", "E5_N50")) File(routing.dir, "$name.rd5").writeText("kaputt")
-        notes.report(notes.stamps(listOf("E0_N50", "E5_N50")))
-        torn += "E5_N50"
-        start(LoadPlan(emptyList(), listOf("E0_N50", "E5_N50"), null))
-        waitForEnd()
-        assertEquals("das zweite ist gescheitert und noch kaputt", setOf("E5_N50"), notes.broken())
-        notes.worked(setOf("E5_N50"))
-        assertEquals(StartResult.NothingToDo, queue.start(LoadPlan(emptyList(), listOf("E0_N50", "E5_N50"), null)))
-        waitForEnd()
-        assertEquals(listOf("E0_N50", "E5_N50"), requests.toList())
-    }
-
-    /** Ein Vermerk über zwei Gebiete: Ist das erste neu geladen, ist das zweite immer noch kaputt. */
-    @Test
-    fun bothBrokenFilesOfOneNoteAreLoadedAgain() {
-        for (name in listOf("E0_N50", "E5_N50")) File(routing.dir, "$name.rd5").writeText("kaputt")
-        notes.report(notes.stamps(listOf("E0_N50", "E5_N50")))
-        start(LoadPlan(emptyList(), listOf("E0_N50", "E5_N50"), null))
-        waitForEnd()
-        assertEquals(listOf("E0_N50", "E5_N50"), requests.toList())
-        assertArrayEquals(ROUTING_FILE, File(routing.dir, "E5_N50.rd5").readBytes())
     }
 
     // --- Android sperrt der App das Netz: Bildschirm aus oder andere App vorn ---

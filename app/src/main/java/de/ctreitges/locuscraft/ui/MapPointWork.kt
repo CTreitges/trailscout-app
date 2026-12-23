@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -26,7 +25,6 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.help.HelpPlace
@@ -239,18 +237,6 @@ internal fun MapCrosshair(modifier: Modifier = Modifier) {
         cross(edge, 7.dp)
         cross(line, 3.dp)
     }
-}
-
-/**
- * Für den Rat neben der Kompassnadel: Er fällt weg, sobald seine gemessene Fläche das [MapCrosshair] in der Mitte von [area] berühren würde.
- * Neben dem Kreuz (Handy quer) darf er stehen. [top] und [edge] sind sein Abstand nach oben und der seiner Zeile zum rechten Rand.
- */
-internal fun Modifier.clearOfCrosshair(area: DpSize, top: Dp, edge: Dp) = layout { measurable, constraints ->
-    val advice = measurable.measure(constraints)
-    val reach = CROSSHAIR_SIZE / 2
-    val right = area.width - edge - (constraints.maxWidth - advice.width).toDp()
-    val covers = top + advice.height.toDp() > area.height / 2 - reach && right > area.width / 2 - reach
-    if (covers) layout(0, 0) {} else layout(advice.width, advice.height) { advice.place(0, 0) }
 }
 
 internal const val CROSSHAIR_TAG = "map_crosshair"

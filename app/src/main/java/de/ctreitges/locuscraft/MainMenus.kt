@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.library.TrackEntity
-import de.ctreitges.locuscraft.map.MapFiles
 import de.ctreitges.locuscraft.map.MapSource
 import de.ctreitges.locuscraft.ui.ChoiceOption
 import de.ctreitges.locuscraft.ui.ChoiceSheet
@@ -17,18 +16,12 @@ import de.ctreitges.locuscraft.ui.MapViewState
 import de.ctreitges.locuscraft.ui.MenuTargets
 import de.ctreitges.locuscraft.ui.RotationSheet
 import de.ctreitges.locuscraft.ui.ToolboxSheet
-import de.ctreitges.locuscraft.ui.area.AreaActions
-import de.ctreitges.locuscraft.ui.area.AreaFinder
-import de.ctreitges.locuscraft.ui.area.AreaMenuSheet
-import de.ctreitges.locuscraft.ui.area.AreaSource
 import de.ctreitges.locuscraft.ui.blockedEntries
 import de.ctreitges.locuscraft.ui.planFromMenu
 import de.ctreitges.locuscraft.ui.run
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** Offenes Blatt über der Karte. */
-internal enum class OpenMenu { TOOLBOX, ROTATION, MAPS, AREA, MODE, SHADE }
+internal enum class OpenMenu { TOOLBOX, ROTATION, MAPS, MODE, SHADE }
 
 /** Menü und die Auswahlblätter der Gruppe „Karte“. */
 @Composable
@@ -64,9 +57,6 @@ internal fun MainActivity.MainMenus(
                 onDismiss = close,
             )
         }
-        OpenMenu.AREA -> AreaMenuSheet(
-            areaFinder(), source = { withContext(Dispatchers.IO) { AreaSource.of(applicationContext, maps, routing, elevation) } }, areaActions(close), close,
-        )
         OpenMenu.ROTATION -> RotationSheet(location, requestLocation, close)
         OpenMenu.MODE -> MapModeSheet(mapViewState(), mapViewActions(close))
         OpenMenu.SHADE -> HillShadeSheet(mapViewState(), mapViewActions(close))
@@ -83,29 +73,6 @@ internal fun MainActivity.MainMenus(
         }
     }
 }
-
-private fun MainActivity.areaFinder() = AreaFinder(
-    hasMap = { camera.shown != null },
-    isReady = { camera.ready },
-    visibleBox = { if (camera.loaded) mapEngine.visibleBox() else null },
-    position = mapEngine::position,
-    setPosition = mapEngine::setPosition,
-    here = location::lastPosition,
-)
-
-internal fun MainActivity.areaActions(close: () -> Unit) = AreaActions(
-    onGetMap = {
-        close()
-        openMapSettings()
-    },
-    onShowMap = { choice -> if (choice == MapFiles.OAM_CHOICE) maps.selectOam() else maps.maps.find { it.file.name == choice }?.let(maps::select) },
-    // Ohne Browser steht die Meldung auf der Karte, also muss das Blatt weg.
-    onBrowser = { if (!openMapsPage()) close() },
-    // Laden mit Rückfragen (Platz, WLAN) und Abbrechen baut P2-AREALOAD; in `feat/final` kommen beide nur gemeinsam.
-    onLoad = {},
-    onLoadAll = {},
-    onCancel = {},
-)
 
 private fun MainActivity.mapViewState() =
     MapViewState(settings, oamActive = maps.active is MapSource.OpenAndroMaps, hasElevate = maps.hasElevate, demAreas = elevation.loaded.size)

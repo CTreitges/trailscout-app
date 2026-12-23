@@ -9,7 +9,7 @@ import de.ctreitges.locuscraft.recording.RecordingStatus
 
 /**
  * Was Karte und große Anzeige von der Aufzeichnung zeigen. Steht der Dienst, obwohl die Datenbank „läuft“ sagt
- * ([RecordingRules.standsSince]), bleibt die Uhr beim letzten Punkt stehen und der Knopf bietet „Fortsetzen“ an.
+ * ([RecordingRules.standsSince]), bleibt die Uhr beim Abbruch stehen und der Knopf bietet „Fortsetzen“ an.
  */
 fun recordingUi(
     track: TrackEntity?,
@@ -21,7 +21,7 @@ fun recordingUi(
     freshFix: Boolean,
 ): RecordingUi {
     if (track == null || (track.state != TrackState.RECORDING && track.state != TrackState.PAUSED)) return RecordingUi.Idle
-    val standsSince = RecordingRules.standsSince(track, status.problem, points.lastOrNull()?.timeMillis, nowMillis)
+    val standsSince = RecordingRules.standsSince(track, status.problem, points.lastOrNull()?.timeMillis, nowMillis, status.mark)
     val paused = track.state == TrackState.PAUSED || standsSince != null
     return RecordingUi.Active(
         values = LiveValues.of(track, points, standsSince ?: nowMillis),
