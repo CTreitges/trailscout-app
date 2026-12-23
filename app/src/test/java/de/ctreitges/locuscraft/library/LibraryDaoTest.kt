@@ -3,12 +3,26 @@ package de.ctreitges.locuscraft.library
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ctreitges.locuscraft.map.MapOverlays
+import de.ctreitges.locuscraft.map.maplibre.MapLibreLayers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,6 +71,65 @@ class LibraryDaoTest {
     private suspend fun point(folderId: Long?, visible: Boolean = true, name: String = "P"): Long =
         lib.insertPoint(PointEntity(name = name, lat = 50.0, lon = 7.0, symbol = "STAR", folderId = folderId, visible = visible, createdAtMillis = 1))
 
+    /** Die Karte liest nur einmal und hört dann zu: Die laufende Beobachtung meldet den neuen Punkt von selbst. */
+    @Test
+    fun theRunningObservationReportsANewPoint() = watchingTheMap { next ->
+        assertEquals("vorher leer", emptyList<Long>(), next { it.isEmpty() })
+        val first = point(null)
+        assertEquals(listOf(first), next { it.isNotEmpty() })
+        val second = point(folder("Eifel"))
+        assertEquals(listOf(first, second), next { it.size == 2 })
+    }
+
+    /** „Einblenden“ an der Meldung: Auch dann erscheint der Punkt ohne Neustart. */
+    @Test
+    fun theRunningObservationReportsAPointWhoseFolderIsShown() = watchingTheMap { next ->
+        val mosel = folder("Mosel", visible = false)
+        val hidden = point(mosel)
+        val loose = point(null)
+        assertEquals("Ordner ausgeblendet", listOf(loose), next { it.isNotEmpty() })
+        lib.setFolderVisible(mosel, true)
+        assertEquals(listOf(hidden, loose), next { it.size == 2 })
+    }
+
+    /** Ein Punkt, der nur zu sehen ist, weil er gewählt ist: Room meldet auch seine Änderung, obwohl die sichtbaren Punkte gleich bleiben. */
+    @Test
+    fun theMapFollowsAChosenPointOfAHiddenFolder() = runBlocking {
+        val bank = point(folder("Mosel", visible = false), name = "Bank")
+        val layers = MapLibreLayers(context, iconSizePx = 120, plannerHitPx = 72f)
+        suspend fun drawn(what: String, matches: (String) -> Boolean) {
+            withTimeoutOrNull(10_000) { while (!matches(layers.points.shownOnTop)) delay(20) } ?: fail("$what, gezeichnet: ${layers.points.shownOnTop}")
+        }
+        val map = CoroutineScope(Job() + Dispatchers.Default)
+        try {
+            MapOverlays(layers).sync(map, lib, MutableStateFlow(bank))
+            drawn("gewählt") { "Bank" in it }
+            lib.updatePoint(lib.point(bank)!!.copy(name = "Neue Bank"))
+            drawn("geändert") { "Neue Bank" in it }
+            lib.deletePoint(bank)
+            drawn("gelöscht") { "Bank" !in it }
+        } finally {
+            map.cancel()
+        }
+    }
+
+    /** Sammelt [LibraryDao.observeMapPoints] einmal und dauerhaft; `next` wartet auf die nächste passende Meldung. */
+    private fun watchingTheMap(block: suspend (next: suspend ((List<Long>) -> Boolean) -> List<Long>) -> Unit) = runBlocking {
+        val seen = Channel<List<Long>>(Channel.UNLIMITED)
+        val watching = launch(Dispatchers.Default) { lib.observeMapPoints().collect { seen.send(it.map(PointEntity::id)) } }
+        try {
+            block { matches ->
+                withTimeout(10_000) {
+                    var ids = seen.receive()
+                    while (!matches(ids)) ids = seen.receive()
+                    ids
+                }
+            }
+        } finally {
+            watching.cancel()
+        }
+    }
+
     @Test
     fun mapShowsOnlyVisibleItemsInVisibleFolders() = runTest {
         val shown = folder("Eifel")
@@ -81,6 +154,24 @@ class LibraryDaoTest {
         lib.setFolderVisible(hidden, true)
         assertEquals(3, lib.observeMapPoints().first().size)
         assertEquals(4, lib.observeMapTrackIds().first().size)
+    }
+
+    /** „Einblenden“ am Punkt: er und sein Ordner, sonst nichts. */
+    @Test
+    fun showPointShowsOnlyThePointAndItsFolder() = runTest {
+        val mosel = folder("Mosel", visible = false)
+        val ahr = folder("Ahr", visible = false)
+        val bank = point(mosel, visible = false)
+        val hut = point(mosel)
+        point(mosel, visible = false)
+        point(ahr)
+        val loose = point(null, visible = false)
+
+        lib.showPoint(bank)
+        assertEquals(listOf(bank, hut), lib.observeMapPoints().first().map { it.id })
+        assertEquals(false, lib.folder(ahr)!!.visible)
+        lib.showPoint(loose)
+        assertEquals(listOf(bank, hut, loose), lib.observeMapPoints().first().map { it.id })
     }
 
     @Test

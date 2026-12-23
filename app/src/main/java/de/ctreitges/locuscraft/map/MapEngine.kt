@@ -52,8 +52,11 @@ interface MapEngine {
     /** Zu einer Stelle gleiten. */
     fun easeTo(point: GeoPoint, zoom: Double, durationMs: Int)
 
-    /** So gleiten, dass alle [points] (mindestens zwei verschiedene) mit [paddingPx] Rand im Bild sind. */
-    fun easeToAll(points: List<GeoPoint>, paddingPx: Int, durationMs: Int)
+    /**
+     * So gleiten, dass alle [points] (mindestens zwei verschiedene) in [area] liegen, höchstens bis Zoom [closest]; die
+     * Drehung bleibt. [area] wird erst gefragt, wenn es losgeht: Vorher hat die Ansicht womöglich noch keine Größe.
+     */
+    fun easeToAll(points: List<GeoPoint>, area: () -> MapArea, closest: Double, durationMs: Int)
 
     /** Um [steps] Stufen hinein- (+) oder herauszoomen (−), um die Bildmitte; „Folgen“ und die Drehung bleiben. */
     fun zoomBy(steps: Int)
@@ -109,8 +112,8 @@ interface MapLayers {
     /** Geführte Linie der Navigation; null = keine. */
     fun showGuidedLine(line: List<GeoPoint>?)
 
-    /** Eigene Punkte mit Symbol und Name. */
-    fun showPoints(points: List<PointEntity>)
+    /** Eigene Punkte mit Symbol und Name. [selected] = der gewählte Punkt, nicht in [points]: liegt obenauf, und ein Tipp auf sein Symbol trifft ihn. */
+    fun showPoints(points: List<PointEntity>, selected: PointEntity?)
 
     /** Routenplaner: berechnete Linie [route], Luftlinien [offRoad] abseits von Wegen und Planerpunkte ([plan] null = keine). */
     fun showPlan(route: List<GeoPoint>, offRoad: List<OffRoad>, plan: RoutePlan?)

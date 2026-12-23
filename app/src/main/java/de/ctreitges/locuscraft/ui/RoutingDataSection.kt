@@ -35,7 +35,7 @@ import de.ctreitges.locuscraft.routing.files.TileEntry
 import de.ctreitges.locuscraft.ui.theme.TsDimens
 import de.ctreitges.locuscraft.ui.theme.tsButtonColors
 
-/** Was der Abschnitt „Routing-Daten“ anzeigt. */
+/** Was der Abschnitt „Offline-Routen“ anzeigt. */
 data class RoutingDataState(
     val entries: List<TileEntry>,
     val progress: DownloadProgress?,
@@ -50,7 +50,7 @@ data class RoutingDataActions(
 )
 
 /**
- * Abschnitt „Routing-Daten“ der Einstellungen: je Gebiet eine große Zeile (Gebiet in Worten, Kachelname, Größe oder
+ * Abschnitt „Offline-Routen“ der Einstellungen: je Gebiet eine große Zeile (Gebiet in Worten, Größe oder
  * „nicht geladen“) mit genau einem Knopf — Laden, während des Ladens Fortschritt und Abbrechen, geladen Löschen.
  * Die letzte Rückmeldung steht über der Liste und wird vorgelesen.
  */
@@ -96,8 +96,8 @@ private fun TileRow(
     ) {
         Column(modifier = Modifier.padding(TsDimens.cardPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(areaText(entry.area), style = MaterialTheme.typography.titleLarge)
-            val status = entry.sizeBytes?.let { stringResource(R.string.routing_tile_loaded, entry.name, MapFormat.size(it)) }
-                ?: stringResource(R.string.routing_tile_missing, entry.name)
+            val status = entry.sizeBytes?.let { stringResource(R.string.routing_tile_loaded, MapFormat.size(it)) }
+                ?: stringResource(R.string.routing_tile_missing)
             Text(status, style = MaterialTheme.typography.bodyLarge)
             if (progress != null) {
                 DownloadProgressRow(progress, onCancel = actions.onCancel)

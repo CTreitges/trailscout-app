@@ -23,13 +23,15 @@ data class WeatherSpot(val place: ApproxPlace, val source: SpotSource) {
          * `null`: weder Standort noch Karte.
          */
         fun of(location: ApproxPlace?, ageMs: Long?, approximate: Boolean, mapCenter: ApproxPlace?): WeatherSpot? {
-            val maxAge = if (approximate) MAX_AGE_APPROXIMATE_MS else MAX_AGE_MS
             return when {
-                location != null && ageMs != null && ageMs in 0..maxAge -> WeatherSpot(location, SpotSource.LOCATION)
-                location != null -> WeatherSpot(location, SpotSource.OLD_LOCATION)
+                location != null -> WeatherSpot(location, if (isOld(ageMs, approximate)) SpotSource.OLD_LOCATION else SpotSource.LOCATION)
                 mapCenter != null -> WeatherSpot(mapCenter, SpotSource.MAP)
                 else -> null
             }
         }
+
+        /** Dieselbe Altersregel für „In der Nähe“ und den Start einer Route ([StartHint]). */
+        fun isOld(ageMs: Long?, approximate: Boolean): Boolean =
+            ageMs == null || ageMs !in 0..(if (approximate) MAX_AGE_APPROXIMATE_MS else MAX_AGE_MS)
     }
 }

@@ -10,6 +10,16 @@ import org.junit.Test
 /** Bedrohungsmodell R5: nur Kachelnamen nach Muster, nie Pfade aus Meldungen. */
 class TileNameTest {
     @Test
+    fun nearTilesReachSevenKilometresOverTheBorder() {
+        fun near(vararg points: GeoPoint) = TileName.tilesNear(points.toList())
+        assertEquals("zuerst die der Luftlinie", listOf("E5_N50", "E5_N45"), near(GeoPoint(50.06, 6.95), GeoPoint(50.3, 6.95)))
+        assertEquals(listOf("E5_N50"), near(GeoPoint(50.08, 6.95), GeoPoint(50.3, 6.95)))
+        assertEquals("Ostgrenze", listOf("E5_N50", "E10_N50"), near(GeoPoint(50.3, 9.94)))
+        assertEquals("Ecke", setOf("E5_N50", "E5_N45", "E10_N50", "E10_N45"), near(GeoPoint(50.06, 9.94)).toSet())
+        assertEquals("Ende der Welt", listOf("E175_N85"), near(GeoPoint(90.0, 180.0)))
+    }
+
+    @Test
     fun validNames() {
         listOf("E5_N50", "E5_N45", "W10_S35", "E175_N85").forEach { assertTrue(it, TileName.isValid(it)) }
     }
@@ -27,6 +37,16 @@ class TileNameTest {
         assertNull(TileName.fromMissingMessage("datafile ../../etc/passwd.rd5 not found"))
         assertNull(TileName.fromMissingMessage("no track found"))
         assertNull(TileName.fromMissingMessage(null))
+    }
+
+    @Test
+    fun nameFromMessageAboutABrokenTile() {
+        assertEquals("E5_N45", TileName.fromBrokenMessage("lookup version mismatch (old rd5?) lookups.dat=11 E5_N45.rd5=10"))
+        assertEquals("W5_N50", TileName.fromBrokenMessage("error reading datafile W5_N50.rd5: java.lang.Exception"))
+        assertNull("kein Gebiet nach 5°-Raster", TileName.fromBrokenMessage("lookups.dat=11 E7_N51.rd5=10"))
+        assertNull(TileName.fromBrokenMessage("lookups.dat=11 ../../geheim.rd5=10"))
+        assertNull("nur ein Teil eines anderen Namens", TileName.fromBrokenMessage("lookups.dat=11 WE5_N45.rd5=10"))
+        assertNull(TileName.fromBrokenMessage("file of size 32924 too short, should be 65848"))
     }
 
     // Kachelwahl aus Punkten (B1): Südwest-Ecke auf 5° abgerundet wie BRouter NodesCache.fileForSegment

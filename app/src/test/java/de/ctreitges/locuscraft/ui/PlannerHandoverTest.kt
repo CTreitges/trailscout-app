@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ctreitges.locuscraft.guide.NavigationReplace
+import de.ctreitges.locuscraft.guide.WaitingTarget
 import de.ctreitges.locuscraft.navigation.GuidanceRules
 import de.ctreitges.locuscraft.navigation.GuidanceTarget
 import de.ctreitges.locuscraft.routing.RoutingProfile
@@ -73,6 +74,32 @@ class PlannerHandoverTest {
         assertEquals(route, after.plan.points)
     }
 
+    /** Abnahme F17: Nach dem Drehen war „Geplante Route verwerfen?“ weg. */
+    @Test
+    fun closeQuestionSurvivesRotatingUntilItIsAnswered() {
+        val asked = rotated(planner().apply { load(route, RoutingProfile.HIKING); requestClose() })
+        assertTrue("die Rückfrage steht noch da", asked.confirmClose)
+        assertEquals(route, asked.plan.points)
+        asked.keepPlan()
+        val kept = rotated(asked)
+        assertFalse("„Weiter planen“ ist beantwortet", kept.confirmClose)
+        assertEquals(route, kept.plan.points)
+        val discarded = rotated(planner().apply { load(route, RoutingProfile.HIKING); requestClose() }).apply { close() }
+        assertFalse(rotated(discarded).active)
+    }
+
+    /** Was nach dem Beenden kommen sollte (Messen, Rundtour), übersteht das Drehen nicht: Dann fragt der Planer beim nächsten Antippen neu. */
+    @Test
+    fun closeQuestionOnTheWayElsewhereIsAskedAgainAfterRotating() {
+        val after = rotated(planner().apply { load(route, RoutingProfile.HIKING); requestClose { } })
+        assertFalse(after.confirmClose)
+        var measuring = false
+        after.requestClose { measuring = true }
+        assertTrue(after.confirmClose)
+        after.close()
+        assertTrue(measuring)
+    }
+
     @Test
     fun emptyPlannerDoesNotComeBackAfterTheNavigation() {
         val planner = planner().apply { open(); suspendForNavigation(); resumeAfterNavigation() }
@@ -120,6 +147,20 @@ class PlannerHandoverTest {
         assertEquals(RoutingProfile.BIKE, planner.plan.profile)
         planner.undo()
         assertEquals(route, planner.plan.points)
+    }
+
+    /** Nach dem Drehen baut die App alles neu; das ViewModel mit der Frage bleibt. */
+    @Test
+    fun questionToReplaceTheNavigationSurvivesRotation() {
+        val track = GuidanceTarget.FollowTrack("Ahrsteig", listOf(start, end), GuidanceRules.FOOT)
+        val kept = WaitingTarget()
+        val begun = mutableListOf<GuidanceTarget>()
+        NavigationReplace({ true }, kept.question) { error("die alte Activity ist weg") }.start(track)
+        val rotated = NavigationReplace({ true }, kept.question) { begun += it }
+        assertEquals(track, rotated.asking)
+        rotated.confirm()
+        assertEquals(listOf<GuidanceTarget>(track), begun)
+        assertNull(rotated.asking)
     }
 
     @Test

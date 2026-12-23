@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.offline.NearbyAccess
 import de.ctreitges.locuscraft.offline.NearbyCoverage
 import de.ctreitges.locuscraft.offline.NearbyKind
@@ -56,7 +57,7 @@ import de.ctreitges.locuscraft.ui.components.TsSecondaryButton
 import de.ctreitges.locuscraft.ui.components.TsTopBar
 import de.ctreitges.locuscraft.ui.theme.TsDimens
 
-/** Die acht Kacheln, in dieser Reihenfolge. Rettungspunkt und Defibrillator gehören zur Notfall-Seite. */
+/** Die acht Kacheln, in dieser Reihenfolge. */
 enum class NearbyTile(val kind: NearbyKind, @param:DrawableRes val icon: Int, @param:StringRes val label: Int) {
     FOOD(NearbyKind.FOOD, R.drawable.ic_restaurant, R.string.find_kind_food),
     WATER(NearbyKind.WATER, R.drawable.ic_water_drop, R.string.find_kind_water),
@@ -110,7 +111,7 @@ fun NearbyScreen(
 ) {
     val kind = nearby.kind
     Column(modifier.fillMaxSize()) {
-        TsTopBar(stringResource(kind?.label() ?: R.string.find_nearby), onBack = nearby::back)
+        TsTopBar(stringResource(kind?.label() ?: R.string.find_nearby), onBack = nearby::back, help = HelpPlace.NEARBY)
         if (kind == null) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = TsDimens.screenPadding, vertical = 12.dp),

@@ -18,11 +18,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.planner.PlanFormat
 import de.ctreitges.locuscraft.planner.RoundDirection
 import de.ctreitges.locuscraft.routing.RoutingProfile
 import de.ctreitges.locuscraft.routing.TileName
 import de.ctreitges.locuscraft.routing.files.DownloadProgress
+import de.ctreitges.locuscraft.ui.components.TsHelpButton
 import de.ctreitges.locuscraft.ui.components.TsSecondaryButton
 
 /** Was die Rundtour-Leiste gerade zeigt; [progress] und [downloadMessage] kommen vom Laden der Routing-Daten. */
@@ -166,6 +168,7 @@ private fun RoundDetails(view: RoundView, actions: RoundActions) {
     if (view.startOnMap) {
         TsSecondaryButton(stringResource(R.string.planner_use_location), actions.onStartHere, Modifier.fillMaxWidth(), R.drawable.ic_my_location)
     }
+    TsHelpButton(HelpPlace.ROUND_TRIP, Modifier.fillMaxWidth())
 }
 
 @OptIn(ExperimentalLayoutApi::class)

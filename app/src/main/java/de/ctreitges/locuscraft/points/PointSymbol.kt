@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.library.FolderEntity
 import de.ctreitges.locuscraft.library.PointEntity
+import de.ctreitges.locuscraft.track.Measure
 
 /**
  * Eigene, einfache Symbolauswahl für Punkte: Material Symbols Rounded (res/drawable/ic_*.xml, Apache 2.0), dieselben
@@ -48,9 +49,20 @@ object PointRules {
     )
 
     /**
+     * Der Punkt, dessen Ordner ein neuer übernimmt: der zuletzt angelegte eigene. Was „Hier parke ich“ anlegt, zählt nicht,
+     * erkannt am Zeichen (auch nach dem Umbenennen des Ordners) oder am Ordner [parkingFolder]. Wer alte Parkplätze samt
+     * Ordner löscht, verlöre sonst eigene Punkte mit.
+     */
+    fun lastOwnPoint(points: List<PointEntity>, folders: List<FolderEntity>, parkingFolder: String): PointEntity? {
+        val parking = folders.filter { it.name.equals(parkingFolder, ignoreCase = true) }.map { it.id }
+        return points.filter { it.symbol != PointSymbol.PARKING.name && it.folderId !in parking }.maxByOrNull { it.id }
+    }
+
+    /**
      * Ordner-Vorbelegung im Punkt-Bildschirm: beim Bearbeiten der eigene Ordner; bei einem neuen Punkt der Ordner des
-     * zuletzt angelegten Punkts (auch „ohne Ordner“ = leer), außer er ist ausgeblendet; gibt es noch keinen Punkt
-     * oder ist der Ordner ausgeblendet, [fallback] („Meine Punkte“).
+     * zuletzt angelegten eigenen Punkts ([lastOwnPoint]; auch „ohne Ordner“ = leer), außer er ist ausgeblendet; gibt es noch keinen Punkt
+     * oder ist der Ordner ausgeblendet, [fallback] („Meine Punkte“). Ist auch der ausgeblendet: leer, denn Punkte ohne
+     * Ordner sind immer auf der Karte. Ein neuer Punkt landet so nie ungefragt unsichtbar.
      */
     fun defaultFolder(
         point: PointEntity,
@@ -59,20 +71,21 @@ object PointRules {
         folders: List<FolderEntity>,
         fallback: String,
     ): String {
+        // Groß und klein wie beim Speichern (LibraryDao.folderId).
+        val usual = if (folders.any { it.name.equals(fallback, ignoreCase = true) && !it.visible }) "" else fallback
         val folderId = when {
             !isNew -> point.folderId
-            lastPoint == null -> return fallback
+            lastPoint == null -> return usual
             else -> lastPoint.folderId
         }
         if (folderId == null) return ""
         // Ordnerliste evtl. noch nicht geladen: kurz die Vorgabe, der Bildschirm zieht nach (rememberSaveable-Schlüssel).
-        val folder = folders.firstOrNull { it.id == folderId } ?: return fallback
-        // Ein neuer Punkt soll sichtbar landen: ausgeblendeten Ordner des letzten Punkts nicht vorbelegen.
-        return if (isNew && !folder.visible) fallback else folder.name
+        val folder = folders.firstOrNull { it.id == folderId } ?: return usual
+        return if (isNew && !folder.visible) usual else folder.name
     }
 
     fun newPoint(lat: Double, lon: Double, name: String, nowMillis: Long) = PointEntity(
-        name = name,
+        name = Measure.plain(name),
         lat = lat,
         lon = lon,
         symbol = PointSymbol.PIN.name,

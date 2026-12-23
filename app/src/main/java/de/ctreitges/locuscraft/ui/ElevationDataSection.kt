@@ -58,6 +58,8 @@ data class ElevationDataActions(
 internal fun LazyListScope.elevationDataSection(
     state: ElevationDataState,
     shade: Boolean,
+    /** Nur OpenAndroMaps kennt Bergschatten: Sonst ist der Schalter gesperrt und der Grund steht darüber. */
+    canShade: Boolean,
     onShade: (Boolean) -> Unit,
     actions: ElevationDataActions,
     onAskDelete: (String) -> Unit,
@@ -77,7 +79,17 @@ internal fun LazyListScope.elevationDataSection(
             }
         }
     }
-    item(key = "elevation-shade") { SwitchRow(R.string.view_shade, R.string.view_shade_hint, shade, onChange = onShade) }
+    item(key = "elevation-shade") {
+        if (!canShade) {
+            Text(
+                stringResource(R.string.view_needs_oam),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = TsDimens.screenPadding),
+            )
+        }
+        SwitchRow(R.string.view_shade, R.string.view_shade_hint, shade, enabled = canShade, onChange = onShade)
+    }
     items(state.rows, key = { "elevation-$it" }) { name ->
         AreaRow(name, state, actions, onAskDelete = { onAskDelete(name) })
     }

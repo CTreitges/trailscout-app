@@ -17,7 +17,7 @@ der Download der Höhendaten (Paket `elevation`).
 | R6 | Endlose Rechnung | Zeitlimit 30 s, Rechnung im Hintergrund | `BRouterEngineTest.timeoutIsReported` |
 | R7 | Download über unsicheren Kanal | Feste HTTPS-Adresse, keine Umleitung | `TileDownloaderTest.officialUrlIsFixedHttpsAddress`, `.redirectIsNotFollowed` |
 | R8 | Zu großer oder halber Download | Temp-Datei, `Content-Length` Pflicht, Obergrenze, Platzprüfung | `TileDownloaderTest` (R8-Fälle) |
-| R9 | Standort verlässt das Gerät ungewollt | Nur per Knopf: „Teilen …“ auf „Mein Standort“ und „Standort per SMS teilen“ auf der Notfall-Seite; gesendet wird erst in der anderen App. Suche: siehe unten | `CoordinateFormatTest`, `RoutingPurityTest`, `NavigationPurityTest`, `NetworkBoundaryTest` |
+| R9 | Standort verlässt das Gerät ungewollt | Nur per Knopf: „Teilen …“ auf „Mein Standort“; gesendet wird erst in der anderen App. Suche: siehe unten | `CoordinateFormatTest`, `RoutingPurityTest`, `NavigationPurityTest`, `NetworkBoundaryTest` |
 | R10 | Unbenutzter Server-Teil im JAR öffnet einen Port | Nur `RoutingEngine`, nie `RouteServer` | `RoutingPurityTest` |
 
 ## R11–R17: Ortssuche über Photon (M2b)
@@ -49,7 +49,7 @@ photon.komoot.io, nicht dein Standort“).
 | R14 | Suchtext als Angriff auf die Anfrage (Parameter anhängen) | Text wird mit `URLEncoder` (UTF-8) kodiert, auf 200 Zeichen gekürzt; `&`, `=`, `#` bleiben Text | `PhotonClientTest.textCannotAddParameters`, `.longTextIsCutTo200Characters` |
 | R15 | Persönliche Daten im Kopf der Anfrage | Eigene Köpfe nur `User-Agent` und `Accept`; keine Cookies (die App setzt keinen `CookieHandler`), kein Cache | `PhotonClientTest.requestCarriesOnlyTheSearchText` (Köpfe auf der JVM), `NetworkBoundaryTest.noCookieStoreOrResponseCacheIsInstalled` |
 | R16 | Überlastung des öffentlichen Dienstes (Sperre) | Internet-Suche nur auf den Knopf „Im Internet suchen“, der erst nach der Suche auf der Karte erscheint und nur für genau diesen Text gilt (neuer Text beendet die alte Suche und fängt mit der Karte an), ab 3 Zeichen (ohne Leerzeichen), nie mit Enter oder beim Tippen; gleiche Suche nicht doppelt hintereinander | `FindScreenTest` (`searchAsksTheMapFirstAndSendsNothing`, `newTextStartsAgainWithTheMap`), `SearchUiTest` (`enterKeyAsksOnlyTheMap`, `tooShortTextShowsHintAndSendsNothing`, `sameSearchTwiceSendsOnlyOnce`), `PhotonClientTest.tooShortTextSendsNothing` |
-| R17 | Kein Netz oder Dienst weg → Absturz, Hänger oder falsche Meldung | Fehler sind Werte (`NoConnection`, `Timeout`, `ServerError`, `BadResponse`) mit klarer Meldung; Karte, Ortssuche auf der Karte, „In der Nähe“, Koordinaten und Routing bleiben offline nutzbar. Meldung und Treffer gehören immer zum Text im Feld. Sieht der Text nach einer Position aus, nennt die App das als Grund statt aufs Internet zu verweisen. „Keine Internetverbindung“ (Suche) bzw. „Keine Verbindung zum Internet“ (Routing-Daten) nur, wenn das Gerät beim Fehler kein geprüftes Netz hat (`NetworkState`: aktives Netz mit `NET_CAPABILITY_INTERNET` und `NET_CAPABILITY_VALIDATED`, bei jedem Fehler frisch gelesen; Berechtigung `ACCESS_NETWORK_STATE`, nur lesend, nichts verlässt dadurch das Gerät; eine Ausnahme beim Abfragen gilt als „kein Netz“). Mit Netz: Zeitüberschreitung → „Der Suchdienst antwortet gerade sehr langsam“, andere Fehler → Dienst bzw. Server „antwortet gerade nicht“ | `FindScreenTest` (`aLateResultDoesNotAppearUnderNewText`, `anUnreadablePositionSaysWhyItIsNotSearchedOnline`), `PhotonClientTest.noServerMeansNoConnection`, `.serverErrorIsReported`, `SearchUiTest` (`withoutNetworkTheMessageIsClear`, `withoutNetworkEveryNetworkErrorSaysNoInternet`, `slowServiceWithWorkingNetworkIsNotNoInternet`, `unreachableServiceWithWorkingNetworkIsNotNoInternet`, `networkStateIsReadAtEachFailure`, `serverErrorsAndBrokenAnswersSayTheServiceIsNotAnswering`), `NetworkStateTest`, `RoutingDataTest` (`unreachableServerWithWorkingNetworkIsNotNoInternet`, `withoutNetworkItSaysNoInternet`, `byDefaultTheDevicesNetworkStateDecides`) |
+| R17 | Kein Netz oder Dienst weg → Absturz, Hänger oder falsche Meldung | Fehler sind Werte (`NoConnection`, `Timeout`, `ServerError`, `BadResponse`) mit klarer Meldung; Karte, Ortssuche auf der Karte, „In der Nähe“, Koordinaten und Routing bleiben offline nutzbar. Meldung und Treffer gehören immer zum Text im Feld. Sieht der Text nach einer Position aus, nennt die App das als Grund statt aufs Internet zu verweisen. „Keine Internetverbindung“ (Suche und Offline-Routen) nur, wenn das Gerät beim Fehler kein geprüftes Netz hat (`NetworkState`: aktives Netz mit `NET_CAPABILITY_INTERNET` und `NET_CAPABILITY_VALIDATED`, bei jedem Fehler frisch gelesen; Berechtigung `ACCESS_NETWORK_STATE`, nur lesend, nichts verlässt dadurch das Gerät; eine Ausnahme beim Abfragen gilt als „kein Netz“). Mit Netz: Zeitüberschreitung → „Der Suchdienst antwortet gerade sehr langsam“, andere Fehler → Dienst bzw. Server „antwortet gerade nicht“ | `FindScreenTest` (`aLateResultDoesNotAppearUnderNewText`, `anUnreadablePositionSaysWhyItIsNotSearchedOnline`), `PhotonClientTest.noServerMeansNoConnection`, `.serverErrorIsReported`, `SearchUiTest` (`withoutNetworkTheMessageIsClear`, `withoutNetworkEveryNetworkErrorSaysNoInternet`, `slowServiceWithWorkingNetworkIsNotNoInternet`, `unreachableServiceWithWorkingNetworkIsNotNoInternet`, `networkStateIsReadAtEachFailure`, `serverErrorsAndBrokenAnswersSayTheServiceIsNotAnswering`), `NetworkStateTest`, `RoutingDataTest` (`unreachableServerWithWorkingNetworkIsNotNoInternet`, `withoutNetworkItSaysNoInternet`, `byDefaultTheDevicesNetworkStateDecides`) |
 
 Grenzen der Tests: Die Kopf-Prüfung läuft auf der JVM; der HTTP-Stack auf Android setzt eigene Standardköpfe (oben
 genannt). Die Netz-Grenze prüft den eigenen Quelltext; Bibliotheken mit eigenem Netzzugriff (z. B. MapLibre, das
@@ -68,12 +68,14 @@ Beispiel noch hinaus: MGRS mit Bindestrichen („32U-LB-54321-78901“) oder ohn
 Hochwert in Dreiergruppen mit Wort dazwischen, „50, 3467 6, 95“ (zweite Zahl grob), „50, 3467 Nürburg 6, 9534“, „Lat. 50 Lon. 7“ und ein Waze-Link ohne `https://`. Keine bekannte App teilt eine Position so;
 solche Texte entstehen nur beim Abtippen oder Kürzen.
 
-## S1–S10: Sicherung einspielen (TF-RESTORE)
+## S1–S11: Sicherung einspielen (TF-RESTORE) und verschicken (P2-BACKUPSEND)
 
 Wer liefert die Daten: der Nutzer wählt eine ZIP-Datei über die Dateiauswahl des Systems. Sie kann aus einem anderen
 Handy, einer Cloud oder einer Nachricht stammen und gilt deshalb als fremd, auch wenn sie wie eine eigene Sicherung
 heißt. Die Prüfsummen in `SHA256SUMS` erkennen nur Beschädigung; wer die Datei absichtlich ändert, kann sie neu
-berechnen. Was das Gerät verlässt: nichts, das Einspielen arbeitet ohne Netz und ohne neue Berechtigung.
+berechnen. Was das Gerät verlässt: beim Einspielen nichts, es arbeitet ohne Netz und ohne neue Berechtigung. „Sicherung
+verschicken“ (S11) gibt die eben angelegte Datei an die App, die der Nutzer im Teilen-Blatt von Android wählt; TrailScout
+selbst geht dabei nicht ins Netz (`NetworkBoundaryTest` unverändert).
 
 | ID | Bedrohung | Abwehr | Test |
 |---|---|---|---|
@@ -87,10 +89,12 @@ berechnen. Was das Gerät verlässt: nichts, das Einspielen arbeitet ohne Netz u
 | S8 | Unsinnige Werte (Lage außerhalb der Erde, Zeit jenseits des Jahres 9999, sehr lange Texte) lassen Karte oder Listen abstürzen | Tracks und Punkte mit solcher Lage oder Zeit werden ausgelassen und gezählt (`unreadable`), einzelne Trackpunkte ohne Zählung. Alle Texte zusammen dürfen höchstens 32 MB haben, gemessen in SQLite, bevor Room sie in den Speicher der App lädt; darüber wird die Datei abgelehnt (`TOO_LARGE`). Einzelne Texte werden danach auf 10 000 Zeichen gekürzt | `RestorePlanTest.nonsenseValuesAreLeftOutAndCounted`, `RestoreRulesTest.textLimitCountsAllTables`, `BackupRestoreTest.hugeTextsAreRejected` |
 | S9 | Fotoname aus der Datenbank steuert einen Dateipfad | Nur Namen nach dem Muster `pt-<32 Hex>.jpg` aus der ZIP, Zielname immer neu vergeben, nie überschrieben; nur Dateien mit JPEG-Kopf | `BackupRestoreTest.photosComeBackOnlyForNewPoints` |
 | S10 | Laufende Aufzeichnung der Sicherung erscheint als zweite Aufzeichnung | Nur gespeicherte Tracks werden gelesen, ausgelassene gezählt (`unsaved`) | `RestorePlanTest.runningRecordingIsLeftOutAndCounted`, `BackupRestoreTest.roundTripIntoEmptyDatabase` |
+| S11 | Die Sicherung mit allen Touren, Punkten und Fotos geht an die falsche App oder Person | Nur auf Tipp, direkt darüber der Satz zum Inhalt. Das Ziel wählt immer der Nutzer: Das Teilen-Blatt erscheint auch, wenn nur eine App ZIP-Dateien annimmt. TrailScout selbst steht nicht zur Wahl. Nur lesende Freigabe für diese eine Datei, nicht für den Ordner; keine Kopie. Vor dem Teilen wird geprüft, ob die Datei noch da und so groß wie beim Anlegen ist, sonst sagt eine Meldung, dass sie fehlt. TrailScout selbst schickt nichts | `BackupSendTest` |
 
 Grenzen: Ein Foto in der Sicherung wird nicht neu kodiert; der Bild-Decoder von Android sieht es wie ein Bild aus der
 Galerie. Wer nach der Sicherung einen Track oder Punkt umbenennt oder verschiebt, bekommt den alten Stand beim
-Einspielen zusätzlich zurück (ergänzen, nie ersetzen).
+Einspielen zusätzlich zurück (ergänzen, nie ersetzen). Die verschickte Datei ist nicht verschlüsselt: Wer sie bekommt, liest
+alles darin. Die Ziel-App sieht mit der Adresse der Datei auch den Namen des Ordners, in dem sie liegt.
 
 ## K1–K6: Karten übernehmen und löschen, Einspielen bedienen (TF-SETTINGS)
 
@@ -120,7 +124,7 @@ App und wird nicht geteilt (OSM-Daten ODbL, Karte CC BY-NC-ND 4.0).
 zerstört oder zu groß, Stelle außerhalb der Karte, nur leere Grundfläche), meldet `NearbyResult.coverage` `PARTIAL`, ohne
 jede Kartendaten und Ziele `NONE`. „Nichts in der Nähe“ gilt nur bei `COMPLETE`. Als Daten zählt eine Kachel ab 20 Objekten,
 am Kartenrand anteilig. Gelesen werden höchstens 15 km Umkreis, die nächsten Kacheln zuerst; ab `MAX_PLACES` Zielen je Karte
-folgt keine weitere Kachel, das Ergebnis ist dann `PARTIAL`. Rettungspunkt, Defibrillator und Arzt/Apotheke erscheinen auch
+folgt keine weitere Kachel, das Ergebnis ist dann `PARTIAL`. Arzt, Apotheke und Krankenhaus erscheinen auch
 bei gesperrtem Zugang, der Zugang steht in `NearbyPlace.access`.
 
 | ID | Bedrohung | Abwehr | Test |
@@ -130,7 +134,7 @@ bei gesperrtem Zugang, der Zugang steht in `NearbyPlace.access`.
 | R32 | Kaputte, halbe oder veraltete Indexdatei | Schreiben über Zwischendatei und Umbenennen; Kennung aus Name, Größe und Stand der Karte; Kopf, Anzahl und Prüfsumme geprüft, sonst neu aufbauen | `PlaceIndexTest.damagedIndexIsBuiltAgain`, `.changedMapIsReadAgain` |
 | R33 | Ortsname mit Steuer- oder Richtungszeichen täuscht in der Liste | Steuer- und Format-Zeichen entfernt, auf 80 Zeichen gekürzt, Koordinaten nur im gültigen Bereich | `PlaceIndexTest.namesAreCleanedAndImpossiblePositionsDropped` |
 | R34 | Dateiname der Karte steuert den Pfad des Index | Name der Indexdatei ist eine Prüfsumme, nie der Kartenname | `PlaceIndexTest.indexFileNameDoesNotContainTheMapName` |
-| R35 | Suchtext oder Standort geht nebenbei ins Netz | Paket `offline` ohne Netz-Klassen, von Mapsforge nur der Datei-Leser | `NetworkBoundaryTest.onlySearchAndTileDownloadUseTheNetwork`, `MapEnginePurityTest.offlinePackageUsesOnlyTheMapsforgeFileReader` |
+| R35 | Suchtext oder Standort geht nebenbei ins Netz | Paket `offline` ohne Netz-Klassen, von Mapsforge nur der Datei-Leser | `NetworkBoundaryTest.onlyKnownFilesUseTheNetwork`, `MapEnginePurityTest.offlinePackageUsesOnlyTheMapsforgeFileReader` |
 
 ## W1–W9: Wetter und Warnungen über Bright Sky (TF-WEATHER)
 
@@ -149,7 +153,7 @@ Geräte-Kennung, Cookies, Punkte oder Tracks. Der Betreiber sieht die IP-Adresse
 | W3 | Übergroße oder endlose Antwort | Höchstens 1 MB gelesen; Aufbau 10 s, Lesen 15 s je Zugriff, ganze Anfrage 25 s (geprüft erst beim Lesen des Inhalts) | `BrightSkyClientTest.tooLargeAnswerIsRejected`, `.hangingServerTimesOut`, `.tricklingServerHitsTheTotalTimeLimit` |
 | W4 | Kaputte oder manipulierte Antwort: Absturz, Unsinn, Täuschung durch Sonderzeichen | `JsonReader` mit Tiefengrenze; Werte nur in plausiblen Grenzen, sonst unbekannt; Texte ohne Steuer- und Richtungszeichen, gekürzt; Anzahl begrenzt | `BrightSkyClientTest.brokenAnswerIsBadResponse`, `WeatherSummaryTest.impossibleNumbersBecomeUnknown`, `.warningTextKeepsLinesButNoControlCharacters` |
 | W5 | Falsche Sicherheit: „keine Warnung“, obwohl niemand es weiß | „Keine Warnung“ nur bei vollständig lesbarer Antwort, die höchstens 60 min alt ist. Fehlgeschlagener Abruf, alte Antwort, unlesbarer Eintrag, Antwort ohne Gemeinde und Ort außerhalb des DWD-Gebiets (404) sind eigene Zustände. Ein fehlgeschlagener Abruf löscht eine gespeicherte Warnung nicht. Kommt eine neue Warnantwort an, wird die alte vor dem Schreiben gelöscht oder geleert: Scheitert das Speichern (z. B. Speicher voll), heißt es danach „unbekannt“ (Grenze unter der Tabelle). Die Seite liest Uhrzeit und Gegend alle 5 s und beim Zurückkommen neu, auch während eines Abrufs. „Keine Warnung“ steht nur da, wenn der Standort frisch ist (höchstens 2 min, bei „ungefähr“ 15 min) und in der Gegend der Antwort liegt; bei altem Standort, Kartenmitte oder ohne beides heißt es „nicht bekannt“ mit Grund, vorhandene Warnungen bleiben stehen. Daneben stehen Gemeinde, Stand und ein Fehler des letzten Abrufs | `WeatherSpotTest`, `WeatherSummaryTest.oldAnswerDoesNotSayNoWarning`, `.unreadableWarningIsNeverNoWarning`, `.answerWithoutMunicipalityDoesNotSayNoWarning`, `BrightSkyClientTest.failedWarningsKeepTheStoredOnes`, `.placeOutsideTheWarningAreaIsNotNoWarning`, `.fullDiskNeverTurnsAWarningIntoNoWarning`, `.stuckTempFileNeverTurnsAWarningIntoNoWarning`, `.failedRenameNeverTurnsAWarningIntoNoWarning` (je auch `…Elsewhere…`), `.fullyLockedStoreIsNotTrustedWhileTheAppRuns`, `.storedWarningComesBackAfterAVisitElsewhere`, `WeatherScreenTest.noWarningDisappearsWhenTheAnswerGetsOldWhileThePageIsOpen`, `.noWarningDisappearsAsSoonAsTheAppIsBack`, `.failedFetchForAnotherPlaceNeverShowsTheOldNoWarning`, `.unreadableWarningsAreNamedNextToTheOlderNoWarning`, `.newPositionWhileThePageIsOpenEndsNoWarning`, `.returnWithTheOldPositionIsNotHere`, `.coldStartWithTheMapCenterIsNotHere`, `.coldStartWithAPositionRememberedByAndroidIsNotHere`, `.fetchRightAfterTheReturnDoesNotClaimToBeHere`, `.movingDuringAFetchLeavesTheAnswerWithItsOwnPlace`, `.withoutAnyPlaceNothingIsSaidAboutHere`, `.thePlaceOnThePageIsThePlaceThatIsSent` |
-| W6 | Gespeicherte Antwort verrät den Ort oder ist beschädigt | Nur im privaten App-Ordner, nur der gerundete Ort, je Teil nur die letzte Antwort; `allowBackup=false`. Beim Lesen gelten dieselben Grenzen wie im Netz; Beschädigtes gilt als nicht vorhanden | `BrightSkyClientTest.lastAnswerIsReadableOffline`, `.damagedStoreIsIgnored` |
+| W6 | Gespeicherte Antwort verrät den Ort oder ist beschädigt | Nur im privaten App-Ordner, nur der gerundete Ort, je Teil nur die letzte Antwort; `allowBackup=false`. Beim Lesen gelten dieselben Grenzen wie im Netz; Beschädigtes gilt als nicht vorhanden. Dazu `attempts.txt`: gerundete Orte und Zeiten gescheiterter Abrufe, auch mehrerer Gegenden, höchstens 60 min gültig | `BrightSkyClientTest.lastAnswerIsReadableOffline`, `.damagedStoreIsIgnored` |
 | W7 | Wetter der falschen Gegend | Vorhersage und Warnungen kommen nur zusammen, wenn der gerundete Ort gleich ist; der Gemeindename kommt aus der Antwort | `BrightSkyClientTest.answersOfAnotherPlaceAreNotMixed` |
 | W8 | Persönliche Daten im Kopf, Cookies | Eigene Köpfe nur `User-Agent` und `Accept`, kein Cache, kein `CookieHandler` | `BrightSkyClientTest.exactPositionNeverLeavesTheClient`, `NetworkBoundaryTest.noCookieStoreOrResponseCacheIsInstalled` |
 | W9 | Dienst weg oder überlastet | Fehler sind Werte; keine Wiederholung von selbst, kein Abruf im Hintergrund. Abgerufen wird nur mit „Wetter holen“, Öffnen liest nur die gespeicherte Antwort | `WeatherScreenTest.beforeTheFirstFetchThePageSaysWhatIsSentAndSendsNothing`, `BrightSkyClientTest.serverErrorIsReported`, `.noServerMeansNoConnection` |
@@ -160,6 +164,9 @@ nach deren Abruf „keine Warnung“ melden. Dasselbe gilt, wenn die App genau z
 
 Grenze von W5: Wer schnell fährt, kann bis zu 2 min (bei „ungefähr“ bis zu 15 min, so selten liefert Android dort eine
 Position) noch „keine Warnung“ der vorigen Gegend lesen. Darum stehen Gemeinde und Stand immer dabei.
+
+Grenze von W6: Abgelaufene Einträge in `attempts.txt` löscht die App erst beim nächsten Lesen. Solange niemand die Wetterseite
+öffnet, bleiben sie liegen: grobe Gegend (rund 11 × 7 km) und Uhrzeit, nur im privaten App-Ordner.
 
 Restrisiko von W5: Bright Sky nennt bei Warnungen nicht, von wann seine Daten sind. Hängt dort die Übernahme vom DWD, kommt
 eine frische, leere Antwort. Darum heißt es „Bright Sky meldet keine Warnung, Stand …“ und nicht „Es gibt keine Warnung“.
@@ -219,7 +226,9 @@ nur der Besitzer. Eine unterwanderte Bibliothek sieht den Schlüssel nicht mehr,
 `sign` sie unterschreibt. Dagegen hülfe die Gradle-Prüfliste (`gradle/verification-metadata.xml`); sie fehlt, weil sie nur ein
 Gradle-Lauf erzeugen kann.
 Fehlt der Schlüssel (PR aus einem Fork, Kopie des Repos), wird `sign` übersprungen: der Lauf bleibt grün, baut und testet
-alles und legt keine APK ab, auch keine ohne Unterschrift (`test_without_the_key_no_apk_is_stored`).
+alles und legt keine APK ab, auch keine ohne Unterschrift. Einzige Ausnahme ist der Schalter `TS_UNSIGNED_APK` (Standard: aus):
+Dann liegt die unsignierte Release-Fassung einen Tag lang als Artefakt bereit, nie die Debug-Fassung
+(`test_without_the_key_no_apk_is_stored_unless_the_switch_is_on`).
 
 ## A1–A4: Absturzbericht (TF-FIRSTRUN)
 

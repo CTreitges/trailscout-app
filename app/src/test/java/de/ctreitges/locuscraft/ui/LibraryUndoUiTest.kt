@@ -7,15 +7,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ctreitges.locuscraft.library.FolderGroup
 import de.ctreitges.locuscraft.library.MemoryLibraryDao
 import de.ctreitges.locuscraft.library.TrackEntity
+import de.ctreitges.locuscraft.ui.components.awaitElevation
 import de.ctreitges.locuscraft.ui.components.show
 import de.ctreitges.locuscraft.ui.library.LibraryDialogs
 import de.ctreitges.locuscraft.ui.library.UndoDelete
@@ -70,7 +71,9 @@ class LibraryUndoUiTest {
         readTracks()
 
         rule.onNodeWithText("Ahrtal").performClick()
-        rule.onNodeWithText("Löschen").performScrollTo().performClick()
+        rule.awaitElevation()
+        rule.onNodeWithContentDescription("Mehr").performClick()
+        rule.onNodeWithText("Löschen").performClick()
         readTracks()
         rule.onNodeWithText("Track gelöscht: Ahrtal").assertIsDisplayed()
         rule.onNodeWithText("Ahrtal").assertDoesNotExist()
@@ -99,7 +102,7 @@ class LibraryUndoUiTest {
         rule.onNodeWithText("Noch einmal versuchen").performClick()
         rule.onNodeWithText("Nicht gespeichert").assertDoesNotExist()
         assertEquals(1, runBlocking { lib.allPoints() }.size)
-        assertTrue(message!!.startsWith("Schnellpunkt gespeichert"))
+        assertTrue(message!!.startsWith("„Punkt hier“ gespeichert"))
     }
 
     @Test

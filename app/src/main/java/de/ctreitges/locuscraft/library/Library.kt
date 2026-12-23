@@ -8,8 +8,17 @@ data class TrackSummary(val lengthM: Double, val durationMillis: Long)
 /** Stand der Punkte eines Tracks: Zahl und letzte Punkt-Id (AUTOINCREMENT), für fertige Linien als Datei. */
 data class TrackFingerprint(val trackId: Long, val points: Int, val lastPointId: Long)
 
-/** Eine Gruppe der Bibliothek: ein Ordner oder (folder = null) alles ohne Ordner. */
-data class FolderGroup(val folder: FolderEntity?, val tracks: List<TrackEntity>, val points: List<PointEntity>) {
+/**
+ * Eine Gruppe der Bibliothek: ein Ordner oder (folder = null) alles ohne Ordner. Filtern nur mit [copy]: [trackTotal] und
+ * [pointTotal] nennen dann weiter den ganzen Inhalt, denn „Ordner löschen“ löscht auch, was der Filter ausblendet.
+ */
+data class FolderGroup(
+    val folder: FolderEntity?,
+    val tracks: List<TrackEntity>,
+    val points: List<PointEntity>,
+    val trackTotal: Int = tracks.size,
+    val pointTotal: Int = points.size,
+) {
     val isEmpty: Boolean get() = tracks.isEmpty() && points.isEmpty()
 }
 

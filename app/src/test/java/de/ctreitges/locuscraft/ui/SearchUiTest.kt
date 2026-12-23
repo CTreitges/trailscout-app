@@ -76,7 +76,7 @@ class SearchUiTest {
         assertEquals("nur der Suchtext, aufgeräumt", listOf("Nürburg Ruine"), sent)
         rule.onNodeWithText("2 Treffer", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Burgplatz, 53520 Nürburg, Rheinland-Pfalz").assertIsDisplayed()
-        rule.onNodeWithText("609 m entfernt, Richtung Nord").assertIsDisplayed() // lokal gerechnet (Haversine 609,8 m)
+        rule.onNodeWithText("609\u00A0m entfernt, Richtung Nord").assertIsDisplayed() // lokal gerechnet (Haversine 609,8 m)
         rule.onNodeWithText("Nürburg (Ruine)").performClick()
         rule.onNodeWithText("Auf der Karte zeigen").performClick()
         assertEquals(listOf(ruine), chosen)
@@ -102,7 +102,7 @@ class SearchUiTest {
         rule.onNodeWithText("Ort, Adresse oder Koordinaten").performTextReplacement(" a b ")
         searchOnline()
         // /code-review PR #24: Zahl aus SearchQuery.MIN_CHARS, und Leerzeichen zählen nicht — das sagt der Text jetzt.
-        rule.onNodeWithText("Bitte mindestens 3 Zeichen (ohne Leerzeichen) eingeben.").assertIsDisplayed()
+        rule.onNodeWithText("Gib mindestens 3 Zeichen ein, Leerzeichen zählen nicht.").assertIsDisplayed()
         assertTrue(sent.isEmpty())
         search.edit("abc")
         assertEquals("Tippen nimmt den Hinweis weg", SearchStatus.IDLE, search.status)

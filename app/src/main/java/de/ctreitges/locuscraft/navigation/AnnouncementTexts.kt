@@ -9,14 +9,14 @@ import kotlin.math.roundToLong
  * geschrieben, dass eine deutsche TTS-Stimme sie richtig spricht („9,6 Kilometer“, „zweite Ausfahrt“).
  */
 object AnnouncementTexts {
-    const val ARRIVED = "Sie haben das Ziel erreicht."
-    const val OFF_ROUTE = "Sie haben die Route verlassen."
+    const val ARRIVED = "Du hast das Ziel erreicht."
+    const val OFF_ROUTE = "Du hast die Route verlassen."
     const val BACK_ON_ROUTE = "Wieder auf der Route."
 
-    /** Für Teil 2: Neuberechnung nach [OFF_ROUTE]; ohne Routing-Daten [NO_ROUTING_DATA]. */
+    /** Für Teil 2: Neuberechnung nach [OFF_ROUTE]; ohne Offline-Routen [NO_ROUTING_DATA]. */
     const val REROUTING = "Route wird neu berechnet."
-    const val NO_ROUTING_DATA = "Keine Routing-Daten. Folgen Sie der Richtung zur Route."
-    const val NO_NEW_ROUTE = "Keine neue Route gefunden. Folgen Sie der Richtung zur Route."
+    const val NO_ROUTING_DATA = "Offline-Routen fehlen. Folge der Richtung zur Route."
+    const val NO_NEW_ROUTE = "Keine neue Route gefunden. Folge der Richtung zur Route."
 
     const val TRACK_BACK = "Wieder auf dem Track."
     const val TRACK_END = "Ende des Tracks erreicht."
@@ -56,11 +56,11 @@ object AnnouncementTexts {
     /** Erste Ansage nach einer Neuberechnung (statt [start]). */
     fun newRoute(remainingM: Double): String = "Neue Route. ${label(length(remainingM))} bis zum Ziel."
 
-    fun destinationAhead(distanceM: Double): String = "In ${inDistance(distanceM)} erreichen Sie das Ziel."
+    fun destinationAhead(distanceM: Double): String = "In ${inDistance(distanceM)} erreichst du das Ziel."
 
     fun trackStart(lengthM: Double): String = "Track folgen. ${label(length(lengthM))}."
 
-    fun trackLeft(offsetM: Double): String = "Achtung, Sie haben den Track verlassen. Abstand ${length(offsetM)}."
+    fun trackLeft(offsetM: Double): String = "Achtung, du hast den Track verlassen. Abstand ${length(offsetM)}."
 
     /** Entfernung nach „In“ (Dativ): „120 Metern“, „einem Kilometer“, „1,5 Kilometern“. */
     fun inDistance(meters: Double): String {

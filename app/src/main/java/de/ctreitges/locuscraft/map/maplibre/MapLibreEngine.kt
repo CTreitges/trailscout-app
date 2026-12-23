@@ -4,6 +4,9 @@ import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
+import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.map.LineFit
+import de.ctreitges.locuscraft.map.MapArea
 import de.ctreitges.locuscraft.map.MapEngine
 import de.ctreitges.locuscraft.map.MapImage
 import de.ctreitges.locuscraft.map.MapKind
@@ -23,15 +26,25 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdate
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.gestures.MoveGestureDetector
 import org.maplibre.android.gestures.RotateGestureDetector
 import org.maplibre.android.gestures.StandardScaleGestureDetector
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.maps.UiSettings
 import java.io.File
 import kotlin.math.pow
+
+/**
+ * Bedienelemente und Vorlesetexte kommen von der App, nicht von MapLibre: oben links die eigene Kompassnadel
+ * (`CompassNeedle`), unten links die eigene Quellenangabe (`MapSources`), die auch nennt, was im „i“ stand.
+ */
+internal fun useOwnControls(view: View, settings: UiSettings) {
+    settings.isCompassEnabled = false
+    settings.isAttributionEnabled = false
+    view.contentDescription = view.context.getString(R.string.shell_group_map) // sonst englisch
+}
 
 /**
  * [MapEngine] mit MapLibre Native für PMTiles-Karten (ADR 0001): Offline-Stil mit der Kartendatei, eigene Ebenen als
@@ -56,8 +69,7 @@ class MapLibreEngine(
         mapView = MapView(activity).apply { onCreate(savedInstanceState) }
         mapView.getMapAsync { ready ->
             map = ready
-            // Kompass nach links oben (eigener Dreh-Knopf): rechts oben liegen „Koordinaten“ und „Standort teilen“.
-            ready.uiSettings.isCompassEnabled = false
+            useOwnControls(mapView, ready.uiSettings)
             // Ohne Vorgabe zoomt MapLibre bis 25,5, weit über die Daten der Karte (Todo 01a25a74-0228).
             ready.setMaxZoomPreference(MapZoom.MAX)
         }
@@ -102,9 +114,19 @@ class MapLibreEngine(
         ease(CameraUpdateFactory.newLatLngZoom(LatLng(point.lat, point.lon), zoom), durationMs)
     }
 
-    override fun easeToAll(points: List<GeoPoint>, paddingPx: Int, durationMs: Int) {
-        val bounds = LatLngBounds.Builder().includes(points.map { LatLng(it.lat, it.lon) }).build()
-        ease(CameraUpdateFactory.newLatLngBounds(bounds, paddingPx), durationMs)
+    override fun easeToAll(points: List<GeoPoint>, area: () -> MapArea, closest: Double, durationMs: Int) {
+        mapView.getMapAsync { map ->
+            mapView.post {
+                val bearing = map.cameraPosition.bearing
+                val worldPx = WORLD_DP * activity.resources.displayMetrics.density
+                val view = LineFit.view(
+                    points, area(), mapView.width, mapView.height, bearing, worldPx, map.minZoomLevel..minOf(closest, map.maxZoomLevel),
+                )
+                val camera = CameraPosition.Builder()
+                    .target(LatLng(view.center.lat, view.center.lon)).zoom(view.zoom).bearing(bearing).tilt(0.0).build()
+                map.easeCamera(CameraUpdateFactory.newCameraPosition(camera), durationMs)
+            }
+        }
     }
 
     private fun ease(update: CameraUpdate, durationMs: Int) {

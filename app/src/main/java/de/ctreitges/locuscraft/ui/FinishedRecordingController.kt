@@ -1,10 +1,12 @@
 package de.ctreitges.locuscraft.ui
 
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import de.ctreitges.locuscraft.library.FolderEntity
 import de.ctreitges.locuscraft.library.LibraryDao
 import de.ctreitges.locuscraft.library.TrackDao
@@ -56,6 +58,19 @@ interface FinishedRecordings {
     suspend fun delete(track: TrackEntity)
 }
 
+/** Track, der endete, während die App nicht zu sehen war; übersteht das Prozessende. */
+class UnseenFinish(private val prefs: SharedPreferences) {
+    var trackId: Long?
+        get() = prefs.getLong(KEY, NONE).takeIf { it != NONE }
+        set(value) = prefs.edit { if (value == null) remove(KEY) else putLong(KEY, value) }
+
+    companion object {
+        const val PREFS = "finished"
+        private const val KEY = "unseen"
+        private const val NONE = -1L
+    }
+}
+
 /**
  * „Stopp“ speichert sofort mit den Vorgaben, ohne Formular dazwischen. Danach bietet ein Feld auf der Karte Name ändern,
  * Weiter aufzeichnen und Verwerfen an; es sperrt nichts, eine Navigation bleibt bedienbar. Maßgeblich ist nur der
@@ -70,6 +85,9 @@ class FinishedRecordingController(
     private val onSaved: (TrackEntity) -> Unit = {},
     /** Genauer Standort erlaubt? Ohne ihn könnte der Dienst nicht weiter aufzeichnen. */
     private val canRecord: () -> Boolean = { true },
+    private val unseen: UnseenFinish? = null,
+    /** Ist die App gerade zu sehen? Sonst merkt sich [unseen] den Track bis [onSeen]. */
+    private val visible: () -> Boolean = { true },
 ) {
     /** Feld auf der Karte; null = keins. */
     var shown by mutableStateOf<FinishedRecording?>(null)
@@ -99,6 +117,7 @@ class FinishedRecordingController(
             shown = unsaved(track)
             return
         }
+        if (!visible()) unseen?.trackId = track.id
         watch(track.id)
         onSaved(track)
     }
@@ -119,6 +138,11 @@ class FinishedRecordingController(
     private fun watch(trackId: Long) {
         watching?.cancel()
         watching = scope.launch { store.saved(trackId).collect { shown = it } }
+    }
+
+    /** Die App ist zu sehen und damit das Feld; ab hier sichert es [saveState]. */
+    fun onSeen() {
+        unseen?.trackId = null
     }
 
     fun dismiss() {
@@ -172,7 +196,9 @@ class FinishedRecordingController(
     }
 
     fun restoreState(state: Bundle?) {
-        if (state != null && state.containsKey(KEY_TRACK)) watch(state.getLong(KEY_TRACK))
+        // [unseen] geht vor: Der gesicherte Zustand ist dann älter als „Stopp“.
+        val id = unseen?.trackId ?: state?.takeIf { it.containsKey(KEY_TRACK) }?.getLong(KEY_TRACK)
+        if (id != null) watch(id)
     }
 
     private companion object {

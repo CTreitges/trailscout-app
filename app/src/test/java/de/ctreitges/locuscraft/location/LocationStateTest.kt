@@ -1,7 +1,9 @@
 package de.ctreitges.locuscraft.location
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocationStateTest {
@@ -40,6 +42,24 @@ class LocationStateTest {
         assertEquals(FixState.FRESH, LocationState.fix(now - 10 * 60 * second, now, staleAfter))
         assertEquals(FixState.STALE, LocationState.fix(now - 16 * 60 * second, now, staleAfter))
         assertEquals(LocationState.STALE_AFTER_MS, LocationState.staleAfterMs(LocationAccess.PRECISE))
+    }
+
+    @Test
+    fun pointHereIsNotSavedSilentlyAbove50Metres() {
+        fun answer(accuracyM: Float?) = LocationState.pointHere(LocationAccess.PRECISE, FixState.FRESH, locationOn = true, accuracyM)
+        assertEquals(PointHere.SAVE, answer(50f))
+        assertEquals(PointHere.TOO_INEXACT, answer(50.1f))
+        assertEquals("ohne Angabe wie bisher", PointHere.SAVE, answer(null))
+        // Eine alte Stelle bleibt „kein Standort“: „Trotzdem speichern“ gäbe es dafür nicht.
+        assertEquals(PointHere.NO_FIX, LocationState.pointHere(LocationAccess.PRECISE, FixState.STALE, locationOn = true, 80f))
+    }
+
+    @Test
+    fun saveAnywayHoldsUpToOneAndAHalfTimesTheNamedAccuracy() {
+        assertTrue("besser", LocationState.stillAgreed(80f, 60f))
+        assertTrue("genau das Anderthalbfache", LocationState.stillAgreed(80f, 120f))
+        assertFalse("darüber", LocationState.stillAgreed(80f, 120.1f))
+        assertFalse("nichts genannt", LocationState.stillAgreed(null, 80f))
     }
 
     @Test

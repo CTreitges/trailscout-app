@@ -10,25 +10,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Letzte Position fürs Teilen: Ort, Genauigkeit in Metern (null = unbekannt) und Zeit der Messung (Epoch-ms). */
-data class LocationFix(val point: GeoPoint, val accuracyM: Float?, val timeMillis: Long) {
-    companion object {
-        /**
-         * Die neuere von zwei Messungen. Ist sie gröber als [ROUGH_M] und die andere genauer und höchstens
-         * [CLOSE_MS] älter, zählt die andere: Eine Netz-Position verdrängt so kein GPS von eben.
-         */
-        fun better(a: LocationFix?, b: LocationFix?): LocationFix? {
-            if (a == null || b == null) return a ?: b
-            val (older, newer) = if (a.timeMillis <= b.timeMillis) a to b else b to a
-            val close = newer.timeMillis - older.timeMillis <= CLOSE_MS
-            val rough = (newer.accuracyM ?: Float.MAX_VALUE) > ROUGH_M
-            val moreExact = (older.accuracyM ?: Float.MAX_VALUE) < (newer.accuracyM ?: Float.MAX_VALUE)
-            return if (close && rough && moreExact) older else newer
-        }
-
-        private const val CLOSE_MS = 30_000L
-        private const val ROUGH_M = 50f
-    }
-}
+data class LocationFix(val point: GeoPoint, val accuracyM: Float?, val timeMillis: Long)
 
 /**
  * Text für „Standort teilen“ — reine Kotlin-Logik ohne Android. Der Text funktioniert auch per SMS ohne Datennetz:

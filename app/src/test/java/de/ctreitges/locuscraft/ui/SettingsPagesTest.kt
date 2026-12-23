@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -112,7 +114,7 @@ class SettingsPagesTest {
     fun everyFormerSettingIsReachableFromTheOverview() {
         open()
         val former = mapOf(
-            "Karten und Daten" to listOf("eifel", "OpenAndroMaps", "Germany-Mid", "Karte hinzufügen", "Karten holen (openandromaps.org)", "Routing-Daten"),
+            "Karten und Daten" to listOf("eifel", "OpenAndroMaps", "Germany-Mid", "Karte hinzufügen", "Karten holen (openandromaps.org)", "Offline-Routen"),
             "Navigation" to listOf("Ansagen bei der Navigation", "Test-Ansage abspielen", "Bildschirm an während Navigation"),
             "Aufzeichnung" to listOf("Bildschirm an während der Aufzeichnung"),
             "Anzeige" to listOf("Dezimal", "Grad und Minuten", "Grad, Minuten, Sekunden"),
@@ -139,6 +141,112 @@ class SettingsPagesTest {
         rule.onNodeWithText("Grad und Minuten").assertDoesNotExist()
         // Auf der Übersicht greift die Zurück-Taste des Hauptbildschirms, nicht diese.
         rule.runOnIdle { assertEquals(false, back.hasEnabledCallbacks()) }
+    }
+
+    /** Wer von der Karte direkt auf eine Unterseite kommt, war nie auf der Übersicht: Zurück führt zur Karte, auch nach dem Drehen. */
+    @Test
+    fun backFromADirectlyOpenedPageLeadsToTheMap() {
+        val tester = StateRestorationTester(rule)
+        var start: SettingsPage? = SettingsPage.MAPS
+        tester.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            SettingsScreen(base, actions(), startPage = start)
+        }
+        rule.runOnIdle { assertEquals("Die Zurück-Taste geht an den Hauptbildschirm", false, back.hasEnabledCallbacks()) }
+        start = null // die neue Activity kennt den Einstieg nicht mehr
+        tester.emulateSavedInstanceStateRestore()
+        rule.runOnIdle { assertEquals(false, back.hasEnabledCallbacks()) }
+        rule.onNodeWithContentDescription("Zurück").performClick()
+        assertEquals(listOf("zur Karte"), calls)
+    }
+
+    /** „Karte hinzufügen“ aus den Einstellungen setzt denselben Einstieg; Zurück führt trotzdem zur Übersicht, auch nach dem Drehen. */
+    @Test
+    fun pageReachedFromTheOverviewStillLeadsBackToIt() {
+        val tester = StateRestorationTester(rule)
+        var start by mutableStateOf<SettingsPage?>(null)
+        tester.setContent { SettingsScreen(base, actions(), startPage = start) }
+        scrolledTo("Karten und Daten").performClick()
+        rule.runOnIdle { start = SettingsPage.MAPS }
+        tester.emulateSavedInstanceStateRestore()
+        rule.onNodeWithContentDescription("Zurück").performClick()
+        rule.onNodeWithText("Einstellungen").assertIsDisplayed()
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    /** Viele Karten: Der Fortschritt stünde sonst unter dem Rand, und es sähe aus, als wäre nichts passiert. */
+    @Test
+    fun directlyOpenedPageShowsTheRunningImportAtOnce() {
+        val many = (1..9).map { MapInfo(File("/karten/karte$it.pmtiles"), 312_000_000, null) }
+        open(base.copy(maps = many, importing = true, importProgress = ImportProgress(310_000_000, 720_000_000)), SettingsPage.MAPS)
+        rule.onNodeWithText("Karte wird hinzugefügt: 310 MB von 720 MB (43 %)").assertIsDisplayed()
+    }
+
+    private val progress = "Karte wird hinzugefügt: 310 MB von 720 MB (43 %)"
+    private val added = MapInfo(File("/karten/neu.pmtiles"), 1_000_000, null)
+
+    /** Öffnet „Karten und Daten“ während der Übernahme; der Rückgabewert beendet sie mit dem Stand [after]. */
+    private fun openDuringImport(before: SettingsState, after: SettingsState): () -> Unit {
+        var state by mutableStateOf(before.copy(importing = true, importProgress = ImportProgress(310_000_000, 720_000_000)))
+        rule.setContent { SettingsScreen(state, actions(), startPage = SettingsPage.MAPS) }
+        rule.onNodeWithText(progress).assertIsDisplayed()
+        return {
+            rule.runOnIdle { state = after.copy(statusText = "Karte hinzugefügt") }
+            rule.waitForIdle()
+        }
+    }
+
+    /** Eine Karte, alles passt ins Bild: Die Liste bleibt oben, und die neue Karte erscheint sichtbar (Fund der Prüfung). */
+    @Test
+    fun newMapIsVisibleAfterTheImportWithOneMap() {
+        val one = base.copy(oamParts = emptyList())
+        val finish = openDuringImport(one, one.copy(maps = listOf(eifel, added)))
+        rule.onNodeWithText("eifel").assertIsDisplayed()
+        finish()
+        rule.onNodeWithText("neu").assertIsDisplayed()
+        rule.onNodeWithText("eifel").assertIsDisplayed()
+    }
+
+    @Test
+    fun firstMapIsVisibleAfterTheImport() {
+        val none = base.copy(maps = emptyList(), oamParts = emptyList(), active = null)
+        openDuringImport(none, none.copy(maps = listOf(added)))()
+        rule.onNodeWithText("neu").assertIsDisplayed()
+    }
+
+    @Test
+    fun newMapIsVisibleAfterTheImportWithManyMaps() {
+        val many = base.copy(maps = (1..9).map { MapInfo(File("/karten/karte$it.pmtiles"), 312_000_000, null) })
+        openDuringImport(many, many.copy(maps = many.maps + added))()
+        rule.onNodeWithText("neu").assertIsDisplayed()
+    }
+
+    @Test
+    fun newPartIsVisibleAfterTheImport() {
+        val parts = base.copy(oamParts = (1..9).map { MapInfo(File("/oam/Teil$it.map"), 2_000_000_000, null) })
+        openDuringImport(parts, parts.copy(oamParts = listOf(mid) + parts.oamParts))()
+        rule.onNodeWithText("Germany-Mid").assertIsDisplayed()
+    }
+
+    /** Wer während der Übernahme weiter unten liest, wird am Ende nicht weggezogen. */
+    @Test
+    fun readingFurtherDownIsNotInterruptedByTheEnd() {
+        val finish = openDuringImport(base, base.copy(maps = listOf(eifel, added)))
+        rule.onNode(hasScrollAction()).performScrollToIndex(8)
+        finish()
+        rule.onNodeWithText("neu").assertIsNotDisplayed()
+    }
+
+    /** Offline-Routen stehen nach Orten in der Liste, nicht nach Kachelnamen (Audit S19). */
+    @Test
+    fun routingAreasAreNamedByPlaces() {
+        open(page = SettingsPage.MAPS)
+        scrolledTo("Nordwesten: Eifel, Köln, Frankfurt, Hamburg").assertIsDisplayed()
+        scrolledTo("Geladen · 180 MB").assertIsDisplayed()
+        rule.onNodeWithText("E5_N50", substring = true).assertDoesNotExist()
+        scrolledTo("Osten: Harz, Thüringen, Dresden, Berlin").assertIsDisplayed()
+        scrolledTo("Nicht geladen").assertIsDisplayed()
+        rule.onNodeWithText("E10_N50", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -171,7 +279,7 @@ class SettingsPagesTest {
     @Test
     fun importShowsPercentAndCanBeCancelled() {
         open(base.copy(importing = true, importProgress = ImportProgress(310_000_000, 720_000_000)), SettingsPage.MAPS)
-        scrolledTo("Karte wird übernommen: 310 MB von 720 MB (43 %)").assertIsDisplayed()
+        scrolledTo("Karte wird hinzugefügt: 310 MB von 720 MB (43 %)").assertIsDisplayed()
         rule.onNodeWithText("Karte hinzufügen").assertDoesNotExist()
         scrolledTo("Abbrechen").performClick()
         assertEquals(listOf("abbrechen"), calls)
@@ -181,7 +289,7 @@ class SettingsPagesTest {
     @Test
     fun importWithoutKnownSizeShowsNoPercent() {
         open(base.copy(importing = true, importProgress = ImportProgress(310_000_000, null)), SettingsPage.MAPS)
-        scrolledTo("Karte wird übernommen: 310 MB gelesen").assertIsDisplayed()
+        scrolledTo("Karte wird hinzugefügt: 310 MB gelesen").assertIsDisplayed()
         rule.onNodeWithText("%", substring = true).assertDoesNotExist()
     }
 

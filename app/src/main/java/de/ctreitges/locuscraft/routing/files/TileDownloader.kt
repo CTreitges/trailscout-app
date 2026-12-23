@@ -29,7 +29,7 @@ sealed interface TileDownload {
     /** Unerwartete Antwort, z. B. Umleitung (wird nicht verfolgt, R7) oder Serverfehler. */
     data class HttpError(val code: Int) : TileDownload
 
-    /** Geladen, aber nicht ablegbar (Umbenennen der Temp-Datei fehlgeschlagen); nichts gespeichert. */
+    /** Nicht ablegbar (Speicher voll oder Umbenennen der Temp-Datei fehlgeschlagen); nichts gespeichert. */
     data class WriteFailed(val detail: String) : TileDownload
 
     data object Cancelled : TileDownload
@@ -101,14 +101,23 @@ class TileDownloader(
             val step = maxOf(expected / 100, 1)
             var nextReport = 0L
             conn.inputStream.use { input ->
-                part.outputStream().use { output ->
+                val file = try {
+                    part.outputStream()
+                } catch (e: IOException) {
+                    return TileDownload.WriteFailed(e.toString())
+                }
+                file.use { output ->
                     val buffer = ByteArray(BUFFER_BYTES)
                     while (!cancelled) {
                         val n = input.read(buffer)
                         if (n < 0) break
                         received += n
                         if (received > expected) break // Server schickt mehr als angekündigt → unten verworfen
-                        output.write(buffer, 0, n)
+                        try {
+                            output.write(buffer, 0, n)
+                        } catch (e: IOException) { // Speicher voll: noch einmal laden hilft nicht, anders als beim Abriss
+                            return TileDownload.WriteFailed(e.toString())
+                        }
                         if (received >= nextReport) {
                             onProgress(received, expected)
                             nextReport = received + step

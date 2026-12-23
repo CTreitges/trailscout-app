@@ -1,6 +1,5 @@
 package de.ctreitges.locuscraft.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,17 +27,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.guide.VoiceStatus
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.map.ImportProgress
 import de.ctreitges.locuscraft.map.MapFormat
 import de.ctreitges.locuscraft.map.MapInfo
 import de.ctreitges.locuscraft.map.MapSource
 import de.ctreitges.locuscraft.routing.files.TileEntry
 import de.ctreitges.locuscraft.settings.AppSettings
+import de.ctreitges.locuscraft.ui.components.ScreenBackHandler
 import de.ctreitges.locuscraft.ui.components.TsTopBar
 import de.ctreitges.locuscraft.ui.settings.RestoreUiActions
 import de.ctreitges.locuscraft.ui.settings.RestoreUiState
+import de.ctreitges.locuscraft.ui.settings.ShowImport
 import de.ctreitges.locuscraft.ui.settings.SettingsPage
 import de.ctreitges.locuscraft.ui.settings.aboutSection
+import de.ctreitges.locuscraft.ui.settings.help
 import de.ctreitges.locuscraft.ui.settings.mapsSection
 import de.ctreitges.locuscraft.ui.settings.restoreSection
 import de.ctreitges.locuscraft.ui.settings.settingsOverview
@@ -78,6 +82,8 @@ data class SettingsActions(
     val routing: RoutingDataActions,
     /** Öffnet die Ordnerwahl für die Sicherung. */
     val onBackup: () -> Unit = {},
+    /** „Sicherung verschicken“: Teilen-Blatt mit der eben angelegten Datei. */
+    val onSendBackup: () -> Unit = {},
     /** Eine Einstellung wurde geändert (sofort speichern). */
     val onSettings: (AppSettings) -> Unit = {},
     val onTestVoice: () -> Unit = {},
@@ -98,17 +104,24 @@ data class SettingsActions(
 /**
  * Einstellungen: eine kurze Übersicht mit sechs Zeilen, jede öffnet eine Unterseite ([SettingsPage]). Zurück (Pfeil und
  * Zurück-Taste) führt von der Unterseite zur Übersicht, von dort zur Karte. Gelöscht wird überall erst nach Rückfrage.
- * [startPage] öffnet gleich eine Unterseite.
+ * [startPage] öffnet gleich eine Unterseite; von ihr führt Zurück dorthin, wo man herkam, statt zur nie gesehenen
+ * Übersicht. Läuft gerade eine Karten-Übernahme, steht ihr Fortschritt dabei gleich im Bild, danach die neue Karte.
  */
 @Composable
 fun SettingsScreen(state: SettingsState, actions: SettingsActions, modifier: Modifier = Modifier, startPage: SettingsPage? = null) {
     var page by rememberSaveable { mutableStateOf(startPage) }
+    val entry by rememberSaveable { mutableStateOf(startPage) } // gemerkt: nach dem Drehen ist startPage leer
+    val atStart = page == entry
     var deleteTile by remember { mutableStateOf<TileEntry?>(null) }
     var deleteElevation by remember { mutableStateOf<String?>(null) }
     var deleteMap by remember { mutableStateOf<MapInfo?>(null) }
-    BackHandler(enabled = page != null) { page = null }
+    ScreenBackHandler(enabled = !atStart) { page = null }
     Column(modifier = modifier.fillMaxSize()) {
-        TsTopBar(stringResource(page?.title ?: R.string.settings_title), onBack = { if (page == null) actions.onBack() else page = null })
+        TsTopBar(
+            stringResource(page?.title ?: R.string.settings_title),
+            onBack = { if (atStart) actions.onBack() else page = null },
+            help = page.help(),
+        )
         state.statusText?.let {
             Text(
                 it,
@@ -118,7 +131,10 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions, modifier: Mod
         }
         // Schlüssel: jede Seite beginnt oben, statt die Rollposition der vorigen zu übernehmen.
         key(page) {
+            val list = rememberLazyListState()
+            if (page == SettingsPage.MAPS) ShowImport(state, list, toProgress = atStart)
             LazyColumn(
+                state = list,
                 modifier = Modifier.weight(1f).fillMaxWidth().then(if (page == SettingsPage.MAPS) Modifier.selectableGroup() else Modifier),
                 verticalArrangement = Arrangement.spacedBy(TsDimens.itemSpacing),
             ) {
@@ -130,6 +146,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions, modifier: Mod
                         elevationDataSection(
                             state.elevation,
                             shade = state.app.shadeHills,
+                            canShade = state.active is MapSource.OpenAndroMaps,
                             onShade = { actions.onSettings(state.app.copy(shadeHills = it)) },
                             actions = actions.elevation,
                             onAskDelete = { deleteElevation = it },
@@ -139,7 +156,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions, modifier: Mod
                     SettingsPage.RECORDING -> recordingSection(state.app, actions.onSettings)
                     SettingsPage.DISPLAY -> coordinatesSection(state.app, actions.onSettings)
                     SettingsPage.BACKUP -> {
-                        backupSection(state.backup, enabled = state.restore.step == null, actions.onBackup)
+                        backupSection(state.backup, enabled = state.restore.step == null, actions.onBackup, actions.onSendBackup)
                         restoreSection(state.restore, actions.restore, enabled = !state.backup.running)
                     }
                     SettingsPage.ABOUT -> aboutSection(state.version, state.notice, actions.onCrashReport)

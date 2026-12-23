@@ -6,11 +6,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import de.ctreitges.locuscraft.backup.BackupRunner
+import de.ctreitges.locuscraft.backup.RestoreRunner
 import de.ctreitges.locuscraft.diagnostics.CrashLog
 import de.ctreitges.locuscraft.elevation.files.ElevationData
 import de.ctreitges.locuscraft.guide.GuidanceStarter
@@ -43,10 +47,10 @@ import de.ctreitges.locuscraft.map.MapEngine
 import de.ctreitges.locuscraft.map.MapKind
 import de.ctreitges.locuscraft.map.MapManager
 import de.ctreitges.locuscraft.map.MapOverlays
-import de.ctreitges.locuscraft.map.MapPosition
 import de.ctreitges.locuscraft.map.MapSource
 import de.ctreitges.locuscraft.map.MapTap
 import de.ctreitges.locuscraft.map.MapTapListener
+import de.ctreitges.locuscraft.map.MapZoom
 import de.ctreitges.locuscraft.map.maplibre.MapLibreEngine
 import de.ctreitges.locuscraft.map.mapsforge.MapsforgeEngine
 import de.ctreitges.locuscraft.recording.LiveFormat
@@ -63,17 +67,17 @@ import de.ctreitges.locuscraft.track.GeoPoint
 import de.ctreitges.locuscraft.track.ProfilePoint
 import de.ctreitges.locuscraft.ui.CompassController
 import de.ctreitges.locuscraft.ui.CoordinatesController
-import de.ctreitges.locuscraft.ui.EmergencyController
 import de.ctreitges.locuscraft.ui.FinishedRecordingController
 import de.ctreitges.locuscraft.ui.FirstRunController
 import de.ctreitges.locuscraft.ui.FirstRunPurpose
 import de.ctreitges.locuscraft.ui.LibraryController
 import de.ctreitges.locuscraft.ui.LocalAppSettings
+import de.ctreitges.locuscraft.ui.KeptMessages
 import de.ctreitges.locuscraft.ui.MapMessages
-import de.ctreitges.locuscraft.ui.library.UndoDelete
 import de.ctreitges.locuscraft.ui.MeasureController
 import de.ctreitges.locuscraft.ui.MapPointController
 import de.ctreitges.locuscraft.ui.NoticeAction
+import de.ctreitges.locuscraft.ui.PlacingMap
 import de.ctreitges.locuscraft.ui.PlannerController
 import de.ctreitges.locuscraft.ui.RoundTripController
 import de.ctreitges.locuscraft.ui.WorkSwitch
@@ -83,10 +87,15 @@ import de.ctreitges.locuscraft.ui.NearbyController
 import de.ctreitges.locuscraft.ui.ParkingController
 import de.ctreitges.locuscraft.ui.RouteFromHere
 import de.ctreitges.locuscraft.ui.SearchController
-import de.ctreitges.locuscraft.ui.SpotSource
+import de.ctreitges.locuscraft.ui.StartHint
+import de.ctreitges.locuscraft.ui.UnseenFinish
 import de.ctreitges.locuscraft.ui.VoiceTestController
+import de.ctreitges.locuscraft.ui.mapCovers
+import de.ctreitges.locuscraft.ui.MapCovers
+import de.ctreitges.locuscraft.ui.Screen
 import de.ctreitges.locuscraft.ui.settings.SettingsPage
 import de.ctreitges.locuscraft.ui.WeatherController
+import de.ctreitges.locuscraft.ui.WeatherSpot
 import de.ctreitges.locuscraft.ui.shareLocationIntent
 import de.ctreitges.locuscraft.ui.theme.TrailScoutTheme
 import de.ctreitges.locuscraft.ui.theme.enableDarkEdgeToEdge
@@ -100,7 +109,7 @@ import kotlin.math.roundToInt
  * Einstiege von außen in [AppIntents] (Todo 01a23197-02b7). Die Karte selbst zeichnet der Kartenmotor hinter
  * [MapEngine]; nur hier wird entschieden, welcher es ist: MapLibre für PMTiles, Mapsforge für OpenAndroMaps. Wechselt
  * die Kartenart, baut sich die Activity neu auf (wie beim Drehen: Zustand von Planer, Bibliothek, Folgen und Drehmodus
- * bleibt) und übergibt Mitte, Zoom und Drehung an den neuen Motor ([KEY_CAMERA]).
+ * bleibt) und übergibt Mitte, Zoom und Drehung an den neuen Motor ([MapCamera.open]).
  */
 class MainActivity : ComponentActivity() {
     internal lateinit var mapEngine: MapEngine
@@ -114,8 +123,10 @@ class MainActivity : ComponentActivity() {
     internal val lib by lazy { AppDatabase.get(this).libraryDao() }
     internal var showProfileDialog by mutableStateOf(false)
 
-    /** Alle Meldungen auf der Karte (map-screen.md §2.6). */
-    internal val messages by lazy { MapMessages(resources, UndoDelete.app) }
+    private val kept by lazy { KeptMessages.of(this) }
+
+    /** Alle Meldungen auf der Karte (map-screen.md §2.6); sie überstehen den Neuaufbau. */
+    internal val messages: MapMessages get() = kept.messages
     internal lateinit var library: LibraryController
 
     /** Nach „Stopp“ sofort speichern und das Feld dazu auf der Karte. */
@@ -125,13 +136,24 @@ class MainActivity : ComponentActivity() {
 
     /** Seite, mit der die Einstellungen als Nächstes aufgehen; null = Übersicht. */
     internal var settingsPage: SettingsPage? = null
+
+    // Context7: Activity Result API — registerForActivityResult an der Activity: Das Ergebnis kommt auch an, wenn sie beim
+    // Drehen neu entsteht, während die Dateiauswahl offen ist.
+    private val pickMap = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            maps.import(uri)
+            openMapSettings() // aus den Einstellungen heraus ist die Seite schon offen
+        }
+    }
     internal lateinit var planner: PlannerController
     internal lateinit var round: RoundTripController
     internal lateinit var measure: MeasureController
     internal lateinit var works: WorkSwitch
+    /** „Dein Standort ist nicht aktuell …“ für jede Route, die am Standort beginnt. */
+    internal val startHint by lazy { StartHint(resources, location::lastFix, location::lastFixNanos, ::positionIsOld, kept.startNotes, messages::sayStart) }
     internal lateinit var routeFromHere: RouteFromHere
     internal val coords = CoordinatesController(onMarked = { mapPoint.close() })
-    internal val mapPoint = MapPointController(onPlace = { library.startNewPoint(it.lat, it.lon) })
+    internal val mapPoint = MapPointController(mapUnderCross(), onClosed = { library.mover.crossClosed(it) }, onPlace = { library.onPlaced(it) })
 
     /** Klappt den offenen Bereich der Leiste zu; null, solange nichts aufgeklappt ist. */
     internal var closePanel: (() -> Unit)? = null
@@ -155,9 +177,10 @@ class MainActivity : ComponentActivity() {
         },
     )
 
-    /** Notfall-Seite; liest die Offline-Karten erst, wenn sie offen ist. */
-    internal val emergency: EmergencyController by lazy { newEmergency() }
     internal val parking: ParkingController by lazy { newParking() }
+
+    /** Bildschirme, die die Karte verdecken; [MapCovers.showMap] schließt sie für „Zur Karte“. */
+    internal val covers by lazy { mapCovers(library, planner, coords, search, nearby, compass, ride, help, weather, parking) }
 
     /** Zwischen onStart und onStop: nur dann misst der Kompass-Bildschirm (Sensor, Position). */
     internal var appVisible by mutableStateOf(false)
@@ -196,18 +219,21 @@ class MainActivity : ComponentActivity() {
                 onStyleFailed = { messages.say(getString(MapsforgeEngine.styleErrorText(it))) },
             )
         }
-        messages.say(
-            savedInstanceState?.getString(KEY_MESSAGE),
-            action = NoticeAction.entries.find { it.name == savedInstanceState?.getString(KEY_MESSAGE_ACTION) },
-        )
-        MapOverlays(mapEngine.layers).sync(lifecycleScope, lib)
         library = LibraryController(
             this, lifecycleScope, lib,
+            quickUndo = kept.quickUndo,
             onUndoable = messages::say,
+            onShowPoint = ::showPointOnMap,
+            onMovePoint = {
+                covers.showMap()
+                mapPoint.openAt(it)
+            },
+            onMoveEnd = mapPoint::close,
             onMessage = { messages.say(it) },
             mapImage = { region -> maps.active?.takeIf { it.kind == mapEngine.kind }?.let { mapEngine.image(it, region) } },
         )
         library.restoreState(savedInstanceState)
+        MapOverlays(mapEngine.layers).sync(lifecycleScope, lib, library.selected.id)
         finished = FinishedRecordingController(
             lifecycleScope,
             RoomFinishedRecordings(dao, lib, getString(R.string.save_folder_default)),
@@ -218,40 +244,36 @@ class MainActivity : ComponentActivity() {
                 if (!appVisible) Toast.makeText(this, R.string.form_recording_saved, Toast.LENGTH_LONG).show()
             },
             canRecord = { checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED },
+            unseen = UnseenFinish(getSharedPreferences(UnseenFinish.PREFS, MODE_PRIVATE)),
+            visible = { appVisible },
         )
         finished.restoreState(savedInstanceState)
         finished.start()
+        RestoreRunner.get(this).removeLeftovers()
         library.sweepPhotos() // verwaiste Fotos (App beim offenen Punkt weggewischt) aufräumen
         listenForPointTaps()
-        location = LocationController(this, mapEngine, savedInstanceState) { camera.bounds }
+        location = LocationController(this, mapEngine, savedInstanceState, crossStands = { mapPoint.active }) { camera.bounds }
         camera = MapCamera(this, mapEngine, location)
         mapEngine.onMetersPerPixelChanged { metersPerPixel = it }
-        startMap?.let { source ->
-            // Neuaufbau nach Wechsel der Kartenart: Kamera des vorigen Motors übernehmen, dann die Sprung-Regel.
-            // Drehen: MapLibre stellt die Kamera selbst her, Mapsforge bekommt sie aus dem Bundle.
-            val savedKind = savedInstanceState?.getString(KEY_ENGINE)
-            val switched = savedKind != null && savedKind != kind.name
-            val previous = savedInstanceState?.getDoubleArray(KEY_CAMERA)?.takeIf { switched || kind == MapKind.MAPSFORGE }
-            camera.showMap(source, moveCamera = savedInstanceState == null || switched, restore = previous?.let(::cameraFrom))
-        }
+        startMap?.let { camera.open(it, savedInstanceState) }
         routing = RoutingData.get(this).apply { load() }
         planner = PlannerController(this, lifecycleScope, routing, lib::saveRoute, mapEngine.layers::showPlan, library::share) { messages.say(it) }
         planner.restoreState(savedInstanceState)
-        round = RoundTripController(this, lifecycleScope, planner, routing, location::lastPosition, mapEngine.layers::showPlan)
+        round = RoundTripController(this, lifecycleScope, planner, routing, location::lastPosition, startHint, mapEngine.layers::showPlan)
         round.restoreState(savedInstanceState)
         measure = MeasureController(mapEngine.layers::showPlan)
         measure.restoreState(savedInstanceState)
-        works = WorkSwitch(planner, round, measure, mapPoint)
-        routeFromHere = RouteFromHere(planner, works)
+        works = WorkSwitch(planner, round, measure, mapPoint, coords)
+        routeFromHere = RouteFromHere(planner, works, startHint)
         guidance = GuidanceStarter(
             this, location, lib::trackPoints,
             onMessage = { messages.say(it) },
             askPermissions = { firstRun.steps.start(FirstRunPurpose.GUIDE) },
             onNeedsSettings = { messages.say(it, action = NoticeAction.APP_SETTINGS) },
+            onWhileGuided = { messages.say(it, whileGuided = true) },
         ) {
             planner.suspendForNavigation()
-            coords.clearTarget()
-            coords.dropHeld()
+            coords.startNavigation()
             mapPoint.close()
         }
         firstRun = FirstRunController(this, location, onReady = ::permissionsReady, onRefused = ::permissionsRefused)
@@ -266,15 +288,15 @@ class MainActivity : ComponentActivity() {
         search.restoreState(savedInstanceState)
         nearby = NearbyController(
             lifecycleScope, NearbyReader()::read, ::mapFiles, here = location::lastPosition,
-            isOld = { weatherSpot()?.source == SpotSource.OLD_LOCATION }, // „alt“ heißt dort und hier dasselbe
+            isOld = { location.lastPosition() != null && positionIsOld(location.lastFixNanos()) },
         )
         nearby.restoreState(savedInstanceState)
         weather.restoreState(savedInstanceState)
         compass.restoreState(savedInstanceState)
         ride.restoreState(savedInstanceState)
         help.restoreState(savedInstanceState)
-        emergency.restoreState(savedInstanceState)
         parking.restoreState(savedInstanceState)
+        backup.restoreState(savedInstanceState)
         parking.start()
         if (savedInstanceState == null) {
             importSharedMap(intent)
@@ -294,6 +316,12 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Ist die Position von [fixNanos] jetzt alt? Heißt beim Wetter, bei „In der Nähe“ und am Start einer Route dasselbe. */
+    private fun positionIsOld(fixNanos: Long?) = WeatherSpot.isOld(
+        fixNanos?.let { (SystemClock.elapsedRealtimeNanos() - it) / 1_000_000 },
+        approximate = location.access == LocationAccess.APPROXIMATE,
+    )
 
     private fun permissionsReady(purpose: FirstRunPurpose) {
         when (purpose) {
@@ -327,16 +355,8 @@ class MainActivity : ComponentActivity() {
         if (source.kind == mapEngine.kind) camera.showMap(source, moveCamera = true) else switchEngine()
     }
 
-    /** Kartenmotor wechseln: Neuaufbau; nur dafür übersteht die Statusmeldung ihn ([KEY_MESSAGE]). */
-    private fun switchEngine() {
-        switchingEngine = true
-        recreate()
-    }
-
-    private var switchingEngine = false
-
-    private fun cameraFrom(values: DoubleArray): MapPosition? =
-        if (values.size == 4) MapPosition(GeoPoint(values[0], values[1]), values[2], values[3]) else null
+    /** Kartenmotor wechseln: Neuaufbau; „Karte gewechselt: …“ übersteht ihn wie jede Meldung ([KeptMessages]). */
+    private fun switchEngine() = recreate()
 
     internal fun changeSettings(new: AppSettings) {
         settings = new
@@ -344,8 +364,25 @@ class MainActivity : ComponentActivity() {
         maps.applyLook() // zeichnet nur neu, wenn sich das Aussehen der Karte geändert hat
     }
 
+    /** Die Karte für das Fadenkreuz ([MapPointController]). */
+    private fun mapUnderCross() = object : PlacingMap {
+        // Vor dem Laden steht MapLibre auf 0°/0°.
+        override fun center() = if (camera.loaded) mapEngine.position()?.center else null
+        override fun zoom() = mapEngine.position()?.zoom
+        override fun metersPerPixel() = metersPerPixel
+        override fun widthPx() = mapEngine.view.width
+        override fun glideTo(point: GeoPoint, closer: Boolean) {
+            val now = zoom() ?: MapCamera.JUMP_ZOOM
+            camera.jumpTo(point, if (closer) maxOf(now, MapCamera.JUMP_ZOOM) else now)
+        }
+        override fun stopFollowing() = location.stopFollowing()
+        override fun buzz() {
+            mapEngine.view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        }
+    }
+
     /**
-     * Langes Tippen auf die Karte legt einen Punkt an (nicht beim Planen); Tippen auf einen Punkt öffnet ihn zum Bearbeiten. Ist der
+     * Langes Tippen auf die Karte stellt das Fadenkreuz an diese Stelle (nicht beim Planen); Tippen auf einen Punkt öffnet ihn zum Bearbeiten. Ist der
      * Routenplaner offen, gehört das kurze Tippen ihm: Planerpunkt wählen bzw. Punkt setzen/verschieben.
      */
     private fun listenForPointTaps() {
@@ -368,9 +405,7 @@ class MainActivity : ComponentActivity() {
                     round.tapMap(tap.point, closePanel)
                     return true
                 }
-                val id = tap.pointId() ?: return false
-                library.openPoint(id)
-                return true
+                return library.tapMap(tap.pointId())
             }
         })
     }
@@ -385,11 +420,17 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    /** Stelle eines Punkts zeigen, gleich, welcher Bildschirm gerade über der Karte liegt. */
+    private fun showPointOnMap(spot: GeoPoint) {
+        covers.showMap()
+        camera.jumpTo(spot, MapCamera.POINT_ZOOM)
+    }
+
     /** Track (und seinen Ordner) sichtbar machen und auf der Karte ganz ins Bild holen. */
     internal fun showTrackOnMap(track: TrackEntity) {
         lifecycleScope.launch {
             lib.showTrack(track.id)
-            camera.showAll(lib.trackPoints(track.id).map { GeoPoint(it.lat, it.lon) })
+            camera.showAll(lib.trackPoints(track.id).map { GeoPoint(it.lat, it.lon) }, closest = MapZoom.MAX)
         }
     }
 
@@ -403,6 +444,20 @@ class MainActivity : ComponentActivity() {
             coords.showFound(spot.position, getString(R.string.elevation_spot, LiveFormat.distance(spot.distanceM), spot.altitudeM.roundToInt()))
             camera.jumpTo(spot.position)
         }
+    }
+
+    /**
+     * „Karte hinzufügen“ in „Karte wählen“ und in den Einstellungen: Dateiauswahl, danach „Karten und Daten“ mit dem
+     * Fortschritt. Läuft schon eine Übernahme, gleich dorthin: Eine zweite nähme [MapManager.import] nicht an.
+     */
+    internal fun addMap() {
+        if (maps.importing) openMapSettings() else pickMap.launch(arrayOf("*/*"))
+    }
+
+    /** „Karten und Daten“ öffnen, nicht die Übersicht der Einstellungen. */
+    internal fun openMapSettings() {
+        settingsPage = SettingsPage.MAPS
+        library.screen = Screen.SETTINGS
     }
 
     /**
@@ -426,12 +481,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(AppIntents.EXTRA_SHOW_MAP, false)) {
-            library.showMap()
-            ride.close()
-            emergency.close()
-            parking.close()
-            closeFind() // „Zur Karte“ zeigt die Karte, nicht die noch offene Suche (/code-review PR #24)
-            weather.close()
+            covers.showMap() // auch Suche, Hilfe, Kompass …; offene Formulare bleiben
         }
         importSharedMap(intent)
         loadPlanFromIntent(intent)
@@ -447,7 +497,7 @@ class MainActivity : ComponentActivity() {
     /** Geteilte Kartendatei (vom Import-Bildschirm weitergereicht): wie „Karte hinzufügen“, nur `content://`. */
     private fun importSharedMap(intent: Intent) {
         val uri = AppIntents.sharedMapUri(intent) ?: return
-        library.showMap()
+        covers.showMap()
         if (maps.importing) {
             messages.say(getString(R.string.map_import_busy))
             return
@@ -460,6 +510,7 @@ class MainActivity : ComponentActivity() {
         mapEngine.onStart()
         location.setStarted(true)
         appVisible = true
+        finished.onSeen()
         resumeRecordingService()
     }
 
@@ -503,8 +554,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         mapEngine.onResume()
-        location.refreshAccess()
+        refreshAccess()
     }
+
+    /** Erlaubnis neu lesen. Die erste schaltet Folgen selbst ein, außer das Fadenkreuz steht (entscheidet [LocationController]). */
+    internal fun refreshAccess() = location.refreshAccess()
 
     override fun onPause() {
         super.onPause()
@@ -538,15 +592,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         mapEngine.onSaveInstanceState(outState)
-        outState.putString(KEY_ENGINE, mapEngine.kind.name)
-        mapEngine.position()?.let { p ->
-            p.center?.let { outState.putDoubleArray(KEY_CAMERA, doubleArrayOf(it.lat, it.lon, p.zoom, p.bearing)) }
-        }
-        // „Karte gewechselt: …“ übersteht den geplanten Neuaufbau; nach Prozessende käme sie sonst veraltet wieder.
-        if (switchingEngine) {
-            messages.latest?.let { outState.putString(KEY_MESSAGE, it.text) }
-            messages.latestAction?.let { outState.putString(KEY_MESSAGE_ACTION, it.name) }
-        }
+        camera.saveState(outState, crosshair = if (mapPoint.active) mapPoint.spotNow() else null)
         location.saveState(outState)
         firstRun.steps.saveState(outState)
         outState.putBoolean(KEY_PROFILE, showProfileDialog)
@@ -563,16 +609,11 @@ class MainActivity : ComponentActivity() {
         compass.saveState(outState)
         ride.saveState(outState)
         help.saveState(outState)
-        emergency.saveState(outState)
         parking.saveState(outState)
     }
 
     companion object {
         private const val TAG = "MainActivity"
-        private const val KEY_ENGINE = "map.engine"
-        private const val KEY_CAMERA = "map.camera"
-        private const val KEY_MESSAGE = "map.message"
-        private const val KEY_MESSAGE_ACTION = "map.messageAction"
         private const val KEY_PROFILE = "record.profile"
         const val LIVE_TICK_MS = 1_000L
         const val PLANNER_HIT_DP = 24 // Planerpunkt antippen: großzügiger Bereich um den Kreis (14 dp)

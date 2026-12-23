@@ -32,7 +32,7 @@ class TrackGuideTest {
         val away = (1..30).map { guide.update(at(400.0, -2.0 * it)) }
         val warning = away.flatMap { it.announcements }.single()
         assertEquals(Kind.OFF_ROUTE, warning.kind)
-        assertEquals("Achtung, Sie haben den Track verlassen. Abstand 50 Meter.", warning.text) // erkannt bei 46 m, auf 10 m gerundet
+        assertEquals("Achtung, du hast den Track verlassen. Abstand 50 Meter.", warning.text) // erkannt bei 46 m, auf 10 m gerundet
         assertTrue(away.last().offTrack)
     }
 

@@ -11,7 +11,7 @@ import java.io.File
 import kotlin.math.abs
 import kotlin.math.cos
 
-/** Art eines Ziels: acht für „In der Nähe“, [RESCUE_POINT] und [DEFIBRILLATOR] für die Notfall-Seite. */
+/** Art eines Ziels, je eine Kachel in „In der Nähe“. */
 enum class NearbyKind {
     FOOD,
     WATER,
@@ -21,8 +21,6 @@ enum class NearbyKind {
     PARKING,
     VIEWPOINT,
     MEDICAL,
-    RESCUE_POINT,
-    DEFIBRILLATOR,
 }
 
 /**
@@ -35,7 +33,7 @@ enum class NearbyAccess { FREE, RESTRICTED, UNKNOWN }
 enum class NearbyCoverage { COMPLETE, PARTIAL, NONE }
 
 /**
- * Ein Ziel im Umkreis. [name] fehlt oft (Schutzhütte, Parkplatz, Trinkwasser); beim Rettungspunkt ist es seine Nummer.
+ * Ein Ziel im Umkreis. [name] fehlt oft (Schutzhütte, Parkplatz, Trinkwasser).
  * [type] ist der OSM-Wert für die genauere Bezeichnung, z. B. `cafe`, `bus_stop`, `pharmacy`. [bearingDeg]: 0 = Nord,
  * 90 = Ost; das Wort dazu liefert `GuidanceSession.compassWord`.
  */
@@ -195,7 +193,8 @@ class NearbyReader(private val maxPlaces: Int = MAX_PLACES) {
             val point = position().let { GeoPoint(it.latitude, it.longitude) }
             val distance = TrackStats.distanceMeters(search.center, point)
             if (distance > search.radiusM) continue
-            search.found += NearbyPlace(nameOf(kind, tags), kind, type, point, distance, PlaceSearch.bearing(search.center, point), accessOf(tags))
+            val name = PlaceIndex.cleanName(value(tags, "name").orEmpty()).ifEmpty { null }
+            search.found += NearbyPlace(name, kind, type, point, distance, PlaceSearch.bearing(search.center, point), accessOf(tags))
         }
     }
 
@@ -205,16 +204,10 @@ class NearbyReader(private val maxPlaces: Int = MAX_PLACES) {
         (ring.minOf { it.longitude } + ring.maxOf { it.longitude }) / 2,
     )
 
-    /** OpenAndroMaps legt die Nummer eines Rettungspunkts („5608-528“) im Feld der Hausnummer ab. */
-    private fun nameOf(kind: NearbyKind, tags: List<Tag>): String? {
-        val keys = if (kind == NearbyKind.RESCUE_POINT) listOf("addr:housenumber", "ref", "name") else listOf("name")
-        return keys.firstNotNullOfOrNull { key -> PlaceIndex.cleanName(value(tags, key).orEmpty()).ifEmpty { null } }
-    }
-
     /**
      * Sortiert nach Entfernung und lässt Doppelte weg. Dasselbe Ziel steht mehrfach da: als Punkt und als Fläche, am
      * Kachelrand in zwei Stücke geschnitten, in zwei Karten, als Haltestelle auf beiden Straßenseiten. Ein Ziel mit
-     * eingeschränktem Zugang verdeckt kein anderes: Neben dem Defibrillator in der Firma kann ein öffentlicher hängen.
+     * eingeschränktem Zugang verdeckt kein anderes: Neben dem Parkplatz nur für Kunden kann ein öffentlicher liegen.
      */
     private fun withoutDuplicates(found: List<NearbyPlace>): List<NearbyPlace> {
         val kept = mutableListOf<NearbyPlace>()
@@ -275,9 +268,6 @@ class NearbyReader(private val maxPlaces: Int = MAX_PLACES) {
         private val CLOSED = setOf("private", "no", "acc_no", "permit")
         private val OPEN = setOf("yes", "permissive", "public")
 
-        /** Zählen im Notfall immer; der Zugang steht in [NearbyPlace.access]. */
-        private val EMERGENCY = setOf(NearbyKind.RESCUE_POINT, NearbyKind.DEFIBRILLATOR, NearbyKind.MEDICAL)
-
         /** Kacheln, die der Kreis berührt, die nächste zuerst. */
         private fun tilesAround(c: GeoPoint, radiusM: Double): List<MapTile> {
             val dLat = radiusM / METERS_PER_DEGREE
@@ -303,7 +293,8 @@ class NearbyReader(private val maxPlaces: Int = MAX_PLACES) {
         internal fun typeOf(kind: NearbyKind, tags: List<Tag>): String? {
             val amenity = value(tags, "amenity")
             val tourism = value(tags, "tourism")
-            if (kind !in EMERGENCY && value(tags, "access") in CLOSED) return null
+            // Arzt, Apotheke und Krankenhaus zählen immer; der Zugang steht in [NearbyPlace.access].
+            if (kind != NearbyKind.MEDICAL && value(tags, "access") in CLOSED) return null
             return when (kind) {
                 NearbyKind.FOOD -> amenity.takeIf { it in FOOD } ?: tourism.takeIf { it == "alpine_hut" }
                 NearbyKind.WATER -> "drinking_water".takeIf {
@@ -319,8 +310,6 @@ class NearbyReader(private val maxPlaces: Int = MAX_PLACES) {
                 NearbyKind.PARKING -> amenity.takeIf { it == "parking" }
                 NearbyKind.VIEWPOINT -> tourism.takeIf { it == "viewpoint" }
                 NearbyKind.MEDICAL -> amenity.takeIf { it in MEDICAL }
-                NearbyKind.RESCUE_POINT -> value(tags, "highway").takeIf { it == "emergency_access_point" }
-                NearbyKind.DEFIBRILLATOR -> value(tags, "emergency").takeIf { it == "defibrillator" }
             }
         }
     }

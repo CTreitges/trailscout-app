@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.em
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.guide.NavFormat
 import de.ctreitges.locuscraft.guide.NavState
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.library.TrackPointEntity
 import de.ctreitges.locuscraft.location.LocationAccess
 import de.ctreitges.locuscraft.location.MapLocation.Companion.toCourseFix
@@ -73,6 +74,7 @@ private const val ASCENT_MS = 10_000L
 data class RideActions(
     val onBack: () -> Unit,
     val onAllowLocation: () -> Unit = {},
+    val onOpenAppSettings: () -> Unit = {},
     val onAllowPrecise: () -> Unit = {},
     val onLocationSettings: () -> Unit = {},
     val onRecordingProblem: (ProblemAction) -> Unit = {},
@@ -90,6 +92,7 @@ fun LiveRideScreen(
     navigation: NavState?,
     actions: RideActions,
     modifier: Modifier = Modifier,
+    denied: Boolean = false,
 ) {
     val context = LocalContext.current
     val altitudes = remember { AltitudeConverter() }
@@ -130,7 +133,7 @@ fun LiveRideScreen(
             delay(ASCENT_MS)
         }
     }
-    RideScreen(RideInput(now, recording, ascent, fix, fixAgeMs, navigation, access, locationOn), actions, modifier)
+    RideScreen(RideInput(now, recording, ascent, fix, fixAgeMs, navigation, access, locationOn, denied), actions, modifier)
 }
 
 /**
@@ -141,7 +144,7 @@ fun LiveRideScreen(
 fun RideScreen(input: RideInput, actions: RideActions, modifier: Modifier = Modifier) {
     val values = RideRules.values(input)
     Column(modifier = modifier.fillMaxSize()) {
-        TsTopBar(stringResource(R.string.ride_title), onBack = actions.onBack)
+        TsTopBar(stringResource(R.string.ride_title), onBack = actions.onBack, help = HelpPlace.RIDE)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val columns = when {
                 maxWidth >= 600.dp -> 3
@@ -153,7 +156,7 @@ fun RideScreen(input: RideInput, actions: RideActions, modifier: Modifier = Modi
                     .padding(start = TsDimens.screenPadding, end = TsDimens.screenPadding, bottom = TsDimens.screenPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                RideRules.notice(input)?.let { NoticeBox(it, actions) }
+                RideRules.notice(input)?.let { NoticeBox(it, input.denied, actions) }
                 values.chunked(columns).forEach { row ->
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         row.forEach { ValueBox(it, if (columns == 1) 104.dp else 72.dp, Modifier.weight(1f).fillMaxHeight()) }
@@ -224,13 +227,13 @@ private fun label(field: RideField): Int = when (field) {
 }
 
 @Composable
-private fun NoticeBox(notice: RideNotice, actions: RideActions) {
+private fun NoticeBox(notice: RideNotice, denied: Boolean, actions: RideActions) {
+    val permission = permissionHelp(denied, actions.onAllowLocation, actions.onOpenAppSettings).takeIf { notice == RideNotice.NoPermission }
     val button: Pair<Int, () -> Unit>? = when (notice) {
         is RideNotice.Problem -> notice.problem.action?.let { action -> RecordingTexts.action(action) to { actions.onRecordingProblem(action) } }
-        RideNotice.NoPermission -> R.string.share_location_allow to actions.onAllowLocation
         RideNotice.ApproximateOnly -> R.string.ride_allow_precise to actions.onAllowPrecise
         RideNotice.LocationOff -> R.string.rec_action_location_on to actions.onLocationSettings
-        else -> null
+        else -> permission?.let { it.button to it.onClick }
     }
     val calm = notice == RideNotice.Searching || notice == RideNotice.NoSpeed || notice == RideNotice.Paused || notice is RideNotice.Arrived
     Surface(
@@ -244,7 +247,7 @@ private fun NoticeBox(notice: RideNotice, actions: RideActions) {
             val spoken = if (notice is RideNotice.OffRoute) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             Row(spoken, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (!calm) Icon(painterResource(R.drawable.ic_warning), contentDescription = null)
-                Text(noticeText(notice), style = MaterialTheme.typography.titleLarge)
+                Text(permission?.let { stringResource(it.text) } ?: noticeText(notice), style = MaterialTheme.typography.titleLarge)
             }
             button?.let { (text, onClick) -> TsPrimaryButton(stringResource(text), onClick, Modifier.fillMaxWidth()) }
         }

@@ -9,9 +9,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!--
-      Routing-Daten von brouter.de laden (M2a, ADR 0003) und Ortssuche bei photon.komoot.io (M2b, nur der Suchtext,
-      Bedrohungsmodell R9, R11–R17). Nur HTTPS: Klartext ist ab targetSdk 28 ohnehin gesperrt (R7, R11). Sonst nutzt
-      die App kein Netz; Karte und Routing laufen offline.
+      Vier Zugriffe, jeder nur auf einen Tipp des Nutzers (docs/threat-model.md):
+      Offline-Routen von brouter.de (M2a, ADR 0003, R1–R10), Ortssuche bei photon.komoot.io (nur der Suchtext, R11–R17),
+      Wetter von api.brightsky.dev (nur die auf Zehntelgrad gerundete Gegend, W1–W9) und
+      Höhendaten von elevation-tiles-prod.s3.amazonaws.com (nur der Name des Gebiets von 1° × 1°, E1–E9).
+      Nur HTTPS: Klartext ist ab targetSdk 28 ohnehin gesperrt (R7, R11). Karte und Routenberechnung laufen offline.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- TS-INTERNET: „Keine Internetverbindung“ nur, wenn das Gerät wirklich kein geprüftes Netz hat. -->

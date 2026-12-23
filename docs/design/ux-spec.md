@@ -7,7 +7,7 @@ eigene Farben (außer dem Akzent, siehe §2) und eigene Motive. Die Bedienung is
 
 ## 1. Name
 
-- Sichtbarer Name überall: **TrailScout** (Launcher, Titel, „Teilen“/„Öffnen mit“: „In TrailScout übernehmen“,
+- Sichtbarer Name überall: **TrailScout** (Launcher, Titel, „Teilen“/„Öffnen mit“: „Zu TrailScout hinzufügen“,
   GPX-Kennung `creator`, Version in den Einstellungen unter „Über TrailScout“).
 - Bleibt: `applicationId` und Pakete `de.ctreitges.locuscraft`, Repo und Ordner `locus-craft` (Daten auf dem Handy,
   Update ohne Neuinstallation). Hinweise auf die fremde App Locus als Austauschpartner bleiben („GPX – für Locus …“).
@@ -27,7 +27,7 @@ Kein Dynamic Color, kein `isSystemInDarkTheme()`.
 | `background` / `surface` | `#0F1311` | Fenster, Scaffold, Statusleisten-Grund |
 | `surfaceContainerLowest` | `#0A0D0B` | — |
 | `surfaceContainerLow` | `#161B18` | — |
-| `surfaceContainer` | `#1B211D` | Karten (Ordner, Karten-Liste, Routing-Daten), untere Leisten (Status, Planer, Aufzeichnung, Koordinaten), Quellenangabe |
+| `surfaceContainer` | `#1B211D` | Karten (Ordner, Karten-Liste, Offline-Routen), untere Leisten (Status, Planer, Aufzeichnung, Koordinaten), Quellenangabe |
 | `surfaceContainerHigh` | `#252C27` | gewählte Karte, Dialoge, Standort-Hinweis über der Karte |
 | `surfaceContainerHighest` | `#2F3731` | Schalter-Spur, Fortschritts-Spur |
 | `surfaceBright` | `#353E38` | Menüs |
@@ -104,8 +104,14 @@ Primär = gefüllter Knopf, Sekundär = Tonal bzw. umrandet, Tertiär = Text-Kno
 Kartenbildschirm: Karte bis zum oberen Rand mit dunklem Verlauf hinter der Statusleiste, darauf nur Nadel, Plus/Minus und
 Folgen; unten die Leiste Aufzeichnen · Menü · Punkt hier (`MapBar`), alles Weitere im Menü (`ToolboxSheet`, je Funktion
 eine Zeile in `MenuEntries.kt`). Maße und Zustände: `docs/design/map-screen.md`. Meldungen liegen in jedem
-Zustand als `TsMessageBar` auf der Karte über der Leiste (`MapMessages`, map-screen.md §2.6), höchstens eine zugleich. Den
-Hinweis auf das lange Tippen zeigt das Menü. Quellenangabe klein unten links über MapLibre-Logo und (i), Tippen öffnet den
+Zustand als `TsMessageBar` auf der Karte über der Leiste (`MapMessages`, map-screen.md §2.6), höchstens eine zugleich. Nach
+„Stopp“ ist jeder Knopf ganz zu sehen oder durch Rollen ganz erreichbar. Normal stehen alle, nur der Text darüber rollt, und
+240 dp Karte bleiben frei; brauchen die Knöpfe den Platz, bis hinunter zu 96 dp. Reicht das nicht, rollen die übrigen Knöpfe
+mit dem Text, „Verwerfen“ und „Schließen“ stehen. Weniger als 96 dp Karte gibt es nur, wenn ein Knopf sonst nicht ganz in den
+rollenden Teil passte: Knöpfe gehen der Karte vor. Reicht es auch ganz ohne Karte nicht (hohe Abbiege-Karte, Meldung und
+Planer zugleich), rollt das ganze Feld samt diesen beiden, auf niedrigem Bildschirm die ganze Leiste. Auch hochkant rollt die ganze Leiste,
+sobald für das Feld weniger als sein höchster Knopf übrig bliebe. Den Hinweis auf das lange Tippen zeigt das Menü. Quellenangabe klein unten links über
+MapLibre-Logo und (i), Tippen öffnet den
 vollen Wortlaut; darüber der Maßstab. Knopfreihen und Vorschlags-Chips brechen
 um, statt abgeschnitten zu werden oder seitlich zu scrollen. System-Leisten randlos mit hellen
 Symbolen (`enableDarkEdgeToEdge()`), Fenster-Hintergrund `ts_background` schon vor dem ersten Compose-Frame.
@@ -118,8 +124,7 @@ Material Symbols Rounded, Weight 400, Fill 0, 24 dp, aus `github.com/google/mate
 (`symbols/android/<name>/materialsymbolsrounded/<name>_24px.xml`, Apache 2.0, Lizenz in
 `assets/licenses/material-symbols-Apache-2.0.txt`). Je Symbol `res/drawable/ic_<name>.xml` mit Quellkommentar, ohne
 `android:tint` (Farbe per Compose `tint` bzw. `LocalContentColor` des Knopfs). Keine Emojis in Code und Texten
-(`IconResourcesTest`). In Knöpfen steht das Symbol dekorativ vor dem Text (`IconLabel`, 24 dp, 8 dp Abstand), in den
-drei Planer-Knöpfen darüber (`IconOverLabel`, 22 dp).
+(`IconResourcesTest`). In Knöpfen steht das Symbol dekorativ vor dem Text (`IconLabel`, 24 dp, 8 dp Abstand).
 
 | Wo | Symbole |
 |---|---|
@@ -127,7 +132,7 @@ drei Planer-Knöpfen darüber (`IconOverLabel`, 22 dp).
 | Aktivität (Bibliothek, Speichern, Profil, Planer) | Wandern `hiking` · Rad `directions_bike` |
 | Karte, Leiste und Menü | eigene Zeichen `ic_ts_*` mit festen Farben (map-screen.md §5.1), nie eingefärbt · Plus `add` · Minus `remove` · Pausiert `pause` |
 | Aufzeichnung | Pause `pause` · Weiter `play_arrow` · Stopp `stop` |
-| Planer | Punkt löschen `delete` · Fertig `check` · Mein Standort als Start `my_location` · Speichern `save` · Teilen `share` · Beenden `close` · Routing-Daten laden `download` |
+| Planer | Punkt löschen `delete` · Fertig `check` · Mein Standort als Start `my_location` · Speichern `save` · Teilen `share` · Beenden `close` · Offline-Routen laden `download` |
 | Bibliothek | Ordner `folder` · Teilen `share` · Löschen `delete` |
 | In der Nähe (Kacheln, 32 dp über dem Text) | Einkehr `restaurant` · Trinkwasser `water_drop` · Schutzhütte `home` · WC `wc` · Bus & Bahn `directions_bus` · Parkplatz `local_parking` · Aussicht `landscape` · Arzt & Apotheke `medical_services` |
 
@@ -151,7 +156,7 @@ jeden Pfadpunkt samt halber Strichstärke.
 - **Monochrom** `ic_launcher_monochrome.xml`: Berg, Stange (Strich 3) und Fahne in `#FFFFFF`, ohne Pfad.
 - `mipmap-anydpi-v26/ic_launcher.xml` und `ic_launcher_round.xml` (gleiche Ebenen), Manifest `android:icon`/`roundIcon`.
 
-### 5.3 Teilen-Ziel-Icon („In TrailScout übernehmen“)
+### 5.3 Teilen-Ziel-Icon („Zu TrailScout hinzufügen“)
 
 `mipmap-anydpi-v26/ic_share_target.xml` an `ImportActivity`: gleicher Hintergrund; Vordergrund
 `ic_share_foreground.xml` = kleinerer Berg links `M28,72 L44,46 L52,58 L57,51 L68,72 Z` (`ts_primary`) und rechts ein Pfeil

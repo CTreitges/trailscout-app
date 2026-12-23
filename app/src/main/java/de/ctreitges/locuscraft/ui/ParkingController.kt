@@ -14,6 +14,7 @@ import de.ctreitges.locuscraft.points.PointRules
 import de.ctreitges.locuscraft.points.PointSymbol
 import de.ctreitges.locuscraft.share.LocationShare
 import de.ctreitges.locuscraft.track.GeoPoint
+import de.ctreitges.locuscraft.ui.library.HiddenPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -56,7 +57,7 @@ internal fun routeToCar(
     then: (GeoPoint) -> Unit,
 ) {
     val at = GeoPoint(car.lat, car.lon)
-    route.start(at, here) {
+    route.start(at, here, inexactToo = true) {
         parking.close()
         coords.routed()
         then(at)
@@ -69,6 +70,10 @@ class ParkingController(
     private val scope: CoroutineScope,
     private val spot: ParkingSpot,
     private val points: ParkingPoints,
+    /** Der Ordner ist ausgeblendet: die Meldung mit „Einblenden“, statt [notice]. */
+    private val onHidden: (HiddenPoint) -> Unit,
+    /** Der Punkt steht in der Datenbank. */
+    private val onSaved: (pointId: Long) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     var isOpen by mutableStateOf(false)
@@ -90,10 +95,10 @@ class ParkingController(
     @OptIn(ExperimentalCoroutinesApi::class)
     fun start() {
         scope.launch {
-            spot.pointIds.flatMapLatest { id -> if (id == null) flowOf(null to null) else points.point(id).map { id to it } }
-                .collect { (id, point) ->
-                    // In der Bibliothek gelöscht: Der Parkplatz ist damit auch weg.
-                    if (id != null && point == null && spot.pointId == id) spot.forget()
+            spot.pointIds.flatMapLatest { id -> if (id == null) flowOf(null) else points.point(id) }
+                .collect { point ->
+                    // In der Bibliothek gelöscht: kein Parkplatz mehr. Die Nummer bleibt gemerkt, denn „Rückgängig“ holt
+                    // den Punkt mit ihr zurück; für einen anderen Punkt wird sie nie wieder vergeben.
                     car = point
                     ready = true
                 }
@@ -124,10 +129,11 @@ class ParkingController(
                     points.add(point, resources.getString(R.string.parking_folder)).also { spot.remember(it.first.id) }
                 }
                 car = stored
-                notice = if (folder != null && !folder.visible) {
-                    resources.getString(R.string.parking_saved_hidden, folder.name)
+                onSaved(stored.id)
+                if (folder != null && !folder.visible) {
+                    onHidden(HiddenPoint(folder.id, stored.id, resources.getString(R.string.parking_saved_hidden, folder.name)))
                 } else {
-                    resources.getString(R.string.parking_saved)
+                    notice = resources.getString(R.string.parking_saved)
                 }
             } catch (e: CancellationException) {
                 throw e

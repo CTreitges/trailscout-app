@@ -43,6 +43,8 @@ class DocumentFolder(private val resolver: ContentResolver, tree: Uri) : SaveFol
         return false
     }
 
+    override fun hasContent(id: String): Boolean = resolver.openInputStream(Uri.parse(id))?.use { it.read() != -1 } ?: false
+
     override fun delete(id: String) {
         if (!DocumentsContract.deleteDocument(resolver, Uri.parse(id))) throw IOException("Datei nicht entfernt")
     }

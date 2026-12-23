@@ -63,6 +63,8 @@ class SafeSaveTest {
             return id to (if (reportedSize == -1L) files.getValue(id).size.toLong() else reportedSize)
         }
 
+        override fun hasContent(id: String) = files.getValue(id).isNotEmpty()
+
         override fun delete(id: String) {
             step("delete")
             deleted += id
@@ -76,11 +78,11 @@ class SafeSaveTest {
     fun writesUnderPartNameThenRenames() {
         val folder = FakeFolder()
         val src = source()
-        val name = SafeSave.save(folder, src, "TrailScout-Sicherung-1.zip")
+        val (id, name) = SafeSave.save(folder, src, "TrailScout-Sicherung-1.zip")
         assertEquals("TrailScout-Sicherung-1.zip", name)
         assertEquals(listOf("TrailScout-Sicherung-1.zip.part"), folder.created)
         assertEquals(setOf("TrailScout-Sicherung-1.zip"), folder.files.keys)
-        assertArrayEquals(src.readBytes(), folder.files.getValue(name))
+        assertArrayEquals("Kennung der fertigen Datei, nicht der Teil-Datei", src.readBytes(), folder.files.getValue(id))
         assertTrue(folder.deleted.isEmpty())
     }
 
@@ -127,7 +129,7 @@ class SafeSaveTest {
     fun folderWithoutRenameGetsTheFileDirectly() {
         val folder = FakeFolder(renamable = false)
         val src = source()
-        assertEquals("s.zip", SafeSave.save(folder, src, "s.zip"))
+        assertEquals("s.zip", SafeSave.save(folder, src, "s.zip").name)
         assertEquals(listOf("s.zip.part", "s.zip"), folder.created)
         assertEquals(listOf("s.zip.part"), folder.deleted)
         assertEquals(setOf("s.zip"), folder.files.keys)
@@ -137,7 +139,7 @@ class SafeSaveTest {
     @Test
     fun failedRenameFallsBackToDirectWrite() {
         val folder = FakeFolder(failOn = setOf("rename"))
-        assertEquals("s.zip", SafeSave.save(folder, source(), "s.zip"))
+        assertEquals("s.zip", SafeSave.save(folder, source(), "s.zip").name)
         assertEquals(setOf("s.zip"), folder.files.keys)
         assertEquals(listOf("s.zip.part"), folder.deleted)
     }
@@ -164,7 +166,7 @@ class SafeSaveTest {
     fun unknownOrZeroSizeIsAccepted() {
         for (size in listOf<Long?>(null, 0L)) {
             val folder = FakeFolder(reportedSize = size)
-            assertEquals("s.zip", SafeSave.save(folder, source(), "s.zip"))
+            assertEquals("s.zip", SafeSave.save(folder, source(), "s.zip").name)
             assertEquals(setOf("s.zip"), folder.files.keys)
         }
     }
@@ -172,7 +174,7 @@ class SafeSaveTest {
     @Test
     fun finishedBackupStaysWhenReadingItsNameFails() {
         val folder = FakeFolder(failOn = setOf("describe"))
-        assertEquals("s.zip", SafeSave.save(folder, source(), "s.zip"))
+        assertEquals("s.zip", SafeSave.save(folder, source(), "s.zip").name)
         assertEquals(setOf("s.zip"), folder.files.keys)
         assertTrue(folder.deleted.isEmpty())
     }

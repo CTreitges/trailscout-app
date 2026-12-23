@@ -39,14 +39,16 @@ class GuidanceStarter(
     private val askPermissions: () -> Unit,
     /** Meldung, die zu den App-Einstellungen führt. */
     private val onNeedsSettings: (String) -> Unit = onMessage,
+    /** Meldung, die mit der Navigation endet. */
+    private val onWhileGuided: (String) -> Unit = onMessage,
     /** Nach dem Start des Dienstes, bei Route und Track gleich: Planer weglegen, Markierung weg. */
     private val onStarted: () -> Unit,
 ) {
-    /** Läuft schon eine Navigation, erst fragen (map-screen.md §2.3). */
-    internal val replace = NavigationReplace(running = { NavigationHub.state.value?.view?.finished == false }, begin = ::startNow)
-
     /** Navigation bzw. Track folgen, das auf die Standort-Erlaubnis wartet; übersteht das Drehen. */
     private val waiting = ViewModelProvider(activity)[WaitingTarget::class.java]
+
+    /** Läuft schon eine Navigation, erst fragen (map-screen.md §2.3). */
+    internal val replace = NavigationReplace(running = { NavigationHub.state.value?.view?.finished == false }, waiting.question, begin = ::startNow)
 
     /** Liefert true, wenn es wirklich losgeht. */
     fun onPermission(): Boolean {
@@ -80,7 +82,7 @@ class GuidanceStarter(
         }
         onStarted()
         location.follow()
-        waiting.silent?.takeIf { it.first === target }?.let { onMessage(activity.getString(it.second.text())) }
+        waiting.silent?.takeIf { it.first === target }?.let { onWhileGuided(activity.getString(it.second.text())) }
         waiting.silent = null
     }
 
@@ -150,6 +152,7 @@ class GuidanceStarter(
  */
 class WaitingTarget : ViewModel() {
     var target: GuidanceTarget? = null
+    val question = NavigationReplace.Question()
 
     /** Ziel ohne Abbiege-Ansagen und warum: Die Meldung kommt, wenn genau diese Führung beginnt, auch nach dem Drehen. */
     var silent: Pair<GuidanceTarget, RouteMatch.Reason>? = null

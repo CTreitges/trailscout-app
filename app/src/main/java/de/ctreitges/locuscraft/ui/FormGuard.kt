@@ -1,6 +1,5 @@
 package de.ctreitges.locuscraft.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.points.PointForm
 import de.ctreitges.locuscraft.recording.SaveForm
+import de.ctreitges.locuscraft.ui.components.ScreenBackHandler
 import de.ctreitges.locuscraft.ui.components.TsPrimaryButton
 import de.ctreitges.locuscraft.ui.components.TsSecondaryButton
 import de.ctreitges.locuscraft.ui.theme.TsDimens
@@ -48,7 +48,7 @@ private fun nameChanged(initial: String, now: String) = now.trim().ifEmpty { ini
  * Schließen eines Formulars ohne stillen Verlust: Unverändert ruft es sofort [onDiscard] auf, geändert fragt es erst
  * („Speichern“, „Weiter bearbeiten“, „Verwerfen“). Die Zurück-Geste meldet dieser Baustein selbst an; Zurück-Pfeil und
  * „Abbrechen“ rufen das Ergebnis auf, so gilt überall dieselbe Regel. [backEnabled] = false, solange ein anderer
- * Bildschirm über dem Formular liegt.
+ * Bildschirm über dem Formular liegt; die Hilfe zählt von selbst.
  */
 @Composable
 internal fun rememberFormClose(
@@ -63,7 +63,7 @@ internal fun rememberFormClose(
 ): () -> Unit {
     var asking by rememberSaveable { mutableStateOf(false) }
     val close = { if (changed) asking = true else onDiscard() }
-    BackHandler(enabled = backEnabled) { close() }
+    ScreenBackHandler(enabled = backEnabled) { close() }
     if (asking) {
         AlertDialog(
             onDismissRequest = { asking = false },

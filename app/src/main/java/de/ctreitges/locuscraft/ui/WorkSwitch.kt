@@ -18,6 +18,8 @@ class WorkSwitch(
     private val measure: MeasureController,
     /** Das Fadenkreuz liegt über jeder Arbeit: Es endet, wenn eine neue beginnt, sonst wäre sie nicht zu sehen. */
     private val mapPoint: MapPointController,
+    /** Ein Ziel steht in der Leiste vor jeder Arbeit: Beginnt Messen oder Rundtour, macht es Platz. */
+    private val coords: CoordinatesController,
 ) {
     /** Eine der drei ist offen; das Tippen auf die Karte gehört dann ihr. */
     val active: Boolean get() = planner.active || measure.active || round.active
@@ -31,6 +33,7 @@ class WorkSwitch(
         mapPoint.close()
         leaveMeasuring {
             round.close()
+            coords.comeBack() // „Route planen“ nimmt es mit
             then()
         }
     }
@@ -65,16 +68,25 @@ class WorkSwitch(
 
     fun toRound() {
         mapPoint.close()
-        if (round.active) return
-        leaveMeasuring { planner.requestClose(then = round::open) }
+        if (round.active) return coords.stepAside()
+        leaveMeasuring {
+            planner.requestClose {
+                coords.stepAside()
+                round.open()
+            }
+        }
     }
 
     fun toMeasure() {
         mapPoint.close()
-        if (measure.active) return
+        if (measure.active) return coords.stepAside()
+        val begin = {
+            coords.stepAside()
+            measure.open()
+        }
         round.close()
         // Ein für die Navigation weggelegter Plan stört nicht: Er kommt erst nach ihr und nach dem Messen wieder.
-        if (planner.active) planner.requestClose(then = measure::open) else measure.open()
+        if (planner.active) planner.requestClose(then = begin) else begin()
     }
 
     private fun leaveMeasuring(then: () -> Unit) {

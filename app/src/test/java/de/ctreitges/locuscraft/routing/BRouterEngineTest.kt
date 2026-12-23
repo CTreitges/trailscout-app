@@ -241,6 +241,8 @@ class BRouterEngineTest {
             "file of size 5000000 too short, should be 183094016",
             "lookup version mismatch (old rd5?) lookups.dat=11 /tmp/E5_N50.rd5=10",
             "top index checksum error",
+            "checkum error", // Schreibweise von OsmFile bei beschädigtem Inhalt
+            "old, unsupported data-format",
             "error reading datafile E5_N50.rd5: java.io.EOFException",
         ).forEach { assertTrue(it, BRouterEngine.classify(it) is RouteResult.BrokenTiles) }
         // Kachelname, der nicht dem Muster entspricht, wird nicht übernommen (R5)

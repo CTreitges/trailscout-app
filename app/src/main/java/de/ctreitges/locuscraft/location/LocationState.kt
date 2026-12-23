@@ -16,7 +16,7 @@ enum class FollowStart { ZOOM_NOW, ZOOM_WHILE_TRACKING, TRANSITION }
 enum class LocationStatus { NONE, SEARCHING, APPROXIMATE, OFF }
 
 /** Was „Punkt hier“ auslöst. */
-enum class PointHere { ASK_PERMISSION, NEEDS_PRECISE, NO_FIX, SAVE }
+enum class PointHere { ASK_PERMISSION, SWITCHED_OFF, NEEDS_PRECISE, NO_FIX, TOO_INEXACT, SAVE }
 
 /** Reine Regeln für Standort-Anzeige und Berechtigung, ohne Android — damit sie per Unit-Test prüfbar sind. */
 object LocationState {
@@ -26,6 +26,15 @@ object LocationState {
     /** Android liefert ungefähre Positionen gedrosselt (etwa alle 10 min); vorher nicht grau zeigen. */
     const val STALE_AFTER_APPROXIMATE_MS = 15 * 60_000L
 
+    /** Gröber ist eine Position oft Hunderte Meter daneben (Netz statt GPS); gilt für „Punkt hier“ und den Parkplatz. */
+    const val MAX_POINT_ACCURACY_M = 50f
+
+    /** So viel gröber als in der Meldung genannt darf die Position bei „Trotzdem speichern“ sein: Sie schwankt ständig. */
+    private const val AGREED_FACTOR = 1.5f
+
+    /** Gilt das „Trotzdem speichern“ zu einer Meldung mit [saidM] auch für eine Position mit [nowM]? null = nichts genannt. */
+    fun stillAgreed(saidM: Float?, nowM: Float?): Boolean = saidM != null && nowM != null && nowM <= saidM * AGREED_FACTOR
+
     fun access(fine: Boolean, coarse: Boolean): LocationAccess = when {
         fine -> LocationAccess.PRECISE
         coarse -> LocationAccess.APPROXIMATE
@@ -34,13 +43,20 @@ object LocationState {
 
     /**
      * Ein Punkt entsteht nur mit frischer, genauer Position: An einer alten Stelle wäre er falsch (Wald, Tunnel, GPS
-     * aus), und der ungefähre Standort liegt bis zu Kilometer daneben (Review PR #33).
+     * aus), und der ungefähre Standort liegt bis zu Kilometer daneben (Review PR #33). Ist der Standort am Handy aus
+     * ([locationOn] = false), hilft Warten nie; eine eben noch gemessene Position gilt trotzdem. Ist sie gröber als
+     * [MAX_POINT_ACCURACY_M], entscheidet der Nutzer; [accuracyM] = null heißt: Genauigkeit unbekannt.
      */
-    fun pointHere(access: LocationAccess, fix: FixState): PointHere = when {
-        access == LocationAccess.NONE -> PointHere.ASK_PERMISSION
-        access == LocationAccess.APPROXIMATE -> PointHere.NEEDS_PRECISE
-        fix != FixState.FRESH -> PointHere.NO_FIX
-        else -> PointHere.SAVE
+    fun pointHere(access: LocationAccess, fix: FixState, locationOn: Boolean, accuracyM: Float? = null): PointHere {
+        val precise = access == LocationAccess.PRECISE
+        return when {
+            access == LocationAccess.NONE -> PointHere.ASK_PERMISSION
+            !locationOn && !(precise && fix == FixState.FRESH) -> PointHere.SWITCHED_OFF
+            !precise -> PointHere.NEEDS_PRECISE
+            fix != FixState.FRESH -> PointHere.NO_FIX
+            accuracyM != null && accuracyM > MAX_POINT_ACCURACY_M -> PointHere.TOO_INEXACT
+            else -> PointHere.SAVE
+        }
     }
 
     fun staleAfterMs(access: LocationAccess): Long =

@@ -32,13 +32,14 @@ class TsMenuItem(
     val onClick: () -> Unit,
 )
 
-/** Drei-Punkte-Knopf „Mehr“ (56 dp) mit Menü für seltene Aufgaben. Die Hauptaktion eines Bildschirms gehört nicht hinein. */
+/** Drei-Punkte-Knopf „Mehr“ (56 dp) mit Menü für seltene Aufgaben. Die Hauptaktion eines Bildschirms gehört nicht hinein.
+ * [description] nennt dem Vorleser, wozu das Menü gehört, wenn mehrere auf dem Bildschirm stehen. */
 @Composable
-fun TsMoreMenu(items: List<TsMenuItem>, modifier: Modifier = Modifier) {
+fun TsMoreMenu(items: List<TsMenuItem>, modifier: Modifier = Modifier, description: String = stringResource(R.string.base_more)) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box(modifier) {
         IconButton(onClick = { open = true }, modifier = Modifier.size(TsDimens.buttonHeight)) {
-            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.base_more))
+            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = description)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = MaterialTheme.colorScheme.surfaceBright) {
             items.forEach { item ->

@@ -27,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mapsforge.core.model.LatLong
 import org.mapsforge.core.model.MapPosition
+import org.mapsforge.core.model.Rotation
 import org.mapsforge.map.model.DisplayModel
 import org.mapsforge.map.model.MapViewPosition
 import org.robolectric.Shadows.shadowOf
@@ -416,6 +417,17 @@ class MapsforgeLocationTest {
         assertBearing(0.0)
         assertEquals(listOf(RotationMode.NORTH_UP), modes)
         sensor.turn(200f)
+        pass(500)
+        assertBearing(0.0)
+    }
+
+    /** „Norden oben“ gilt schon, die Karte liegt trotzdem schief: Die erneute Wahl richtet sie aus. */
+    @Test
+    fun northUpChosenAgainTurnsTheMapBack() {
+        turnOn(RotationMode.NORTH_UP)
+        position.rotation = Rotation(-40f, 0f, 0f)
+        assertBearing(40.0)
+        location.setRotation(RotationMode.NORTH_UP)
         pass(500)
         assertBearing(0.0)
     }

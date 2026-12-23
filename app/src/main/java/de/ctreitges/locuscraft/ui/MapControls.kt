@@ -93,7 +93,7 @@ internal fun MapScaleBar(metersPerPixel: () -> Double, modifier: Modifier = Modi
 
 /**
  * Quellenangabe „© OpenStreetMap-Mitwirkende“: feste Größe und einzeilig, auch bei großer Systemschrift — sonst deckte
- * sie Logo und (i) von MapLibre zu (Review PR #20). Sie muss lesbar bleiben, ist aber kein Bedientext.
+ * sie das Logo von MapLibre zu (Review PR #20). Sie muss lesbar bleiben, ist aber kein Bedientext.
  */
 @Composable
 internal fun MapAttribution(modifier: Modifier = Modifier, text: String = stringResource(R.string.map_attribution)) {
@@ -109,9 +109,12 @@ internal fun MapAttribution(modifier: Modifier = Modifier, text: String = string
     )
 }
 
-/** Quellenangabe auf der Karte; Tippen zeigt den vollen Wortlaut (K20). Die Schrift ist klein, die Trefferfläche nicht. */
+/**
+ * Quellenangabe auf der Karte; Tippen zeigt den vollen Wortlaut (K20), dazu [fromFile], was die Kartendatei selbst nennt.
+ * Die Schrift ist klein, die Trefferfläche nicht.
+ */
 @Composable
-internal fun MapSources(text: String, modifier: Modifier = Modifier) {
+internal fun MapSources(text: String, modifier: Modifier = Modifier, fromFile: String? = null) {
     var open by rememberSaveable { mutableStateOf(false) }
     val label = stringResource(R.string.shell2_sources_open)
     Box(
@@ -125,7 +128,7 @@ internal fun MapSources(text: String, modifier: Modifier = Modifier) {
             title = { Text(stringResource(R.string.shell2_sources_title)) },
             text = {
                 Text(
-                    stringResource(R.string.library_attribution),
+                    listOfNotNull(stringResource(R.string.library_attribution), fromFile?.let { stringResource(R.string.fixes5_file_sources, it) }).joinToString("\n\n"),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                 )

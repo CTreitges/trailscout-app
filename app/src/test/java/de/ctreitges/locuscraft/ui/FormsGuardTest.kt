@@ -225,14 +225,14 @@ class FormsGuardTest {
     @Test
     fun unchangedImportClosesAtOnce() {
         rule.setContent { Import() }
-        closesWithoutQuestion("Datei jetzt übernehmen?")
+        closesWithoutQuestion("Datei jetzt hinzufügen?")
     }
 
     @Test
     fun changedImportFolderAsksOnEveryWayOut() {
         rule.setContent { Import() }
         rule.onNodeWithText("Eifel").performClick()
-        asksFirst("Eifel", "Datei jetzt übernehmen?")
+        asksFirst("Eifel", "Datei jetzt hinzufügen?")
     }
 
     @Test
@@ -240,7 +240,7 @@ class FormsGuardTest {
         rule.setContent { Import() }
         rule.onNodeWithText("Eifel").performClick()
         exits.first().second()
-        inDialog("Übernehmen").performClick()
+        inDialog("Hinzufügen").performClick()
         assertEquals(listOf("Eifel"), saved)
     }
 
@@ -251,7 +251,7 @@ class FormsGuardTest {
         rule.setContent {
             ImportScreen(importPreview, List(60) { "Ordner Nummer $it" }, ImportActions({ saved += it }, {}, { closed++ }, {}))
         }
-        rule.onNodeWithText("Übernehmen").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Hinzufügen").assertIsDisplayed().performClick()
         assertEquals(listOf("tour"), saved)
         // Umbrechend statt seitlich: Auch der letzte Ordner ist nach unten erreichbar.
         val first = rule.onNodeWithText("Ordner Nummer 0").getUnclippedBoundsInRoot()

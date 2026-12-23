@@ -47,6 +47,8 @@ class PlannerTest {
         assertEquals(PlanState.NeedTiles(listOf("E5_N45")), Planner.stateOf(RouteResult.MissingTiles(listOf("E5_N45")), plan))
         // kaputte Kacheln: alle Kacheln der Route zum Neuladen
         assertEquals(PlanState.NeedTiles(listOf("E5_N50", "E5_N45"), broken = true), Planner.stateOf(RouteResult.BrokenTiles("too short"), plan))
+        val noted = RouteResult.BrokenTiles("too short", listOf("E5_N45"))
+        assertEquals("nur die vermerkten", PlanState.NeedTiles(listOf("E5_N45"), broken = true), Planner.stateOf(noted, plan))
         assertEquals(PlanError.TIMEOUT, (Planner.stateOf(RouteResult.Timeout, plan) as PlanState.Failed).error)
         assertEquals(PlanError.NO_ROUTE, (Planner.stateOf(RouteResult.NoRoute("x"), plan) as PlanState.Failed).error)
         assertEquals(PlanError.FAILED, (Planner.stateOf(RouteResult.Failed("x"), plan) as PlanState.Failed).error)
@@ -108,11 +110,11 @@ class PlannerTest {
 
     @Test
     fun formatsForGermanReaders() {
-        assertEquals("45 min", PlanFormat.duration(45 * 60))
-        assertEquals("3 h 10 min", PlanFormat.duration(3 * 3600 + 10 * 60 + 20))
-        assertEquals("1 h 0 min", PlanFormat.duration(3599)) // auf Minuten gerundet
-        assertEquals("850 m", PlanFormat.distance(850))
-        assertEquals("34,7 km", PlanFormat.distance(34_724))
+        assertEquals("45\u00A0min", PlanFormat.duration(45 * 60))
+        assertEquals("3\u00A0h 10\u00A0min", PlanFormat.duration(3 * 3600 + 10 * 60 + 20))
+        assertEquals("1\u00A0h 0\u00A0min", PlanFormat.duration(3599)) // auf Minuten gerundet
+        assertEquals("850\u00A0m", PlanFormat.distance(850))
+        assertEquals("34,7\u00A0km", PlanFormat.distance(34_724))
     }
 
     /**

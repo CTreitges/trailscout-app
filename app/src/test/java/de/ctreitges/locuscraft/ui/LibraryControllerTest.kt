@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.io.PointPhotos
 import de.ctreitges.locuscraft.library.FolderEntity
 import de.ctreitges.locuscraft.library.FolderRename
@@ -14,6 +15,7 @@ import de.ctreitges.locuscraft.library.TrackEntity
 import de.ctreitges.locuscraft.library.TrackPointEntity
 import de.ctreitges.locuscraft.points.PhotoRules
 import de.ctreitges.locuscraft.points.PointForm
+import de.ctreitges.locuscraft.points.PointRules
 import de.ctreitges.locuscraft.points.PointSymbol
 import de.ctreitges.locuscraft.recording.SaveForm
 import de.ctreitges.locuscraft.track.GeoPoint
@@ -25,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -169,6 +172,122 @@ class LibraryControllerTest {
         controller.saveTrackEdit(track, form)
         assertNull(controller.trackEdit)
         assertEquals("Ahrtal", lib.track(track.id)!!.name)
+    }
+
+    // --- Ordner des nächsten Punkts nach „Hier parke ich“ ---
+
+    /** So legt „Hier parke ich“ das Auto ab. */
+    private suspend fun park() = RoomParkingPoints(lib).add(
+        PointRules.newPoint(50.4, 7.1, "Parkplatz 22.12.2026 09:00", 5).copy(symbol = PointSymbol.PARKING.name),
+        context.getString(R.string.parking_folder),
+    ).first
+
+    private suspend fun folderOfNewest() = lib.allPoints().maxBy { it.id }.folderId?.let { lib.folder(it)!!.name }
+
+    private suspend fun folderInForm(): String {
+        val edit = PointEdit(PointRules.newPoint(50.3, 6.9, "Neu", 9), isNew = true)
+        return controller.folderNameFor(edit, lib.allFolders(), lib.allPoints())
+    }
+
+    @Test
+    fun parkingDoesNotMoveTheNextPoint() = runBlocking {
+        val ahr = lib.insertFolder(FolderEntity(name = "Ahr"))
+        lib.insertPoint(point("Quelle", folderId = ahr))
+        park()
+        assertEquals("Formular", "Ahr", folderInForm())
+        controller.quickPoints.add(50.3, 6.9)
+        assertEquals("Punkt hier", "Ahr", folderOfNewest())
+    }
+
+    @Test
+    fun theFirstPointAfterParkingGoesToTheUsualFolder() = runBlocking {
+        park()
+        assertEquals("Formular", "Meine Punkte", folderInForm())
+        controller.quickPoints.add(50.3, 6.9)
+        assertEquals("Punkt hier", "Meine Punkte", folderOfNewest())
+    }
+
+    /** Vor dem Fix landeten eigene Punkte im Ordner „Parkplatz“; sie ziehen die nächsten nicht weiter dorthin. */
+    @Test
+    fun anOwnPointInTheParkingFolderDoesNotKeepTheNextOnesThere() = runBlocking {
+        val car = park()
+        lib.insertPoint(point("Bank", folderId = car.folderId))
+        assertEquals("Formular", "Meine Punkte", folderInForm())
+        controller.quickPoints.add(50.3, 6.9)
+        assertEquals("Punkt hier", "Meine Punkte", folderOfNewest())
+    }
+
+    /** Ordner umbenannt: Das Auto erkennt man noch am Zeichen. Bewusst „ohne Ordner“ bleibt ohne Ordner. */
+    @Test
+    fun aRenamedParkingFolderDoesNotCountEither() = runBlocking {
+        lib.insertPoint(point("Quelle"))
+        val car = park()
+        lib.setFolderName(car.folderId!!, "Auto")
+        assertEquals("Formular", "", folderInForm())
+        controller.quickPoints.add(50.3, 6.9)
+        assertNull("Punkt hier", folderOfNewest())
+    }
+
+    // --- Ausgeblendete Ordner ---
+
+    private suspend fun onMap() = lib.observeMapPoints().first().map { it.name }
+
+    private suspend fun saveNew(name: String, folder: String) {
+        val edit = PointEdit(PointRules.newPoint(50.3, 6.9, name, 9), isNew = true)
+        controller.savePoint(edit, PointRules.form(edit.point, folder))
+    }
+
+    @Test
+    fun aNewPointIsOnTheMapEvenIfItsUsualFolderIsHidden() = runBlocking {
+        lib.insertFolder(FolderEntity(name = "Meine Punkte", visible = false))
+        assertEquals("Formular", "", folderInForm())
+        saveNew("Bank", folderInForm())
+        assertEquals(listOf("Bank"), onMap())
+
+        controller.quickPoints.add(50.3, 6.9)
+        assertNull("Punkt hier", folderOfNewest())
+        assertEquals(2, onMap().size)
+    }
+
+    /** Wer den Ordner selbst wählt, behält ihn. „Einblenden“ zeigt genau diesen Ordner und ändert sonst nichts. */
+    @Test
+    fun showingTheFolderAtTheMessageBringsThePointToTheMap() = runBlocking {
+        val mosel = lib.insertFolder(FolderEntity(name = "Mosel", visible = false))
+        lib.insertFolder(FolderEntity(name = "Ahr", visible = false))
+        lib.insertFolder(FolderEntity(name = "Eifel"))
+        saveNew("Bank", "Mosel")
+        assertEquals(context.getString(R.string.point_saved_hidden, "Bank", "Mosel"), message)
+        assertEquals("die App blendet nie von selbst ein", emptyList<String>(), onMap())
+        val before = lib.data.value
+
+        controller.undo(checkNotNull(button) { "kein Knopf an der Meldung" })
+
+        assertEquals(listOf("Bank"), onMap())
+        val expected = before.copy(folders = before.folders.map { if (it.id == mosel) it.copy(visible = true) else it })
+        assertEquals("nur dieser Ordner ändert sich", expected, lib.data.value)
+    }
+
+    @Test
+    fun aFolderThatCannotBeShownIsReported() = runBlocking {
+        lib.insertFolder(FolderEntity(name = "Mosel", visible = false))
+        saveNew("Bank", "Mosel")
+        val show = checkNotNull(button) { "kein Knopf an der Meldung" }
+        lib.writeError = full
+
+        controller.undo(show)
+
+        assertEquals(context.getString(R.string.lib_change_failed), message)
+        assertEquals("Knopf zum Wiederholen", NoticeAction.SHOW_FOLDER, button?.action)
+        assertEquals(emptyList<Throwable>(), crashes)
+        assertEquals(emptyList<String>(), onMap())
+    }
+
+    @Test
+    fun aPointInAVisibleFolderNeedsNoButton() = runBlocking {
+        lib.insertFolder(FolderEntity(name = "Eifel"))
+        saveNew("Bank", "Eifel")
+        assertEquals(context.getString(R.string.point_saved, "Bank"), message)
+        assertNull(button)
     }
 
     @Test

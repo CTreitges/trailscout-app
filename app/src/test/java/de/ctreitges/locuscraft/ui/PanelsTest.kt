@@ -171,7 +171,7 @@ class PanelsTest {
         assertTrue(rule.onNodeWithText("Links abbiegen").getUnclippedBoundsInRoot().top >= 52.dp)
         assertEquals(bounds(TURN_CARD_TAG).bottom, bounds(MAP_AREA_TAG).top)
         assertEquals(bounds(REST_LINE_TAG).bottom, bounds(MAP_BAR_TAG).top)
-        rule.onNodeWithText("noch 2,3 km · 35 min").assertIsDisplayed()
+        rule.onNodeWithText("noch 2,3\u00A0km · 35\u00A0min").assertIsDisplayed()
         rule.onNodeWithText("0:12:34").assertIsDisplayed()
     }
 
@@ -180,7 +180,7 @@ class PanelsTest {
         planning = true
         navigation = guiding
         show()
-        val visible = listOf("Links abbiegen", "noch 2,3 km · 35 min")
+        val visible = listOf("Links abbiegen", "noch 2,3\u00A0km · 35\u00A0min")
         (visible + "Planer").forEach { rule.onNodeWithText(it).assertIsDisplayed() }
         target = true
         (visible + "Zielfeld").forEach { rule.onNodeWithText(it).assertIsDisplayed() }
@@ -239,7 +239,7 @@ class PanelsTest {
         show()
         openRecording()
         rule.onNodeWithText("Stopp").performClick()
-        rule.onNodeWithText("Bisher: 0:12:34, 1,20 km.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Bisher: 0:12:34, 1,20\u00A0km.", substring = true).assertIsDisplayed()
         inDialog("Weiter aufzeichnen").performClick()
         assertEquals("ein Fehltipp beendet nichts", 0, stopped)
         rule.onNodeWithText("Stopp").performClick()
@@ -316,6 +316,20 @@ class PanelsTest {
         openRecording()
         tester.emulateSavedInstanceStateRestore()
         rule.onNodeWithText("Stopp").assertIsDisplayed()
+    }
+
+    /** „Stopp“ in der Benachrichtigung, danach „Weiter aufzeichnen“. */
+    @Test
+    fun stoppedElsewhereTheNextRecordingStartsFolded() {
+        state = state.copy(recording = recording)
+        show()
+        openRecording()
+        rule.onNodeWithText("Stopp").assertIsDisplayed()
+        state = state.copy(recording = RecordingUi.Idle)
+        assertAbsent("Stopp")
+        state = state.copy(recording = recording)
+        rule.onNode(hasText("0:12:34") and hasAnyAncestor(hasTestTag(MAP_BAR_TAG))).assertIsDisplayed()
+        assertAbsent("Stopp")
     }
 
     @Test

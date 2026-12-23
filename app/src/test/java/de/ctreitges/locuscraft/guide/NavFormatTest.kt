@@ -11,24 +11,24 @@ import org.junit.Test
 class NavFormatTest {
     @Test
     fun turnDistanceRoundsToTenMetersUnderOneKilometer() {
-        assertEquals("10 m", NavFormat.turnDistance(0.0))
-        assertEquals("10 m", NavFormat.turnDistance(3.0))
-        assertEquals("120 m", NavFormat.turnDistance(118.0))
-        assertEquals("990 m", NavFormat.turnDistance(994.0))
-        assertEquals("1,0 km", NavFormat.turnDistance(996.0))
-        assertEquals("2,4 km", NavFormat.turnDistance(2370.0))
+        assertEquals("10\u00A0m", NavFormat.turnDistance(0.0))
+        assertEquals("10\u00A0m", NavFormat.turnDistance(3.0))
+        assertEquals("120\u00A0m", NavFormat.turnDistance(118.0))
+        assertEquals("990\u00A0m", NavFormat.turnDistance(994.0))
+        assertEquals("1,0\u00A0km", NavFormat.turnDistance(996.0))
+        assertEquals("2,4\u00A0km", NavFormat.turnDistance(2370.0))
     }
 
     @Test
     fun remainingShowsTimeOnlyWhenKnown() {
-        assertEquals("2,3 km · 35 min", NavFormat.remaining(2300.0, 2100.0))
-        assertEquals("850 m", NavFormat.remaining(850.0, null))
-        assertEquals("0 m · 0 min", NavFormat.remaining(-3.0, -1.0))
+        assertEquals("2,3\u00A0km · 35\u00A0min", NavFormat.remaining(2300.0, 2100.0))
+        assertEquals("850\u00A0m", NavFormat.remaining(850.0, null))
+        assertEquals("0\u00A0m · 0\u00A0min", NavFormat.remaining(-3.0, -1.0))
     }
 
     @Test
     fun beelineNamesDistanceAndDirection() {
-        assertEquals("80 m Richtung Nordost", NavFormat.beeline(78.0, 40.0))
+        assertEquals("80\u00A0m Richtung Nordost", NavFormat.beeline(78.0, 40.0))
     }
 
     @Test

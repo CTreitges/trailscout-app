@@ -78,9 +78,9 @@ class MeasurePanelTest {
         assertShown("Jetzt die nächste Stelle antippen")
         assertEquals("schon der erste Tipp ist als Marke zu sehen", listOf(a), bench.drawn.marks)
         bench.tapMap(b)
-        assertShown("1,1 km · Luftlinie")
+        assertShown("1,1\u00A0km · Luftlinie")
         bench.tapMap(c)
-        assertShown("3,3 km · Luftlinie")
+        assertShown("3,3\u00A0km · Luftlinie")
         assertEquals(listOf(a, b, c), bench.drawn.marks)
         assertEquals("gestrichelt von Stelle zu Stelle", listOf(a to b, b to c), bench.drawn.offRoad.map { it.from to it.to })
     }
@@ -89,7 +89,7 @@ class MeasurePanelTest {
     fun undoTakesTheLastPlaceBack() {
         showMeasured(a, b, c)
         place("Rückgängig").assertIsEnabled().performClick()
-        assertShown("1,1 km · Luftlinie")
+        assertShown("1,1\u00A0km · Luftlinie")
         assertEquals(listOf(a, b), bench.drawn.marks)
         repeat(2) { place("Rückgängig").performClick() }
         assertShown("Tippe die erste Stelle auf der Karte an")
@@ -112,7 +112,7 @@ class MeasurePanelTest {
     fun measuredPlacesSurviveRotating() {
         showMeasured(a, b)
         bench = bench.rotated()
-        assertShown("1,1 km · Luftlinie")
+        assertShown("1,1\u00A0km · Luftlinie")
         assertEquals(listOf(a, b), bench.drawn.marks)
     }
 
@@ -123,7 +123,7 @@ class MeasurePanelTest {
         assertShown("Gemessen wird geradeaus")
         rule.runOnUiThread { bench.tapMap(c) }
         assertAbsent("Gemessen wird geradeaus")
-        assertShown("1,1 km · Luftlinie")
+        assertShown("1,1\u00A0km · Luftlinie")
     }
 
     @Test
@@ -132,7 +132,7 @@ class MeasurePanelTest {
         bench.works.toPlanner(bench.planner::open)
         assertShown("Messen beenden?")
         button("Weiter messen").performClick()
-        assertShown("1,1 km · Luftlinie")
+        assertShown("1,1\u00A0km · Luftlinie")
         assertFalse(bench.planner.active)
         bench.works.toPlanner(bench.planner::open)
         button("Messen beenden").performClick()
@@ -146,7 +146,7 @@ class MeasurePanelTest {
         showMeasured(a)
         bench.works.toRound()
         assertAbsent("Messen beenden?")
-        assertShown("10 km · Wandern")
+        assertShown("10\u00A0km · Wandern")
         assertFalse(bench.measure.active)
     }
 
@@ -185,13 +185,13 @@ class MeasurePanelTest {
         rule.onNodeWithTag(RUNNING_LINE_TAG).assertIsDisplayed().performClick()
         button("Pause").performClick()
         assertEquals(listOf("Pause"), bench.called)
-        assertShown("1,1 km · Luftlinie")
+        assertShown("1,1\u00A0km · Luftlinie")
     }
 
     @Test
     fun doubleFontKeepsEverythingReachable() {
         showMeasured(a, b, fontScale = 2f)
-        assertShown("1,1 km · Luftlinie")
+        assertShown("1,1\u00A0km · Luftlinie")
         listOf("Rückgängig", "Fertig").forEach { place(it).assertIsDisplayed().assertHeightIsAtLeast(48.dp) }
     }
 }

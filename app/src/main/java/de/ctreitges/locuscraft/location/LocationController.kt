@@ -19,6 +19,7 @@ import de.ctreitges.locuscraft.map.MapBounds
 import de.ctreitges.locuscraft.map.MapEngine
 import de.ctreitges.locuscraft.map.MapRotation
 import de.ctreitges.locuscraft.map.MapSwitch
+import de.ctreitges.locuscraft.map.NeedleState
 import de.ctreitges.locuscraft.map.RotationMode
 import de.ctreitges.locuscraft.map.StartFollow
 import de.ctreitges.locuscraft.share.LocationFix
@@ -28,7 +29,8 @@ import kotlinx.coroutines.delay
 /**
  * Standort für den Kartenbildschirm: Erlaubnis, Hinweis-Banner, Folgen, Drehmodus und Alter der letzten Position.
  * Aus MainActivity herausgelöst (Todo 01a23197-02b7). [mapBounds] liefert das Gebiet der gezeigten Karte für das erste
- * Folgen nach dem Start ([MapSwitch.startFollow], Todo 01a23189-9c40).
+ * Folgen nach dem Start ([MapSwitch.startFollow], Todo 01a23189-9c40). Steht das Fadenkreuz ([crossStands]), fällt dieses
+ * erste Folgen aus: Es zöge die Karte unter dem Kreuz weg, auch wenn sie beim Erlauben noch lädt.
  */
 // Context7: Android „Request location permissions“ (developer.android.com/develop/sensors-and-location/location/permissions/runtime) —
 // RequestMultiplePermissions mit FINE+COARSE, Nutzer kann „ungefähr“ wählen; im Zusammenhang fragen.
@@ -36,6 +38,7 @@ class LocationController(
     private val activity: ComponentActivity,
     private val map: MapEngine,
     savedInstanceState: Bundle?,
+    private val crossStands: () -> Boolean = { false },
     private val mapBounds: () -> MapBounds?,
 ) {
     var access by mutableStateOf(LocationAccess.NONE)
@@ -45,7 +48,7 @@ class LocationController(
     var locationOn by mutableStateOf(true)
         private set
     private var askedBefore by mutableStateOf(prefs().getBoolean(PREF_ASKED, false))
-    var bannerDismissed by mutableStateOf(false)
+    var bannerDismissed by mutableStateOf(savedInstanceState?.getBoolean(KEY_BANNER_DISMISSED) ?: false)
     var following by mutableStateOf(false)
         private set
     var rotation by mutableStateOf(
@@ -54,6 +57,12 @@ class LocationController(
         private set
     var mapBearing by mutableFloatStateOf(0f)
         private set
+
+    /** Gerät mit GPS-Empfänger; ohne ihn melden sich beide Kartenmotoren nicht für den GPS-Kurs an. */
+    private val hasGps = LocationManager.GPS_PROVIDER in activity.getSystemService(LocationManager::class.java).allProviders
+
+    /** Was die Kompassnadel zeigt. Kurs gibt es wie in den Kartenmotoren nur mit genauer Erlaubnis und GPS-Empfänger. */
+    val needle: NeedleState get() = MapRotation.needle(rotation, following, courseFeed = access == LocationAccess.PRECISE && hasGps)
     var fix by mutableStateOf(FixState.NONE)
         private set
     val mapLocation: MapLocation = map.location.also { on -> on.connect(rotation, ::rotationChanged) { following = it } }
@@ -73,6 +82,9 @@ class LocationController(
 
     /** Nach dem Drehen: wieder folgen nur, wenn die Karte vorher gefolgt ist; die Kamera stellt die Kartenansicht selbst her. */
     private var followOnFirstEnable = savedInstanceState?.getBoolean(KEY_FOLLOWING) ?: true
+
+    /** Vor dem Drehen folgte die Karte schon, nicht nur der Wunsch stand noch offen: Dann folgt sie auch mit Fadenkreuz weiter. */
+    private val followedBefore = savedInstanceState?.getBoolean(KEY_FOLLOWED) ?: false
 
     /** Erstes Folgen wartet auf die erste Position ([StartFollow.WAIT]); jede eigene Kamerabewegung bricht es ab. */
     var waitingForStartFix by mutableStateOf(false)
@@ -124,8 +136,10 @@ class LocationController(
         if (!enabled) following = false
         if (enabled && followOnFirstEnable) {
             followOnFirstEnable = false
-            waitingForStartFix = true
-            followOnStart()
+            if (followedBefore || !crossStands()) {
+                waitingForStartFix = true
+                followOnStart()
+            }
         }
     }
 
@@ -197,8 +211,11 @@ class LocationController(
 
     fun saveState(outState: Bundle) {
         // Wartet das erste Folgen noch auf die erste Position, gilt das als Folgen: nach dem Drehen weiter warten (Review PR #31).
-        outState.putBoolean(KEY_FOLLOWING, following || waitingForStartFix)
+        // Ebenso, solange die Karte lädt oder die Erlaubnis fehlt und der Wunsch zu folgen noch offen ist (TF-BLANKMAP).
+        outState.putBoolean(KEY_FOLLOWING, following || waitingForStartFix || followOnFirstEnable)
+        outState.putBoolean(KEY_FOLLOWED, following || (followOnFirstEnable && followedBefore))
         outState.putString(KEY_ROTATION, rotation.name)
+        outState.putBoolean(KEY_BANNER_DISMISSED, bannerDismissed)
     }
 
     private fun granted(permission: String) = activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -210,7 +227,9 @@ class LocationController(
         const val PREF_ASKED = "asked"
         const val PREF_ROTATION = "rotation_mode"
         const val KEY_FOLLOWING = "following"
+        private const val KEY_FOLLOWED = "followed"
         const val KEY_ROTATION = "rotation"
+        const val KEY_BANNER_DISMISSED = "bannerDismissed"
         const val FIX_CHECK_MS = 2_000L
         val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     }

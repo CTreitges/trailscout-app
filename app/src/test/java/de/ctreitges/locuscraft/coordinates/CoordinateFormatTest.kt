@@ -118,15 +118,14 @@ class CoordinateFormatTest {
     /**
      * Bedrohungsmodell R9: Der Standort verlässt das Gerät nur über „Teilen …“ auf „Mein Standort“ — der Teilen-Intent
      * wird genau an einer Stelle gebaut (Definition) und an genau einer Stelle gestartet (MainActivity.shareLocation,
-     * einziger Verweis im Knopf in MainOverlays). Zweiter Weg: „Standort per SMS teilen“ auf der Notfall-Seite, ohne SMS-App
-     * als normales Teilen; auch er beginnt an genau einem Knopf.
+     * einziger Verweis im Knopf in MainOverlays). Einen zweiten Weg, etwa eine fertige SMS, gibt es nicht.
      */
     @Test
     fun locationLeavesTheDeviceOnlyViaTheShareButton() {
         fun usesOf(call: String) = File("src/main/java").walkTopDown().filter { it.extension == "kt" }
             .flatMap { f -> f.readLines().filter { call in it }.map { f.name to it.trim() } }.toList().sortedBy { it.first }
         val uses = usesOf("shareLocationIntent(")
-        assertEquals(uses.toString(), listOf("EmergencyController.kt", "LocationShareScreen.kt", "MainActivity.kt"), uses.map { it.first })
+        assertEquals(uses.toString(), listOf("LocationShareScreen.kt", "MainActivity.kt"), uses.map { it.first })
         assertTrue(uses.toString(), uses.single { it.first == "MainActivity.kt" }.second.startsWith("startActivity(shareLocationIntent("))
         // Seit dem Zerlegen (Todo 01a23197-02b7): Definition in MainActivity, der Knopf im Bildschirm darüber.
         val main = listOf("MainActivity.kt", "MainOverlays.kt")
@@ -134,16 +133,9 @@ class CoordinateFormatTest {
         assertTrue("nur aus dem Knopf: onShare = ::shareLocation", main.contains("onShare = ::shareLocation"))
         assertEquals("Verweise auf shareLocation", 1, Regex("""::shareLocation\b""").findAll(main).count())
         assertEquals("direkte Aufrufe von shareLocation", 0, Regex("""(?<!fun )\bshareLocation\(""").findAll(main).count())
-        // Notfall-Seite: Definition und genau ein Aufruf, der nur am SMS-Knopf hängt.
-        // Auch Verweise wie ::openLocationSms zählen.
-        fun mentionsOf(name: String) = usesOf(name).filterNot { it.second.startsWith("import ") }
-        val sms = mentionsOf("openLocationSms")
-        assertEquals(sms.toString(), listOf("EmergencyController.kt", "SafeOverlays.kt"), sms.map { it.first })
-        assertTrue(sms.toString(), sms.last().second.startsWith("onSms = { openLocationSms("))
-        val pressed = usesOf("actions.onSms(")
-        assertEquals(pressed.toString(), listOf("EmergencyScreen.kt"), pressed.map { it.first })
-        assertTrue(pressed.toString(), pressed.single().second.startsWith("TsSecondaryButton(stringResource(R.string.safe_sms), {"))
-        assertEquals("Text nur für Teilen und SMS", listOf("EmergencyController.kt", "LocationShareScreen.kt", "LocationShareScreen.kt"), usesOf("locationText(").map { it.first })
-        assertEquals("nirgends sonst gebaut", listOf("EmergencyController.kt", "EmergencyController.kt"), mentionsOf("locationSmsIntent").map { it.first })
+        assertEquals("Text nur fürs Teilen", listOf("LocationShareScreen.kt", "LocationShareScreen.kt"), usesOf("locationText(").map { it.first })
+        for (other in listOf("ACTION_SENDTO", "smsto:", "sms_body", "::locationText", "::shareLocationIntent")) {
+            assertEquals("zweiter Weg: $other", emptyList<Pair<String, String>>(), usesOf(other))
+        }
     }
 }

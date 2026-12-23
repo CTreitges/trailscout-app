@@ -15,6 +15,7 @@ import de.ctreitges.locuscraft.planner.RoundWish
 import de.ctreitges.locuscraft.planner.RoutePlan
 import de.ctreitges.locuscraft.routing.RouteResult
 import de.ctreitges.locuscraft.routing.RoutingProfile
+import de.ctreitges.locuscraft.routing.files.DownloadOwner
 import de.ctreitges.locuscraft.routing.files.RoutingData
 import de.ctreitges.locuscraft.routing.files.TileDownload
 import de.ctreitges.locuscraft.track.GeoPoint
@@ -47,6 +48,7 @@ class RoundTripController(
     private val routing: RoutingData,
     /** Letzte bekannte Position für „Start: dein Standort“. */
     private val here: () -> GeoPoint?,
+    private val hint: StartHint,
     private val showPlan: (route: List<GeoPoint>, offRoad: List<OffRoad>, plan: RoutePlan?) -> Unit,
 ) {
     var active by mutableStateOf(false)
@@ -66,6 +68,11 @@ class RoundTripController(
     var state by mutableStateOf<RoundState>(RoundState.Choosing)
         private set
 
+    private var lastStart by mutableStateOf<GeoPoint?>(null)
+
+    /** Wo die gesuchte Runde beginnt, auch nach einer Suche ohne Ergebnis; null = es wird nur gewählt oder ist zu. */
+    val searchStart: GeoPoint? get() = lastStart.takeIf { active && state != RoundState.Choosing }
+
     /** „Andere Runde“ wird gesucht; die gezeigte Runde bleibt solange stehen. */
     var searchingAnother by mutableStateOf(false)
         private set
@@ -78,6 +85,10 @@ class RoundTripController(
     @Volatile
     private var generation = 0
     private val loadQueue = ArrayDeque<String>()
+
+    init {
+        planner.cancelOtherSearch = ::cancelSearch
+    }
 
     /** „Andere Runde“ anbieten: nur, solange der Planer genau die gefundene Runde zeigt. */
     val offersAnother: Boolean get() = next != null && planner.active && !planner.canUndo && showsRound()
@@ -100,7 +111,7 @@ class RoundTripController(
 
     private fun leave() {
         cancelSearch()
-        if (loadQueue.isNotEmpty() || state is RoundState.NeedTiles) cancelLoad()
+        if (loadQueue.isNotEmpty() || state is RoundState.NeedTiles) endOwnLoad()
         active = false
         mapStart = null
         state = RoundState.Choosing
@@ -128,7 +139,7 @@ class RoundTripController(
     /** Neuer Wunsch: Die alte Meldung gilt nicht mehr. */
     private fun change(choice: () -> Unit) {
         cancelSearch()
-        if (state is RoundState.NeedTiles) cancelLoad()
+        if (state is RoundState.NeedTiles) endOwnLoad()
         choice()
         state = RoundState.Choosing
         render()
@@ -140,6 +151,8 @@ class RoundTripController(
             state = RoundState.Failed(RoundProblem.NO_LOCATION)
             return
         }
+        if (mapStart == null) hint.show(start) else hint.clear()
+        lastStart = start
         val wish = RoundWish(start, profile, lengthM, direction)
         state = RoundState.Searching
         find(wish) { result ->
@@ -198,7 +211,7 @@ class RoundTripController(
         val gen = ++generation
         val loaded = routing.loaded.keys
         scope.launch {
-            val result = planner.calculate { it.roundTrip(wish, loaded) { gen != generation || !stillWanted() } }
+            val result = planner.calculate(owner = this@RoundTripController) { it.roundTrip(wish, loaded) { gen != generation || !stillWanted() } }
             if (gen == generation) onResult(result)
         }
     }
@@ -207,7 +220,7 @@ class RoundTripController(
     fun cancelSearch() {
         if (state != RoundState.Searching && !searchingAnother) return
         generation++
-        planner.cancelCalculation()
+        planner.cancelCalculation(owner = this)
         searchingAnother = false
         if (state == RoundState.Searching) state = RoundState.Choosing
     }
@@ -223,14 +236,25 @@ class RoundTripController(
 
     private fun loadNext() {
         val name = loadQueue.removeFirstOrNull() ?: return search()
-        routing.download(name) { result ->
-            when {
-                result !is TileDownload.Done || !active || state !is RoundState.NeedTiles -> loadQueue.clear()
-                else -> loadNext()
+        routing.download(name, DownloadOwner.ROUND) { result ->
+            val need = state
+            if (result !is TileDownload.Done || !active || need !is RoundState.NeedTiles) {
+                loadQueue.clear()
+                return@download
             }
+            // Scheitert das nächste, lädt der nächste Tipp nur noch den Rest (wie `PlannerController.loadNext`).
+            if (loadQueue.isNotEmpty()) state = need.copy(tiles = loadQueue.toList())
+            loadNext()
         }
     }
 
+    /** Ein Download aus den Einstellungen läuft weiter. */
+    private fun endOwnLoad() {
+        loadQueue.clear()
+        routing.cancelOwn(DownloadOwner.ROUND)
+    }
+
+    /** „Abbrechen“ neben dem Fortschritt. */
     fun cancelLoad() {
         loadQueue.clear()
         routing.cancel()

@@ -3,6 +3,7 @@ package de.ctreitges.locuscraft.ui
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -12,17 +13,24 @@ import androidx.compose.ui.semantics.semantics
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.ui.components.TsPrimaryButton
 
+internal class PermissionHelp(@param:StringRes val text: Int, @param:StringRes val button: Int, val onClick: () -> Unit)
+
 /**
  * Ohne Standort-Erlaubnis: der Grund und der Knopf, der wirklich hilft. Nach einer Ablehnung ([denied]) zeigt Android oft
  * keinen Dialog mehr, „Standort erlauben“ bliebe ohne Wirkung; dann führt der Weg in die Einstellungen (Audit S4).
  */
+internal fun permissionHelp(denied: Boolean, onAllowLocation: () -> Unit, onOpenAppSettings: () -> Unit) =
+    if (denied) {
+        PermissionHelp(R.string.location_denied, R.string.location_open_settings, onOpenAppSettings)
+    } else {
+        PermissionHelp(R.string.share_location_no_permission, R.string.share_location_allow, onAllowLocation)
+    }
+
+/** [permissionHelp] als Text und Knopf. */
 @Composable
 fun LocationPermissionBox(denied: Boolean, onAllowLocation: () -> Unit, onOpenAppSettings: () -> Unit) {
-    LocationProblem(
-        text = stringResource(if (denied) R.string.location_denied else R.string.share_location_no_permission),
-        button = stringResource(if (denied) R.string.location_open_settings else R.string.share_location_allow),
-        onClick = if (denied) onOpenAppSettings else onAllowLocation,
-    )
+    val help = permissionHelp(denied, onAllowLocation, onOpenAppSettings)
+    LocationProblem(stringResource(help.text), stringResource(help.button), help.onClick)
 }
 
 /** Nur der ungefähre Standort ist erlaubt: Warten auf GPS hilft nicht. Gleicher Hinweis wie auf der großen Anzeige. */

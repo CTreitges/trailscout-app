@@ -73,7 +73,7 @@ class MapShellTest {
         onMessageAction = { called += "Knopf der Meldung" },
         onRecord = { called += "Aufzeichnen" },
         onMenu = { called += "Menü" },
-        onNeedle = { called += "Norden" },
+        onNeedle = { called += "Kartendrehung" },
         onZoom = { called += "Zoom $it" },
         onQuickPoint = { called += "Punkt hier" },
         onRecordingProblem = { called += it.name },
@@ -106,11 +106,11 @@ class MapShellTest {
     fun everyControlCallsItsOwnHandler() {
         showMap()
         listOf("Aufzeichnen", "Menü", "Punkt hier").forEach { button(it).assertHeightIsAtLeast(64.dp).performClick() }
-        icon("Kompassnadel, nach Norden ausrichten").performClick()
+        icon("Kompassnadel, Kartendrehung ändern").performClick()
         icon("Karte vergrößern").performClick()
         icon("Karte verkleinern").performClick()
         icon("Mein Standort").performClick()
-        assertEquals(listOf("Aufzeichnen", "Menü", "Punkt hier", "Norden", "Zoom 1", "Zoom -1", "Folgen"), called)
+        assertEquals(listOf("Aufzeichnen", "Menü", "Punkt hier", "Kartendrehung", "Zoom 1", "Zoom -1", "Folgen"), called)
     }
 
     @Test
@@ -130,7 +130,7 @@ class MapShellTest {
         assertTrue("Karte $map ragt in die Leiste $bar", map.bottom <= bar.top)
         assertEquals("Leiste endet über der Navigationsleiste", screen.bottom.value - 24f, bar.bottom.value, 0.6f)
         assertTrue("nur ${map.bottom - map.top} Karte", map.bottom - map.top >= 700.dp)
-        assertTrue("Nadel unter der Statusleiste", icon("Kompassnadel, nach Norden ausrichten").bounds.top >= 40.dp)
+        assertTrue("Nadel unter der Statusleiste", icon("Kompassnadel, Kartendrehung ändern").bounds.top >= 40.dp)
     }
 
     @Test
@@ -164,7 +164,7 @@ class MapShellTest {
     }
 
     private fun assertNothingOverlaps() {
-        val parts = listOf("Kompassnadel, nach Norden ausrichten", "Karte vergrößern", "Karte verkleinern", "Mein Standort", "Maßstab: 200 m")
+        val parts = listOf("Kompassnadel, Kartendrehung ändern", "Karte vergrößern", "Karte verkleinern", "Mein Standort", "Maßstab: 200 m")
             .associateWith { icon(it).bounds } + mapOf(
             "Quellenangabe" to rule.onNodeWithText("OpenStreetMap", substring = true, useUnmergedTree = true).bounds,
             "Aufzeichnen" to button("Aufzeichnen").bounds,

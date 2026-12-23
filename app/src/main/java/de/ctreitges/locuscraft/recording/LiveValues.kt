@@ -5,6 +5,7 @@ import de.ctreitges.locuscraft.library.TrackPointEntity
 import de.ctreitges.locuscraft.track.Elevation
 import de.ctreitges.locuscraft.track.ElevationSample
 import de.ctreitges.locuscraft.track.GeoPoint
+import de.ctreitges.locuscraft.track.Measure
 import de.ctreitges.locuscraft.track.TrackStats
 import java.time.Instant
 import java.time.ZoneId
@@ -53,9 +54,9 @@ object LiveFormat {
 
     /** „850 m“ unter 1 km, sonst „2,35 km“. */
     fun distance(meters: Double): String =
-        if (meters < 1000) String.format(GERMAN, "%d m", meters.toInt()) else String.format(GERMAN, "%.2f km", meters / 1000)
+        if (meters < 1000) Measure.of(meters.toInt(), "m") else Measure.of(String.format(GERMAN, "%.2f", meters / 1000), "km")
 
-    fun speed(kmh: Double): String = String.format(GERMAN, "%.1f km/h", kmh)
+    fun speed(kmh: Double): String = Measure.of(String.format(GERMAN, "%.1f", kmh), "km/h")
 
     private val DATE_TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", GERMAN)
 
