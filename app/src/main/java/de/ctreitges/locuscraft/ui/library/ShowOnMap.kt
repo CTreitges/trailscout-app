@@ -24,8 +24,8 @@ import kotlinx.coroutines.launch
 class ShowOnMap(
     private val scope: CoroutineScope,
     private val lib: LibraryDao,
-    /** Karte an dieser Stelle zeigen. */
-    private val onGo: (GeoPoint) -> Unit,
+    /** Diesen Punkt auf der Karte zeigen. */
+    private val onGo: (pointId: Long, spot: GeoPoint) -> Unit,
     /** Einblenden ohne Rückfrage ist gescheitert. */
     private val onFailed: () -> Unit,
 ) {
@@ -51,7 +51,7 @@ class ShowOnMap(
     /** „Auf der Karte zeigen“ am Punkt: sofort hin, wenn er zu sehen ist, sonst erst fragen. */
     fun goToPoint(id: Long) = attempt {
         val item = point(id) ?: return@attempt
-        if (Library.shownOnMap(item.visible, item.folder)) item.spot?.let(onGo) else question = ask(item, go = true)
+        if (Library.shownOnMap(item.visible, item.folder)) item.spot?.let { onGo(id, it) } else question = ask(item, go = true)
     }
 
     /** Durchgestrichenes Auge angetippt: Den Eintrag selbst sofort einblenden, seinen Ordner nur nach Rückfrage. */
@@ -77,7 +77,7 @@ class ShowOnMap(
             }
             if (question !== asked) return@launch // zweiter Tipp
             question = null
-            asked.goTo?.let(onGo)
+            asked.goTo?.let { onGo(asked.id, it) }
         }
     }
 

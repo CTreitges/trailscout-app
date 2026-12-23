@@ -237,10 +237,14 @@ class RoundTripController(
     private fun loadNext() {
         val name = loadQueue.removeFirstOrNull() ?: return search()
         routing.download(name, DownloadOwner.ROUND) { result ->
-            when {
-                result !is TileDownload.Done || !active || state !is RoundState.NeedTiles -> loadQueue.clear()
-                else -> loadNext()
+            val need = state
+            if (result !is TileDownload.Done || !active || need !is RoundState.NeedTiles) {
+                loadQueue.clear()
+                return@download
             }
+            // Scheitert das nächste, lädt der nächste Tipp nur noch den Rest (wie `PlannerController.loadNext`).
+            if (loadQueue.isNotEmpty()) state = need.copy(tiles = loadQueue.toList())
+            loadNext()
         }
     }
 

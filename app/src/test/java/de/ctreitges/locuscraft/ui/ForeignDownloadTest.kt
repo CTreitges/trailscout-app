@@ -13,6 +13,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -150,6 +151,29 @@ class ForeignDownloadTest {
         bench.waitForBytes()
         bench.startNavigation()
         bench.assertCancelled("E5_N50")
+    }
+
+    /** Solange „Daten für diese Gegend“ lädt, sagen Planer und Rundtour das; danach laden sie nur nach einem neuen Tipp. */
+    @Test
+    fun whileTheAreaQueueLoadsPlannerAndRoundStartNothing() {
+        val planning = bench().apply {
+            planner.load(listOf(a, b), RoutingProfile.HIKING)
+            finish()
+        }
+        val round = bench("E5_N50").apply { needTiles() }
+        for ((bench, load) in listOf(planning to { planning.planner.loadTiles(listOf("E5_N50")) }, round to { round.round.loadTiles() })) {
+            bench.routing.reserved = true
+            load()
+            assertEquals("Es lädt gerade schon etwas anderes. Versuche es gleich noch einmal.", bench.routing.message)
+            assertNull(bench.routing.progress)
+            bench.routing.reserved = false
+            bench.finish()
+            assertNull("nichts startet von selbst", bench.routing.progress)
+            load()
+            bench.waitForBytes()
+        }
+        assertTrue("${planning.planner.state}", planning.planner.state is PlanState.NeedTiles)
+        assertTrue("${round.round.state}", round.round.state is RoundState.NeedTiles)
     }
 
     /** „Abbrechen“ neben dem sichtbaren Fortschritt ist kein Beenden: Der Nutzer meint genau diesen Download. */

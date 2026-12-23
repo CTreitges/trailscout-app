@@ -5,7 +5,6 @@ import de.ctreitges.locuscraft.library.PointEntity
 import de.ctreitges.locuscraft.library.TrackFingerprint
 import de.ctreitges.locuscraft.library.TrackPointEntity
 import de.ctreitges.locuscraft.map.MapLayers
-import de.ctreitges.locuscraft.map.PointGeoJson
 import de.ctreitges.locuscraft.map.TrackFeatureCache
 import de.ctreitges.locuscraft.map.TrackLineFiles
 import de.ctreitges.locuscraft.planner.OffRoad
@@ -68,8 +67,8 @@ class MapLibreLayers(context: Context, iconSizePx: Int, plannerHitPx: Float) : M
         navigation.show(line?.let { PlanGeoJson.line(it) } ?: TrackLine.EMPTY)
     }
 
-    override fun showPoints(points: List<PointEntity>) {
-        this.points.show(PointGeoJson.collection(points))
+    override fun showPoints(points: List<PointEntity>, selected: PointEntity?) {
+        this.points.show(points, selected)
     }
 
     override fun showPlan(route: List<GeoPoint>, offRoad: List<OffRoad>, plan: RoutePlan?) {

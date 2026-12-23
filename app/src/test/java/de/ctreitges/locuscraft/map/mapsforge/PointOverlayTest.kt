@@ -2,6 +2,7 @@ package de.ctreitges.locuscraft.map.mapsforge
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.Paint
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ctreitges.locuscraft.points.PointSymbol
@@ -10,6 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mapsforge.core.graphics.Canvas
 import org.mapsforge.core.model.BoundingBox
 import org.mapsforge.core.model.Point
 import org.mapsforge.core.model.Rotation
@@ -47,8 +49,9 @@ class PointOverlayTest {
     }
 
     /** Punkt in Zelle ([column], [row]); [inCell] verschiebt ihn darin um Bildpunkte. */
-    private fun item(id: Long, symbol: PointSymbol, column: Int = 0, row: Int = 0, inCell: Double = 0.0, name: String = "") =
-        PointOverlay.Item(id, (COLUMN + column + 0.5) * cell + inCell / mapSize, (ROW + row + 0.5) * cell, name, symbol)
+    private fun item(
+        id: Long, symbol: PointSymbol, column: Int = 0, row: Int = 0, inCell: Double = 0.0, name: String = "", selected: Boolean = false,
+    ) = PointOverlay.Item(id, (COLUMN + column + 0.5) * cell + inCell / mapSize, (ROW + row + 0.5) * cell, name, symbol, selected)
 
     /** Zeichnet ein Bild; ([panX], [panY]) verschiebt den Ausschnitt um Bildpunkte. */
     private fun draw(panX: Double = 0.0, panY: Double = 0.0): Drawing {
@@ -146,6 +149,44 @@ class PointOverlayTest {
 
         assertEquals(newest.map { it.symbol }, drawn.symbols())
         assertEquals("ein Symbol je Zelle", newest.size, drawn.icons.size)
+    }
+
+    /** Älter als der Nachbar in derselben Zelle, trotzdem gezeichnet, benannt und getroffen. */
+    @Test
+    fun theChosenPointWinsItsCellAndItsName() {
+        val new = item(2, PointSymbol.STAR, inCell = 3.0, name = "Neuer Rastplatz")
+        val chosen = item(1, PointSymbol.HOUSE, inCell = -3.0, name = "Alter Rastplatz", selected = true)
+        overlay.items = listOf(new, chosen)
+
+        val drawn = draw()
+
+        assertEquals(listOf(PointSymbol.HOUSE), drawn.symbols())
+        assertEquals(listOf("Alter Rastplatz"), drawn.names)
+        assertEquals(1L, tap(new))
+    }
+
+    /** Kein Name eines Nachbarn läuft über das Symbol des gewählten Punkts. */
+    @Test
+    fun theChosenSymbolIsDrawnAfterEverythingElse() {
+        val commands = mutableListOf<String>()
+        val canvas = object : android.graphics.Canvas() {
+            override fun drawBitmap(bitmap: Bitmap, left: Float, top: Float, paint: Paint?) {
+                commands += PointSymbol.entries[bitmap.width - ICON_PX].name
+            }
+            override fun drawText(text: String, x: Float, y: Float, paint: Paint) {
+                commands += text
+            }
+        }
+        overlay.items = listOf(
+            item(1, PointSymbol.STAR, row = -2, name = "Nachbar"),
+            item(2, PointSymbol.HOUSE, name = "Bank", selected = true),
+        )
+        overlay.draw(
+            BoundingBox(-80.0, -180.0, 80.0, 180.0), ZOOM, AndroidGraphicFactory.createGraphicContext(canvas) as Canvas,
+            Point(COLUMN * cell * mapSize - 300, ROW * cell * mapSize - 300), Rotation.NULL_ROTATION,
+        )
+        assertEquals(setOf("STAR", "Nachbar", "Bank", "HOUSE"), commands.toSet())
+        assertEquals("HOUSE", commands.last())
     }
 
     @Test

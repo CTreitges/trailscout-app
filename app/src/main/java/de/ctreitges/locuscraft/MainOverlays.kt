@@ -13,7 +13,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -65,7 +64,9 @@ import de.ctreitges.locuscraft.ui.settings.AppNotice
 import de.ctreitges.locuscraft.ui.settings.RestoreUiActions
 import de.ctreitges.locuscraft.ui.settings.RestoreUiState
 import de.ctreitges.locuscraft.ui.closeLibraryMessage
+import de.ctreitges.locuscraft.ui.formKey
 import de.ctreitges.locuscraft.ui.newPointSaved
+import de.ctreitges.locuscraft.ui.rememberPointFormDrafts
 import de.ctreitges.locuscraft.weather.ApproxPlace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -101,7 +102,8 @@ internal fun MainActivity.MainOverlays(
     val readPoints by remember { lib.observePoints() }.collectAsState(initial = null)
     val folders = readFolders.orEmpty()
     val allPoints = readPoints.orEmpty()
-    val pointEdit = library.pointEdit
+    val pointEdit = library.pointForm
+    val drafts = rememberPointFormDrafts(library.pointEdit)
     val recent = messages.recent()
     LaunchedEffect(readFolders, readPoints) {
         messages.onLibraryChanged(readFolders ?: return@LaunchedEffect, readPoints ?: return@LaunchedEffect)
@@ -110,17 +112,18 @@ internal fun MainActivity.MainOverlays(
     // sehen Vorleser nicht (Review PR #29).
     Box(if (compass.isOpen || help.isOpen) Modifier.clearAndSetSemantics {} else Modifier) {
         if (pointEdit != null) {
-            // Schlüssel: wechselt der Punkt, beginnt das Formular neu (keine Werte des vorigen Punkts).
             ScreenOverlay {
-                key(pointEdit.point.id, pointEdit.isNew, pointEdit.point.createdAtMillis) {
+                drafts.SaveableStateProvider(pointEdit.formKey) {
                     PointEditScreen(
                         initial = PointRules.form(pointEdit.point, library.folderNameFor(pointEdit, folders, allPoints)),
                         isNew = pointEdit.isNew,
                         coordinates = CoordinateFormat.line(GeoPoint(pointEdit.point.lat, pointEdit.point.lon), settings.coordinates),
                         folders = folders.map { it.name },
                         onSave = { form ->
-                            library.savePoint(pointEdit, form)
-                            if (pointEdit.isNew) newPointSaved(GeoPoint(pointEdit.point.lat, pointEdit.point.lon), mapPoint, coords)
+                            // Erst wenn er wirklich gespeichert ist: Sonst wäre bei vollem Speicher das Kreuz weg und das Formular noch da.
+                            library.savePoint(pointEdit, form) {
+                                if (pointEdit.isNew) newPointSaved(GeoPoint(pointEdit.point.lat, pointEdit.point.lon), mapPoint, coords)
+                            }
                         },
                         // Review PR #33: während ein Foto übernommen wird, ginge es beim Speichern verloren.
                         saveEnabled = !library.photo.busy,
@@ -140,6 +143,8 @@ internal fun MainActivity.MainOverlays(
                         } else {
                             { form -> if (form == null) library.showOnMap.goToPoint(pointEdit.point.id) else library.savePoint(pointEdit, form, show = true) }
                         },
+                        // Ohne Karte gibt es nichts zu verschieben.
+                        onMove = if (pointEdit.isNew || camera.shown == null) null else library.mover::start,
                         onCompass = { name ->
                             val p = pointEdit.point
                             compass.open(CompassTarget(GeoPoint(p.lat, p.lon), name.trim().ifEmpty { null }, TargetKind.POINT))

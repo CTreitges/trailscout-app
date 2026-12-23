@@ -15,9 +15,12 @@ import de.ctreitges.locuscraft.navigation.GuidanceTarget
 import de.ctreitges.locuscraft.routing.Route
 import de.ctreitges.locuscraft.routing.RoutePoint
 import de.ctreitges.locuscraft.routing.RoutingProfile
+import de.ctreitges.locuscraft.routing.TileFixture
+import de.ctreitges.locuscraft.routing.files.RoutingFiles
 import de.ctreitges.locuscraft.settings.AppSettings
 import de.ctreitges.locuscraft.settings.SettingsStore
 import de.ctreitges.locuscraft.track.GeoPoint
+import de.ctreitges.locuscraft.ui.brokenRouteNotes
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +35,7 @@ import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowToneGenerator
+import java.io.File
 import java.time.Duration
 
 /**
@@ -146,6 +150,44 @@ class NavigationServiceTest {
         app.getSystemService(AudioManager::class.java).mode = AudioManager.MODE_IN_CALL
         leaveTheTrack()
         assertEquals(0, ShadowToneGenerator.getPlayedTones().size)
+    }
+
+    /** Von der Route abgekommen, aber die Offline-Routen dort sind kaputt: Gerechnet wird mit der echten Engine. */
+    @Test
+    fun aBrokenAreaOnRecalculationIsNoted() { // von E5_N45 nach E5_N50, beide kaputt
+        recalculate(south = 49.99, TileFixture.garbage, TileFixture.garbage)
+        assertEquals("nur das genannte Gebiet", setOf("E5_N45"), brokenRouteNotes(app).broken())
+    }
+
+    /** Die Route bleibt nördlich der Grenze und die Engine nennt kein Gebiet: Vermerkt wird trotzdem nur der kaputte Nachbar. */
+    @Test
+    fun aBrokenNeighbourOnRecalculationIsNoted() {
+        recalculate(south = 50.004, TileFixture.unnamed.getValue("zu kurz"), TileFixture.healthy())
+        assertEquals(setOf("E5_N45"), brokenRouteNotes(app).broken())
+    }
+
+    /** Führt ab [south] 2 km nach Norden, kommt gleich vom Weg ab und wartet auf die Neuberechnung. */
+    private fun recalculate(south: Double, e5n45: ByteArray, e5n50: ByteArray) {
+        ShadowLog.clear()
+        File("src/main/assets/brouter/profiles2").copyRecursively(RoutingFiles.profileDir(app), overwrite = true)
+        for ((name, bytes) in listOf("E5_N45" to e5n45, "E5_N50" to e5n50)) File(RoutingFiles.segmentDir(app), "$name.rd5").writeBytes(bytes)
+        val line = (0..20).map { GeoPoint(south + it * 0.001, 6.95) }
+        val route = shortRoute.copy(
+            waypoints = listOf(line.first(), line.last()),
+            points = line.mapIndexed { i, p -> RoutePoint(p.lat, p.lon, null, i * 80.0) }, lengthM = 2_224, durationS = 1_600,
+        )
+        begin(GuidanceTarget.FollowRoute(route))
+        fix(line.first())
+        repeat(5) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+            fix(GeoPoint(south + it * 1e-5, 6.9542))
+        }
+        val deadline = System.nanoTime() + 30_000_000_000
+        while (navLog().none { "keine Routing-Daten" in it } && System.nanoTime() < deadline) {
+            Thread.sleep(50)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        assertTrue("Log: ${navLog()}", navLog().any { "keine Routing-Daten" in it })
     }
 
     private fun navLog(): List<String> = ShadowLog.getLogsForTag("LcNav").map { it.msg }

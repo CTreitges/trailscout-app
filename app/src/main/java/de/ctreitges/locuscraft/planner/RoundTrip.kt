@@ -211,14 +211,14 @@ class RoundTrip(
             return all.filterNot { it in wish.shown }
         }
 
-        /** Kacheln, in die eine Runde nach [wish] führen kann. */
-        private fun tilesAround(wish: RoundWish): List<String> {
+        /** Kacheln, in die eine Runde nach [wish] führen kann; [tiles] = welche zu einer Luftlinie gehören. */
+        internal fun tilesAround(wish: RoundWish, tiles: (List<GeoPoint>) -> List<String> = TileName::tilesFor): List<String> {
             val reach = wish.lengthM / REACH_DIVISOR / METERS_PER_DEGREE
             return directions(wish.copy(shown = emptySet())).flatMap { direction ->
                 val angle = Math.toRadians(direction.toDouble())
                 val lat = (wish.start.lat + reach * cos(angle)).coerceIn(-90.0, 90.0)
                 val lon = wish.start.lon + reach * sin(angle) / cos(Math.toRadians(wish.start.lat)).coerceAtLeast(0.01)
-                TileName.tilesFor(listOf(wish.start, GeoPoint(lat, lon.coerceIn(-180.0, 180.0))))
+                tiles(listOf(wish.start, GeoPoint(lat, lon.coerceIn(-180.0, 180.0))))
             }.distinct()
         }
 

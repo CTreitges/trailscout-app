@@ -49,7 +49,7 @@ object Planner {
         if (plan.canRoute) TileName.tilesFor(plan.points).filterNot { it in loaded } else emptyList()
 
     /**
-     * Was „Routing-Daten laden“ nacheinander lädt: bei kaputten Daten alle Kacheln der Route (die Engine nennt die
+     * Was „Routing-Daten laden“ nacheinander lädt: bei kaputten Daten alle genannten Kacheln (die Engine nennt die
      * kaputte nicht immer), sonst alle fehlenden (Review PR #15: vorher nur die erste).
      */
     fun tilesToLoad(need: PlanState.NeedTiles, loaded: Set<String>): List<String> =
@@ -61,13 +61,13 @@ object Planner {
 
     /**
      * Ergebnis der Engine → Zustand; `null` bei [RouteResult.Cancelled] (eine neuere Berechnung läuft schon).
-     * Bei kaputten Kacheln bietet der Planer alle Kacheln der Route zum Neuladen an, weil die Engine die Kachel nicht
-     * immer nennt (Checkpoint Teil 2→3).
+     * Bei kaputten Kacheln bietet der Planer die vermerkten zum Neuladen an ([RouteResult.BrokenTiles.tiles]), ohne
+     * Vermerk alle Kacheln der Route.
      */
     fun stateOf(result: RouteResult, plan: RoutePlan): PlanState? = when (result) {
         is RouteResult.Success -> PlanState.Ready(result.route, offRoad(result.route.waypoints, result.route))
         is RouteResult.MissingTiles -> PlanState.NeedTiles(result.tiles)
-        is RouteResult.BrokenTiles -> PlanState.NeedTiles(TileName.tilesFor(plan.points), broken = true)
+        is RouteResult.BrokenTiles -> PlanState.NeedTiles(result.tiles.ifEmpty { TileName.tilesFor(plan.points) }, broken = true)
         RouteResult.Timeout -> PlanState.Failed(PlanError.TIMEOUT)
         RouteResult.Cancelled -> null
         is RouteResult.NoRoute -> PlanState.Failed(PlanError.NO_ROUTE, result.detail)

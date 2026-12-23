@@ -1,6 +1,10 @@
 package de.ctreitges.locuscraft.area
 
+import de.ctreitges.locuscraft.routing.Route
+import de.ctreitges.locuscraft.routing.RouteResult
+import de.ctreitges.locuscraft.routing.TileCheck
 import de.ctreitges.locuscraft.routing.TileName
+import de.ctreitges.locuscraft.routing.files.RoutingTiles
 import de.ctreitges.locuscraft.routing.files.TileDownloader
 import java.io.File
 import java.io.IOException
@@ -9,33 +13,64 @@ import java.io.IOException
 data class FileStamp(val bytes: Long, val modifiedMs: Long)
 
 /**
- * Vermerk „Offline-Routen kaputt“ (`docs/design/data-and-guides.md` A.3). Der Planer nennt keine einzelne Datei, darum
- * merkt sich die App alle Gebiete der Route. Ein Vermerk gilt nicht mehr, sobald sich eine seiner Dateien ändert oder
+ * Vermerk „Offline-Routen kaputt“ (`docs/design/data-and-guides.md` A.3): das Gebiet, das die Engine nennt, sonst die,
+ * die sich nicht öffnen lassen ([Attempt]). Ein Vermerk gilt nicht mehr, sobald sich eine seiner Dateien ändert oder
  * fehlt; ein Gebiet fällt heraus, sobald eine Route hindurch gelingt.
  *
  * [file] = kleine Textdatei auf dem Handy, nicht in der Sicherung: je Zeile ein Vermerk, je Gebiet „Name Größe Zeit“.
  * [tileDir] = Ordner der Routing-Kacheln. Nicht auf dem Haupt-Thread aufrufen (liest Dateien).
  */
 class BrokenRouteNotes(private val file: File, private val tileDir: File) {
+    /**
+     * Vor einer Berechnung aufrufen, danach [Attempt.finished]. [near] = Gebiete, durch die der Weg führen kann, samt
+     * Umkreis ([TileName.tilesNear]).
+     */
+    fun attempt(near: List<String>) = Attempt(near, stamps(RoutingTiles.loaded(tileDir).keys))
+
+    /** Eine Berechnung; [before] = alle Gebiete auf dem Handy, bevor sie begann. */
+    inner class Attempt internal constructor(private val near: List<String>, private val before: Map<String, FileStamp>) {
+        /** Merkt sich das Ergebnis. Bei kaputten Daten nennt der Rückgabewert genau die vermerkten Gebiete zum Neuladen. */
+        fun finished(result: RouteResult): RouteResult {
+            if (result !is RouteResult.BrokenTiles) return result.also { if (it is RouteResult.Success) worked(it.route) }
+            val named = TileName.fromBrokenMessage(result.detail)?.takeIf { it in before }
+            val tiles = if (named != null) listOf(named) else unnamed()
+            report(before.filterKeys { it in tiles })
+            return result.copy(tiles = tiles)
+        }
+
+        /**
+         * Die Gebiete, die sich nicht öffnen lassen, zuerst nur die in der Nähe: Auf der Suche nach dem besten Weg öffnet
+         * die Engine auch Nachbarn weit neben der Luftlinie (gemessen: 17 km). Lassen sich alle öffnen, liegt der Schaden
+         * weiter hinten in einer Datei; dann zählen alle in der Nähe.
+         */
+        private fun unnamed(): List<String> {
+            val loaded = near.filter { it in before }
+            return unopenable(loaded).ifEmpty { unopenable(before.keys - loaded.toSet()) }.ifEmpty { loaded }
+        }
+
+        private fun unopenable(tiles: Collection<String>) = tiles.filterNot { TileCheck.opens(File(tileDir, it + TileDownloader.SUFFIX)) }
+
+        fun worked(route: Route) {
+            this@BrokenRouteNotes.worked(route.points.mapTo(HashSet()) { TileName.forPoint(it.lat, it.lon) })
+        }
+    }
+
     /** Die vorhandenen Dateien zu [tiles], vor dem Rechnen aufgenommen: Was währenddessen neu kommt, gilt nicht als kaputt. */
     fun stamps(tiles: Collection<String>): Map<String, FileStamp> = tiles.mapNotNull { tile -> stamp(tile)?.let { tile to it } }.toMap()
 
     /** Der Planer hat für diese Gebiete „kaputt“ gemeldet. */
-    @Synchronized
-    fun report(tiles: Map<String, FileStamp>) {
+    fun report(tiles: Map<String, FileStamp>): Unit = synchronized(LOCK) {
         if (tiles.isNotEmpty()) write((valid().filterNot { it.keys == tiles.keys } + tiles).takeLast(MAX_NOTES))
     }
 
     /** Eine Route durch diese Gebiete ist gelungen. */
-    @Synchronized
-    fun worked(tiles: Set<String>) {
+    fun worked(tiles: Set<String>): Unit = synchronized(LOCK) {
         val before = read()
         if (before.any { note -> note.keys.any { it in tiles } }) write(before.map { it - tiles }.filter { it.isNotEmpty() })
     }
 
     /** Gebiete, die gerade als kaputt gelten. */
-    @Synchronized
-    fun broken(): Set<String> = valid().flatMap { it.keys }.toSet()
+    fun broken(): Set<String> = synchronized(LOCK) { valid().flatMap { it.keys }.toSet() }
 
     private fun valid() = read().filter { note -> note.all { (tile, stamp) -> stamp(tile) == stamp } }
 
@@ -70,5 +105,8 @@ class BrokenRouteNotes(private val file: File, private val tileDir: File) {
     companion object {
         const val FILE_NAME = "broken-routes.txt"
         private const val MAX_NOTES = 20
+
+        /** Planer und Führung schreiben mit je einem eigenen Objekt dieselbe Datei. */
+        private val LOCK = Any()
     }
 }

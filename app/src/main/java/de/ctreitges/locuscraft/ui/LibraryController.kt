@@ -24,6 +24,7 @@ import de.ctreitges.locuscraft.library.TrackSummary
 import de.ctreitges.locuscraft.planner.plannerPointsOf
 import de.ctreitges.locuscraft.points.PointForm
 import de.ctreitges.locuscraft.points.PointRules
+import de.ctreitges.locuscraft.points.SelectedPoint
 import de.ctreitges.locuscraft.recording.LiveFormat
 import de.ctreitges.locuscraft.recording.SaveForm
 import de.ctreitges.locuscraft.track.ElevationProfile
@@ -65,10 +66,16 @@ class LibraryController(
     private val onUndoable: ((Undoable) -> Unit)? = null,
     /** Karte an der Stelle eines Punkts zeigen. */
     private val onShowPoint: (GeoPoint) -> Unit = {},
+    /** „Verschieben“: Fadenkreuz an diese Stelle, und es wieder wegnehmen ([PointMover]). */
+    onMovePoint: (GeoPoint) -> Unit = {},
+    onMoveEnd: () -> Unit = {},
     private val onMessage: (String) -> Unit,
 ) {
     var screen by mutableStateOf(Screen.MAP)
     var pointEdit by mutableStateOf<PointEdit?>(null)
+
+    /** Punkt, dessen Formular zu sehen ist; beim „Verschieben“ bleibt [pointEdit] offen, das Formular aber weg. */
+    val pointForm: PointEdit? get() = pointEdit.takeIf { mover.move == null }
 
     /** Sortieren, Filtern, Suchen der Bibliothek; übersteht Drehen und Prozessende (Bundle). */
     var query by mutableStateOf(LibraryQuery())
@@ -87,8 +94,9 @@ class LibraryController(
     var saveFailed by mutableStateOf(false)
         private set
 
-    /** Formular wird gerade in die Datenbank geschrieben: kein zweites Speichern, kein Verwerfen. */
-    private var storing = false
+    /** Formular wird gerade in die Datenbank geschrieben: kein zweites Speichern, kein Verwerfen, kein Verschieben. */
+    var storing = false
+        private set
 
     private val values = TrackValues(lib)
     private val exporter = GeoExporter(context, lib)
@@ -103,20 +111,42 @@ class LibraryController(
     val photo = PointPhotoEditor(context, scope, PointPhotos(context), edit = { pointEdit }, update = { pointEdit = it })
     val photos: PointPhotos get() = photo.photos
 
+    /** Punkt, den die Karte in jedem Fall zeigt, eigener Baustein. */
+    val selected = SelectedPoint()
+
     /** „Punkt hier“ mit Rückgängig (F25), eigener Baustein. */
-    val quickPoints = QuickPointController(context, scope, lib, onUndoable = ::announce, undo = quickUndo, onMessage = onMessage)
+    val quickPoints =
+        QuickPointController(context, scope, lib, onUndoable = ::announce, undo = quickUndo, onSaved = selected::select, onMessage = onMessage)
 
     /** „Auf der Karte zeigen“ am Punkt und die Rückfrage „Einblenden?“, eigener Baustein. */
     val showOnMap = ShowOnMap(
         scope, lib,
-        onGo = { spot ->
+        onGo = { id, spot ->
+            mover.leave()
+            selected.select(id)
             cancelPointEdit()
             onShowPoint(spot)
         },
         onFailed = { onMessage(context.getString(R.string.lib_change_failed)) },
     )
 
+    /** „Verschieben“ im Punkt-Formular, eigener Baustein. */
+    val mover = PointMover(context, scope, lib, this, onStart = onMovePoint, onEnd = onMoveEnd, onUndoable = ::announce, onMessage = onMessage)
+
+    /** „Liegt richtig“ am Fadenkreuz: neue Stelle für den Punkt, der gerade verschoben wird, sonst ein neuer Punkt. */
+    fun onPlaced(spot: GeoPoint) = if (mover.move != null) mover.confirm(spot) else startNewPoint(spot.lat, spot.lon)
+
+    /**
+     * Vor jedem anderen Punkt-Formular: beendet ein laufendes „Verschieben“. false = Dabei kam das Formular mit
+     * Ungespeichertem zurück (oder es ist schon eines offen); es geht vor, sonst wäre das Getippte weg.
+     */
+    private fun makeRoomForForm(): Boolean {
+        mover.leave()
+        return pointEdit == null
+    }
+
     fun startNewPoint(lat: Double, lon: Double, name: String? = null) {
+        if (!makeRoomForForm()) return
         val now = System.currentTimeMillis()
         val title = name ?: context.getString(R.string.point_default_name, LiveFormat.dateTime(now))
         pointEdit = PointEdit(PointRules.newPoint(lat, lon, title, now), isNew = true)
@@ -127,6 +157,7 @@ class LibraryController(
         if (storing) return
         pointEdit?.pendingPhoto?.let(::dropPhoto)
         pointEdit = null
+        mover.formClosed()
         photo.hint = null
     }
 
@@ -146,11 +177,19 @@ class LibraryController(
         }
     }
 
+    /** Kurzes Tippen auf die Karte, wenn sie keiner anderen Arbeit gehört: Den Punkt darunter wählen und öffnen. Neben allen Punkten ist danach keiner gewählt. */
+    fun tapMap(pointId: Long?): Boolean {
+        if (pointId == null) selected.clear() else openPoint(pointId)
+        return pointId != null
+    }
+
     fun openPoint(pointId: Long) {
         scope.launch {
             val point = lib.point(pointId) ?: return@launch
             // Inzwischen schon ein anderer Punkt offen (z. B. langes Tippen direkt danach): den nicht verdrängen.
-            if (pointEdit == null) pointEdit = PointEdit(point, isNew = false)
+            if (pointEdit != null) return@launch
+            pointEdit = PointEdit(point, isNew = false)
+            selected.select(pointId)
         }
     }
 
@@ -184,14 +223,17 @@ class LibraryController(
         out.putString(KEY_TEXT, query.text)
         trackEdit?.let { out.putLong(KEY_TRACK_EDIT, it.id) }
         ui.save(out)
+        mover.saveState(out)
         quickPoints.saveState(out)
         showOnMap.saveState(out)
+        selected.id.value?.let { out.putLong(KEY_SELECTED, it) }
     }
 
     fun restoreState(state: Bundle?) {
         if (state == null) return
         screen = Screen.entries.firstOrNull { it.name == state.getString(KEY_SCREEN) } ?: Screen.MAP
         pointEdit = state.getBundle(KEY_POINT_EDIT)?.let(PointEdit::fromBundle)
+        mover.restoreState(state)
         query = LibraryQuery(
             sort = TrackSort.entries.firstOrNull { it.name == state.getString(KEY_SORT) } ?: TrackSort.DATE,
             activity = TrackActivity.entries.firstOrNull { it.name == state.getString(KEY_ACTIVITY) },
@@ -201,6 +243,7 @@ class LibraryController(
         ui.restore(state)
         quickPoints.restoreState(state)
         showOnMap.restoreState(state)
+        if (state.containsKey(KEY_SELECTED)) selected.select(state.getLong(KEY_SELECTED))
         // Eingaben im Formular stellt rememberSaveable wieder her; hier nur, welcher Track offen war.
         if (state.containsKey(KEY_TRACK_EDIT)) {
             val id = state.getLong(KEY_TRACK_EDIT)
@@ -276,19 +319,29 @@ class LibraryController(
         onMessage(if (copyId != null) context.getString(R.string.track_copied, name) else context.getString(R.string.track_gone))
     }
 
-    /** Mit [show] danach „Auf der Karte zeigen“. */
-    fun savePoint(edit: PointEdit, form: PointForm, show: Boolean = false) = store {
+    /** Zuletzt angelegter Punkt: Ein zweiter Tipp auf „Speichern“, während das Formular schon schließt, legt ihn nicht noch einmal an. */
+    private var lastCreated: PointEdit? = null
+
+    /** Mit [show] danach „Auf der Karte zeigen“. [onSaved] läuft nur, wenn der Punkt in der Datenbank steht. */
+    fun savePoint(edit: PointEdit, form: PointForm, show: Boolean = false, onSaved: () -> Unit = {}) = store {
+        if (edit === lastCreated) return@store
         val folderId = lib.folderFor(form.folder)
         val point = PointRules.apply(edit.point, form, folderId)
         val id = if (edit.isNew) lib.insertPoint(point) else point.id.also { lib.updatePoint(point) }
+        if (edit.isNew) lastCreated = edit
+        selected.select(id)
         quickPoints.onEdited(point.id)
         pointEdit = null
         photo.hint = null
+        onSaved()
+        val moved = mover.formClosed(saved = point)
         // Foto ersetzt oder entfernt: das alte erst nach dem Speichern löschen.
         edit.savedPhoto?.takeIf { it != point.photo }?.let(::dropPhoto)
         val folder = folderId?.let { lib.folder(it) }
         if (folder != null && !folder.visible) {
             announce(HiddenPoint(folder.id, id, context.getString(R.string.point_saved_hidden, point.name, folder.name)))
+        } else if (moved != null) {
+            announce(moved)
         } else {
             onMessage(context.getString(R.string.point_saved, point.name))
         }
@@ -299,6 +352,7 @@ class LibraryController(
     fun deletePoint(edit: PointEdit) {
         if (storing) return
         pointEdit = null
+        mover.formClosed()
         photo.hint = null
         edit.pendingPhoto?.let(::dropPhoto)
         change {
@@ -324,7 +378,7 @@ class LibraryController(
     /** Lässt sich [done] noch zurücknehmen? */
     fun canUndo(done: Undoable): Boolean = when (done) {
         is DeletedItem -> done in undoDelete.waiting
-        is HiddenPoint -> true
+        is HiddenPoint, is MovedPoint -> true
         else -> done === quickPoints.last
     }
 
@@ -334,6 +388,7 @@ class LibraryController(
             is DeletedItem -> if (undoDelete.take(done)) putBack(done)
             is QuickPoint -> quickPoints.undo(done)
             is HiddenPoint -> showFolder(done)
+            is MovedPoint -> mover.undo(done)
         }
     }
 
@@ -482,9 +537,9 @@ class LibraryController(
         onDismissStatus: () -> Unit = {},
     ) = LibraryActions(
         onBack = { screen = Screen.MAP },
-        onFolderVisible = { f, v -> change { lib.setFolderVisible(f.id, v) } },
+        onFolderVisible = { f, v -> change { if (v) lib.setFolderVisible(f.id, true) else hideFolder(f.id) } },
         onTrackVisible = { t, v -> if (v) showOnMap.showTrack(t.id) else change { lib.setTrackVisible(t.id, false) } },
-        onPointVisible = { p, v -> if (v) showOnMap.showPoint(p.id) else change { lib.setPointVisible(p.id, false) } },
+        onPointVisible = { p, v -> if (v) showOnMap.showPoint(p.id) else change { hidePoint(p.id) } },
         onShowTrack = { t ->
             showMap()
             onShowTrack(t)
@@ -494,7 +549,7 @@ class LibraryController(
             onFollowTrack(t, reversed)
         },
         onOpenInPlanner = onOpenInPlanner,
-        onEditPoint = { pointEdit = PointEdit(it, isNew = false) },
+        onEditPoint = { if (makeRoomForForm()) pointEdit = PointEdit(it, isNew = false) },
         onDeleteTrack = ::deleteTrack,
         onDeleteFolder = { deleteFolder(it) },
         onRenameFolder = ::renameFolder,
@@ -518,6 +573,18 @@ class LibraryController(
         },
     )
 
+    /** Wer einen Punkt oder seinen Ordner ausblendet, will ihn nicht mehr sehen, auch wenn er gewählt ist. */
+    private suspend fun hidePoint(pointId: Long) {
+        lib.setPointVisible(pointId, false)
+        if (selected.id.value == pointId) selected.clear()
+    }
+
+    private suspend fun hideFolder(folderId: Long) {
+        lib.setFolderVisible(folderId, false)
+        val chosen = selected.id.value ?: return
+        if (lib.point(chosen)?.folderId == folderId) selected.clear()
+    }
+
     private companion object {
         const val TAG = "TrailScoutLibrary"
         const val KEY_SCREEN = "library.screen"
@@ -527,6 +594,7 @@ class LibraryController(
         const val KEY_ONLY_VISIBLE = "library.onlyVisible"
         const val KEY_TEXT = "library.text"
         const val KEY_TRACK_EDIT = "library.trackEdit"
+        const val KEY_SELECTED = "library.selectedPoint"
     }
 }
 

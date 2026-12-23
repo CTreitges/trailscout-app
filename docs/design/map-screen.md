@@ -99,7 +99,7 @@ Damit ist das Menü beim Planen, Ziel und Messen mit zwei Tipps erreichbar. K11 
 | Planen, Punkt gewählt | wie Planen; Hinweis oben „Tippen: Zwischenpunkt 1 verschieben“ | Rückgängig | Fertig | Löschen (Vorleser „Punkt löschen“) | wie Planen |
 | Ziel | Name (`titleLarge`), darunter Koordinaten (`bodyLarge`), rechts oben „Schließen“ 48 × 48; ohne Name nur Koordinaten; fehlt ein Start, der Hinweis dazu in `ts_error` | Als Start | „Route hierher“, bei laufender Navigation „Neues Ziel“ | Mehr | Punkt speichern, Richtung zeigen (K14, nur wenn freigegeben) |
 | Messen | „2,4 km · Luftlinie“; Hinweis oben „Tippen: nächste Stelle“ | Rückgängig | Fertig | bleibt leer | ein Satz: gemessen wird geradeaus |
-| Punkt auf der Karte | „Punkt auf der Karte“; Hinweis oben „Schieb die Karte unter das Kreuz“; Fadenkreuz in der Kartenmitte | bleibt leer | Hier setzen | Beenden (Vorleser „Punkt setzen beenden“) | zwei Sätze Erklärung (Abschnitt 2.8) |
+| Punkt auf der Karte, auch nach langem Tippen und beim „Verschieben“ | „Zieh den Ort ins Kreuz.“; unter Zoom 14 Hinweis oben „Geh mit Plus näher heran.“; Fadenkreuz in der Kartenmitte | bleibt leer | Liegt richtig | Abbrechen | was danach kommt (Abschnitt 2.8) |
 
 - Die Mitte im Planer heißt kurz „Ab hier“ und „Laden“. „Mein Standort als Start“ und „Offline-Routen laden“ passen bei 200 % nicht zwischen „Rückgängig“ und „Beenden“ (gemessen). Den vollen Wortlaut sagt der Vorleser, der Grund steht in der Planzeile.
 - Fehlt noch das Ziel, wird gerechnet oder ist die Berechnung gescheitert, steht „Starten“ ausgegraut da und die Planzeile nennt den Grund.
@@ -120,6 +120,7 @@ Damit ist das Menü beim Planen, Ziel und Messen mit zwei Tipps erreichbar. K11 
 - „Als Start“ in der Ziel-Leiste setzt bei offenem Planer den Start im vorhandenen Plan, sonst öffnet es den Planer. Nach „Route planen“ aus dem Menü wird ein markiertes Ziel übernommen (K8).
 - Planen, Rundtour und Messen laufen nie zugleich. Wer aus dem Messen Route planen, Rundtour oder „Route hierher“ wählt, wird ab zwei Messpunkten gefragt: „Messen beenden?“. Wer aus dem Planer „Strecke messen“ wählt, bekommt die Rückfrage von „Beenden“.
 - Eine Rundtour endet im normalen Planer; dann gelten die Zeilen „Planen“. Hat der Plan schon Punkte, kommt vor dem Öffnen der Rundtour dieselbe Rückfrage. Beim Navigieren ist „Rundtour“ im Menü gesperrt wie „Route planen“, „Strecke messen“ geht immer.
+- Eine fertige Route aus „Rundtour“, „Andere Runde“, „Route hierher“, „Zum Auto“ oder „Andere Strecke“ zeigt die Karte einmal ganz, frei von Leiste, Aufgeklapptem und Knöpfen und höchstens so nah wie einen Suchtreffer; Folgen geht dabei aus. Beim Planen von Hand, nach dem Drehen und während einer Navigation bleibt die Karte stehen. Das gilt auch, wenn beim Fertigwerden das Fadenkreuz steht, das Punkt-Formular offen ist oder ein Planerpunkt zum Verschieben gewählt ist: Die Stelle gehört dann dem Nutzer, und die Karte springt auch danach nicht mehr.
 - Endet die Navigation beim Messen oder bei der Rundtour, kommt ein dafür weggelegter Plan erst danach wieder.
 - „Fertig“ beim Messen schließt ohne Rückfrage und entfernt die Messlinie.
 - Kommt man am Ziel an, während geplant, gesucht oder gemessen wird, meldet das die Abbiege-Karte mit „Schließen“; die Laufzeile zeigt dann nur noch die Aufzeichnung oder entfällt.
@@ -174,6 +175,7 @@ Die 200-%-Werte bei Planen, Ziel und Messen sind in der App gemessen in CI-Lauf 
 - Mehrzeilige Meldung in der Planzeile (Daten fehlen) mit Navigieren + Aufzeichnen: 588 / 453. Je weiterer Zeile 22 (100 %) bis 37 dp (200 %) weniger.
 - Passt die Laufzeile bei großer Schrift nicht in eine Zeile, stehen Aufnahme und Navigation untereinander, Zahl und Wort nie getrennt.
 - „Pausiert“ ohne Navigation lässt bei 200 % 35 dp weniger Karte als „Aufzeichnen“: Neben Symbol und Wort „Pausiert“ bricht „0:12:34 · 1,20 km“ in 2 Zeilen um. Am Ziel stehen dazu die Koordinaten in 2 Zeilen. Pausiert: gemessen in CI-Lauf 51068617242.
+- „Punkt auf der Karte“ hat bei 200 % rund 20 dp weniger Karte als in der Tabelle: „Abbrechen“ bricht neben „Liegt richtig“ in 2 Zeilen um. Der Satz in der Zeile muss bei 200 % und 411 dp Breite einzeilig bleiben (höchstens 339 dp); eine zweite Zeile kostet 35 dp und lässt zu wenig Karte. Gerechnet mit den Schriftbreiten von Roboto; die Rechnung trifft CI-Lauf 51260618584 auf 1 dp.
 - Aufgeklappte Aufzeichnung: Dauer, Strecke und Tempo stehen nebeneinander, solange jeder Wert samt Einheit in eine Zeile passt, sonst alle drei untereinander. Es entscheidet die gemessene Breite, nicht die Schriftstufe. Hochkant ohne Navigation stehen Pause und Stopp fest darunter; mit Navigation und im Querformat rollen sie mit.
 
 ### 2.6 Meldungen
@@ -190,6 +192,9 @@ Drehen und der Wechsel der Kartenart ändern nichts daran, was gemeldet ist: „
 | Punkt gespeichert | `SUCCESS` | Rückgängig | „Schließen“, Aktion, nächste Meldung |
 | Punkt oder Parkplatz gespeichert, sein Ordner ist ausgeblendet | `SUCCESS` | Einblenden | „Schließen“, Aktion, sobald es nicht mehr stimmt; andere Meldungen verdecken es nur |
 | „Punkt hier“ entfernt | `SUCCESS` | – | nach 10 Sekunden |
+| „Punkt verschoben: …“, „Punkt gespeichert und verschoben: …“ | `SUCCESS` | Rückgängig | „Schließen“, Aktion, nächste Meldung |
+| „Punkt wieder an der alten Stelle: …“ | `SUCCESS` | – | nach 10 Sekunden |
+| „Punkt nicht mehr vorhanden. Nichts geändert.“ (beim Verschieben oder bei „Rückgängig“ dazu) | `ERROR` | – | „Schließen“, nächste Meldung |
 | Punkt hier: noch kein Standort | `INFO` | – | „Schließen“, nächste Meldung |
 | Punkt hier: Standort am Handy ausgeschaltet | `INFO` | Standort einschalten | „Schließen“, Aktion, nächste Meldung, sobald er an ist |
 | Punkt hier: nur ungenauer Standort | `INFO` | Einstellungen öffnen | „Schließen“, Aktion, nächste Meldung |
@@ -213,7 +218,7 @@ Ohne Karte kommt die Position direkt vom Handy: „Punkt hier“, „Standort te
 „Punkt setzen: lange auf die Karte tippen.“ ist keine Meldung mehr. Der sichtbare Weg ist „Punkt auf der Karte“ im Menü unter „Unterwegs“; der Tipp zum langen Tippen steht dort in der aufgeklappten Zeile (Abschnitt 2.8).
 Fehlt eine deutsche Stimme (`nav_voice_missing`), steht das neben dem Schalter „Ansagen“ im aufgeklappten Teil der Navigation.
 
-„Verschieben“ nach „Punkt hier“ entfällt: Der Baustein trägt eine Aktion, „Rückgängig“ ist die wichtigere, und die Funktion gibt es heute nicht. Der Ersatzweg ist „Rückgängig“ und dann „Punkt auf der Karte“ oder langes Tippen auf die richtige Stelle.
+Die Meldung nach „Punkt hier“ bietet kein „Verschieben“: Der Baustein trägt eine Aktion, „Rückgängig“ ist die wichtigere. „Verschieben“ steht im Formular des Punkts (Abschnitt 2.8).
 Die Entwürfe `c-folgen-*` und `c-ruhe-aus` zeigen die Meldung noch als einzeilige Kapsel, es gilt dieser Abschnitt.
 
 ### 2.7 Stand nach TF-SHELL2
@@ -227,15 +232,37 @@ Das Menü zeigt nur Einträge, deren Funktion es schon gibt; jedes weitere Issue
 
 ### 2.8 Punkt auf der Karte
 
-Der sichtbare Weg zu einem Punkt an beliebiger Stelle (Befund K12). Menü → „Unterwegs“ → „Punkt auf der Karte“.
+Ein Punkt entsteht in drei Schritten: Stelle suchen, bestätigen, benennen. Langes Tippen auf die Karte und Menü → „Unterwegs“ → „Punkt auf der Karte“ führen in denselben Zustand (`MapPointController`), „Verschieben“ ebenso. Gespeichert ist darin noch nichts. „Punkt hier“ speichert weiter sofort, mit „Rückgängig“.
 
-- In der Mitte der Karte steht ein Fadenkreuz: heller Strich mit dunklem Rand, 72 × 72, die Mitte bleibt bis auf einen kleinen Punkt frei. Es sitzt auf der Kartenfläche und rückt nicht, wenn etwas aufklappt. Verschieben, Zoomen und Folgen gehen wie sonst.
-- „Hier setzen“ öffnet das vorhandene Punkt-Formular mit der Kartenmitte. Erst „Speichern“ legt den Punkt an und beendet den Zustand; nach „Abbrechen“ steht das Fadenkreuz noch da.
-- „Beenden“ und die Zurück-Taste schließen ohne Rückfrage, es geht nichts verloren. Zurück kommt nach dem aufgeklappten Bereich und vor dem Ziel.
-- Ziel, Plan und Maß darunter bleiben erhalten und sind nach dem Beenden wieder da. „Route planen“, „Route hierher“, ein neu gewählter Ort und der Start einer Navigation beenden den Zustand.
+**Stelle suchen**
+- In der Mitte der Karte steht ein Fadenkreuz: heller Strich mit dunklem Rand, 72 × 72, die Mitte bleibt bis auf einen kleinen Punkt frei. Es sitzt auf der Kartenfläche und rückt nicht, wenn etwas aufklappt. Der Nutzer schiebt die Karte, nicht das Kreuz: So verdeckt der Finger die Stelle nicht.
+- Nach langem Tippen gleitet die Karte, bis die Stelle genau unter dem Kreuz liegt, dazu ein kurzes Vibrieren. Aus dem Menü steht das Kreuz sofort in der Kartenmitte. Folgen geht aus; wer selbst auf Folgen tippt, dem folgt die Karte wieder.
+- Solange die Karte gleitet oder nur um wenige Bildpunkte neben der Stelle anhält, gilt die gemeinte Stelle, sonst die Kartenmitte.
+- In der Leiste steht „Zieh den Ort ins Kreuz.“ Unter Zoom 14 kommt oben „Geh mit Plus näher heran.“ dazu; gesperrt wird nichts.
+- Beim Planen, bei der Rundtour und beim Messen setzt langes Tippen keinen neuen Punkt. Liegt ein Ziel auf der Karte, führt es hierher.
 - Kurzes Tippen auf die Karte setzt keinen Planerpunkt und öffnet keinen gespeicherten Punkt; ist etwas aufgeklappt, klappt es das zu.
-- Aufgeklappt steht, was nach „Hier setzen“ kommt, und der Tipp „Punkt setzen: lange auf die Karte tippen.“ Beim Planen fehlt der Tipp, denn dort wird langes Tippen nicht als neuer Punkt gewertet.
-- Ohne Karte ist der Eintrag im Menü ausgegraut und nennt den Grund.
+
+**Bestätigen und benennen**
+- „Liegt richtig“ öffnet das vorhandene Punkt-Formular mit dieser Stelle. Erst „Speichern“ legt den Punkt an und beendet den Zustand. Nach „Abbrechen“ im Formular, und wenn das Speichern scheitert, steht das Kreuz noch an derselben Stelle.
+- „Abbrechen“ und die Zurück-Taste gehen einen Schritt zurück, ohne Rückfrage. Zurück kommt nach dem aufgeklappten Bereich und vor dem Ziel.
+- Ziel, Plan und Maß darunter bleiben erhalten und sind danach wieder da. „Route planen“, „Route hierher“, ein neu gewählter Ort und der Start einer Navigation beenden den Zustand.
+- Aufgeklappt steht, was nach „Liegt richtig“ kommt, und der Tipp „Punkt setzen: lange auf die Karte tippen.“ Beim Planen und beim Verschieben fehlt der Tipp.
+- Wer einen Punkt speichert (auch mit „Punkt hier“ und als Parkplatz), verschiebt, antippt oder mit „Auf der Karte zeigen“ holt, hat ihn gewählt: Die Karte zeigt ihn obenauf, auch bei ausgeblendetem Ordner, bis ein anderer Punkt gewählt ist, ein Tipp eine freie Stelle der Karte trifft oder er selbst oder sein Ordner ausgeblendet wird. Die gespeicherte Sichtbarkeit bleibt dabei, wie sie ist (`SelectedPoint`).
+
+**Verschieben**
+- Der Knopf steht im Formular eines gespeicherten Punkts, solange eine Karte da ist. Das Formular macht dem Kreuz an der alten Stelle Platz, die Karte geht dafür mindestens auf Zoom 16.
+- „Liegt richtig“ ändert nur die Stelle in der Datenbank; Name, Symbol, Ordner, Notiz und Foto bleiben. Die Meldung „Punkt verschoben“ bietet „Rückgängig“. Ist der Punkt seitdem noch einmal verschoben worden, lässt „Rückgängig“ ihn stehen und sagt das.
+- Steht im Formular Ungespeichertes, kommt es nach „Liegt richtig“ mit allem Getippten zurück, sonst bleibt die Karte. Nach „Speichern“ bietet die Meldung dann noch einmal „Rückgängig“ für die Stelle.
+- „Abbrechen“ und die Zurück-Taste führen in das Formular zurück, die Stelle bleibt die alte. Übernimmt eine andere Arbeit die Karte, kommt das Formular nur zurück, wenn dort sonst etwas verloren ginge. Dasselbe gilt, wenn währenddessen ein anderes Punkt-Formular aufgehen soll, etwa mit „Punkt speichern“ an einem Suchtreffer: Steht Ungespeichertes da, geht das alte Formular vor; die Trefferliste liegt danach noch da.
+
+**Drehen, Neuaufbau, Unterbrechungen**
+- Drehen und Neuaufbau behalten Schritt, Stelle und Getipptes, auch wenn die Karte gerade gleitet.
+- Startet eine Aufzeichnung oder wird der Standort erlaubt, bleibt die Karte beim Kreuz stehen. Eine Meldung beendet nichts.
+
+**Vorleser**
+- Beim Erscheinen des Kreuzes wird der Satz vorgelesen (`paneTitle`). An der Zeile in der Leiste hängen vier Aktionen „Nach Norden, Süden, Osten, Westen rücken“, je ein Zehntel der Bildbreite.
+
+Ohne Karte ist der Eintrag im Menü ausgegraut und nennt den Grund.
 
 ## 3. Folgen (M7)
 

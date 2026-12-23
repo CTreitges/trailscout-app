@@ -43,6 +43,7 @@ internal class LabelPaint(color: String, density: Float, halo: Boolean) {
  * überschneiden, bleibt der des neuesten Punkts (die anderen entfallen, MapLibre textOptional). Fast deckungsgleiche Symbole (gleiche Viertel-Symbol-Zelle der
  * Welt, [IconCells]) zeichnet die Ebene nur einmal, und zwar den neuesten Punkt — sieht gleich aus, und die Liste der gezeichneten Punkte gilt für die
  * ganze Zoomstufe: 4 000 Punkte kosten dann je Bild nur noch die sichtbaren Vertreter.
+ * Der gewählte Punkt gewinnt seine Zelle und den Platz für seinen Namen immer, sein Symbol liegt über allen Symbolen und Namen.
  */
 internal class PointOverlay(
     private val bitmaps: Map<PointSymbol, Bitmap>,
@@ -50,12 +51,12 @@ internal class PointOverlay(
     private val density: Float,
 ) : Overlay() {
     /** Ein Punkt in Weltkoordinaten (0…1). */
-    class Item(val id: Long, val x: Double, val y: Double, val name: String, val symbol: PointSymbol) {
+    class Item(val id: Long, val x: Double, val y: Double, val name: String, val symbol: PointSymbol, val selected: Boolean = false) {
         /** Breite des Namens in Bildpunkten; nur der Zeichen-Thread misst und merkt sie. */
         var labelWidth = -1f
     }
 
-    /** Punkte nach Id, der neueste zuletzt (LibraryDao.observeMapPoints). */
+    /** Punkte nach Id, der neueste zuletzt (LibraryDao.observeMapPoints); der gewählte steht hinter allen. */
     @Volatile
     var items: List<Item> = emptyList()
         set(value) {
@@ -91,16 +92,13 @@ internal class PointOverlay(
         val rad = Math.toRadians(frame.degrees.toDouble())
         val cos = cos(rad)
         val sin = sin(rad)
-        val half = iconSizePx / 2f
         val icons = IntArray(candidates.size)
         var iconCount = 0
         for (i in candidates) {
             val item = items[i]
             if (!frame.contains(item.x, item.y)) continue
-            val bitmap = bitmaps[item.symbol] ?: continue
-            val sx = frame.sx(item.x)
-            val sy = frame.sy(item.y)
-            canvas.upright(frame, sx, sy) { canvas.drawBitmap(bitmap, sx - half, sy - half, null) }
+            if (item.symbol !in bitmaps) continue
+            if (!item.selected) drawIcon(canvas, frame, item)
             icons[iconCount++] = i
         }
         val placed = LabelGrid()
@@ -122,7 +120,15 @@ internal class PointOverlay(
             widths[labelCount] = item.labelWidth
             labelCount++
         }
+        if (iconCount > 0) items[icons[iconCount - 1]].takeIf { it.selected }?.let { drawIcon(canvas, frame, it) }
         drawn = Drawn(items, icons.copyOf(iconCount), labels.copyOf(labelCount), widths.copyOf(labelCount))
+    }
+
+    private fun drawIcon(canvas: AndroidCanvas, frame: Frame, item: Item) {
+        val bitmap = bitmaps[item.symbol] ?: return
+        val sx = frame.sx(item.x)
+        val sy = frame.sy(item.y)
+        canvas.upright(frame, sx, sy) { canvas.drawBitmap(bitmap, sx - iconSizePx / 2f, sy - iconSizePx / 2f, null) }
     }
 
     /** Vertreter je Viertel-Symbol-Zelle für diese Zoomstufe; einmal je Liste und Zoomstufe gerechnet. */
@@ -142,10 +148,14 @@ internal class PointOverlay(
     /**
      * Id des Punkts unter der getippten Stelle ([tapX], [tapY] in Weltbildpunkten bei Weltgröße [mapSizePx], Bild um
      * [degrees] gedreht) wie MapLibre `queryRenderedFeatures` auf der Symbol-Ebene: das Symbol-Quadrat eines gezeichneten
-     * Punkts, sonst ein gezeichneter Name; bei mehreren der nächste. Läuft im UI-Thread.
+     * Punkts, sonst ein gezeichneter Name; bei mehreren der nächste, das Symbol des gewählten aber vor allen, denn es
+     * liegt oben. Läuft im UI-Thread.
      */
     fun idAt(tapX: Double, tapY: Double, mapSizePx: Double, degrees: Double): Long? {
         val d = drawn
+        d.icons.lastOrNull()?.let { d.items[it] }?.takeIf {
+            it.selected && MapHitTest.inScreenBox(tapX - it.x * mapSizePx, tapY - it.y * mapSizePx, degrees, iconBox)
+        }?.let { return it.id }
         val icon = MapHitTest.nearestInBox(
             tapX, tapY,
             xs = DoubleArray(d.icons.size) { d.items[d.icons[it]].x * mapSizePx },

@@ -72,6 +72,8 @@ class ParkingController(
     private val points: ParkingPoints,
     /** Der Ordner ist ausgeblendet: die Meldung mit „Einblenden“, statt [notice]. */
     private val onHidden: (HiddenPoint) -> Unit,
+    /** Der Punkt steht in der Datenbank. */
+    private val onSaved: (pointId: Long) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     var isOpen by mutableStateOf(false)
@@ -127,6 +129,7 @@ class ParkingController(
                     points.add(point, resources.getString(R.string.parking_folder)).also { spot.remember(it.first.id) }
                 }
                 car = stored
+                onSaved(stored.id)
                 if (folder != null && !folder.visible) {
                     onHidden(HiddenPoint(folder.id, stored.id, resources.getString(R.string.parking_saved_hidden, folder.name)))
                 } else {

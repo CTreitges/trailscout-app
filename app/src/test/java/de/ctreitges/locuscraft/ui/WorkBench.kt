@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Bundle
 import android.view.View
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.test.core.app.ApplicationProvider
 import de.ctreitges.locuscraft.io.ExportTarget
+import de.ctreitges.locuscraft.map.MapArea
 import de.ctreitges.locuscraft.offline.MapPlace
 import de.ctreitges.locuscraft.offline.NearbyAccess
 import de.ctreitges.locuscraft.offline.NearbyCoverage
@@ -142,6 +144,19 @@ internal class WorkBench(
     var drawn = Drawn(emptyList(), emptyList(), null)
         private set
     val called = mutableListOf<String>()
+
+    /** Was die Karte ganz ins Bild holen sollte, in der Reihenfolge der Aufrufe. */
+    val shownWhole = mutableListOf<List<GeoPoint>>()
+
+    /** Freier Teil der Karte im Augenblick des letzten Aufrufs. */
+    var wholeArea: MapArea? = null
+        private set
+    private var lineArea: MapArea? = null
+    var mapReady by mutableStateOf(true)
+    var navigating by mutableStateOf(false)
+
+    /** Das Punkt-Formular steht offen. */
+    var pointForm = false
     val shared = mutableListOf<ExportTarget>()
 
     val routing = RoutingData(context, scope, io = io, dir = tileDir, newDownloader = { downloader(tileDir) }, online = { true })
@@ -156,7 +171,8 @@ internal class WorkBench(
     val measure = MeasureController(draw)
     /** Stellen, für die sich das Punkt-Formular geöffnet hätte. */
     val placed = mutableListOf<GeoPoint>()
-    val mapPoint = MapPointController(onPlace = { placed += it })
+    val crossMap = FakePlacingMap(HERE)
+    val mapPoint = MapPointController(crossMap, clock = crossMap::now, onPlace = { placed += it })
     val coords = CoordinatesController(onMarked = { mapPoint.close() })
     val works = WorkSwitch(planner, round, measure, mapPoint, coords)
     val routeFromHere = RouteFromHere(planner, works, startHint)
@@ -247,7 +263,7 @@ internal class WorkBench(
             when (back) {
                 BackTarget.NEARBY -> nearby.back()
                 BackTarget.SEARCH -> search.close()
-                BackTarget.MAP_POINT -> mapPoint.close()
+                BackTarget.MAP_POINT -> mapPoint.cancel()
                 BackTarget.TARGET -> coords.clearTarget()
                 BackTarget.OTHER_WORK -> works.backFromOther()
                 BackTarget.PLANNER_FORM -> planner.saving = false
@@ -280,7 +296,7 @@ internal class WorkBench(
     }
 
     @Composable
-    fun Screen() {
+    fun Screen(insets: PaddingValues = PaddingValues()) {
         val context = LocalContext.current
         val overlay = search.open || nearby.isOpen
         BackKeys()
@@ -293,8 +309,8 @@ internal class WorkBench(
             actions = MapScreenActions({}, {}, {}, {}, onPauseResume = { called += "Pause" }, onStop = { called += "Stopp" }),
             modifier = if (overlay) Modifier.clearAndSetSemantics {} else Modifier,
             onTop = !overlay,
-            work = if (mapPoint.active) mapPointWork(mapPoint, planning = works.active) { HERE } else targetWork(
-                coords, planner, routeFromHere, navigating = false, here = { here }, onUsed = { messages.say(null) }, onSavePoint = { _, _ -> }, onDirection = { _, _ -> },
+            work = if (mapPoint.active) mapPointWork(mapPoint, planning = works.active) else targetWork(
+                coords, planner, routeFromHere, navigating = navigating, here = { here }, onUsed = { messages.say(null) }, onSavePoint = { _, _ -> }, onDirection = { _, _ -> },
                 toPlanner = works::toPlanner,
             ) ?: works.openWork(
                 routing,
@@ -307,7 +323,13 @@ internal class WorkBench(
                 ),
             ),
             onOpenPanel = { closePanel = it },
+            onLineArea = { lineArea = it },
+            insets = insets,
         )
+        ShowWholeRoute(planner, mapPoint, mapReady, navigating, pointForm = { pointForm }) {
+            shownWhole += it
+            wholeArea = lineArea
+        }
         if (overlay) Find()
         PlannerDialogs(planner)
         WorkSwitchDialog(works)

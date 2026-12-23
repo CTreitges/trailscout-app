@@ -11,6 +11,8 @@ import androidx.annotation.StringRes
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.location.CompassHeadingSensor
 import de.ctreitges.locuscraft.location.CompassSensor
+import de.ctreitges.locuscraft.map.LineFit
+import de.ctreitges.locuscraft.map.MapArea
 import de.ctreitges.locuscraft.map.MapEngine
 import de.ctreitges.locuscraft.map.MapImage
 import de.ctreitges.locuscraft.map.MapKind
@@ -23,11 +25,8 @@ import de.ctreitges.locuscraft.map.MapZoom
 import de.ctreitges.locuscraft.map.ScaleReporter
 import de.ctreitges.locuscraft.share.GeoBox
 import de.ctreitges.locuscraft.track.GeoPoint
-import org.mapsforge.core.model.BoundingBox
-import org.mapsforge.core.model.Dimension
 import org.mapsforge.core.model.LatLong
 import org.mapsforge.core.model.Rotation
-import org.mapsforge.core.util.LatLongUtils
 import org.mapsforge.core.util.MercatorProjection
 import org.mapsforge.map.android.graphics.AndroidGraphicFactory
 import org.mapsforge.map.android.util.AndroidUtil
@@ -235,13 +234,15 @@ class MapsforgeEngine(
         }
     }
 
-    override fun easeToAll(points: List<GeoPoint>, paddingPx: Int, durationMs: Int) {
-        val box = BoundingBox(points.minOf { it.lat }, points.minOf { it.lon }, points.maxOf { it.lat }, points.maxOf { it.lon })
+    override fun easeToAll(points: List<GeoPoint>, area: () -> MapArea, closest: Double, durationMs: Int) {
         mapView.post {
-            val width = (mapView.width - 2 * paddingPx).coerceAtLeast(1)
-            val height = (mapView.height - 2 * paddingPx).coerceAtLeast(1)
-            val zoom = LatLongUtils.zoomForBounds(Dimension(width, height), box, mapView.model.displayModel.tileSize)
-            glideTo(box.centerPoint, zoom.toInt().coerceIn(viewPosition.zoomLevelMin.toInt(), viewPosition.zoomLevelMax.toInt()).toByte())
+            val view = LineFit.view(
+                points, area(), mapView.width, mapView.height, bearingOf(mapView.mapRotation),
+                worldPx = mapView.model.displayModel.tileSize.toDouble(),
+                zooms = viewPosition.zoomLevelMin.toDouble()..mfZoom(closest).toDouble(),
+                wholeSteps = true,
+            )
+            glideTo(LatLong(view.center.lat, view.center.lon), view.zoom.toInt().toByte())
         }
     }
 

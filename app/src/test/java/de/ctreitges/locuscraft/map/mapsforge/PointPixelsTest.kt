@@ -95,9 +95,9 @@ class PointPixelsTest {
                 if (!ok) fail(stage.screen.report(what, x, y))
             }
             check("vorher", !stage.screen.showsSymbolAt(x, y))
-            stage.layers.showPoints(listOf(point))
+            stage.layers.showPoints(listOf(point), selected = null)
             check("danach", stage.drawUntil { stage.screen.showsSymbolAt(x, y) })
-            stage.layers.showPoints(emptyList())
+            stage.layers.showPoints(emptyList(), selected = null)
             check("wieder weg", stage.drawUntil { !stage.screen.showsSymbolAt(x, y) })
         } finally {
             stage.close()

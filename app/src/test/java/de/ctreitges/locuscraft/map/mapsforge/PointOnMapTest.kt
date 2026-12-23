@@ -41,7 +41,7 @@ class PointOnMapTest {
     private val stage = MapsforgeStage { canvas, at ->
         val icons = ICON.findAll(shadowOf(canvas).description).map { it.groupValues[1].toFloat() to it.groupValues[2].toFloat() }.toList()
         seen = Seen(icons, at(spot).let { it.x to it.y })
-    }.also { it.follow(lib) }
+    }.also { it.follow(lib, library.selected.id) }
 
     @After fun close() = stage.close()
 
@@ -78,6 +78,7 @@ class PointOnMapTest {
     fun showingTheHiddenFolderDrawsThePoint() {
         runBlocking { lib.insertFolder(FolderEntity(name = "Mosel", visible = false)) }
         saveAt(640f, 800f, folder = "Mosel")
+        library.tapMap(null) // daneben getippt: Der Punkt ist nicht mehr gewählt
         stage.drawOn()
         assertEquals("Ordner ausgeblendet", 0, seen.icons.size)
         library.undo(checkNotNull(button) { "kein Knopf an der Meldung" })

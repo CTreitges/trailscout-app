@@ -5,7 +5,9 @@ import android.util.Log
 import de.ctreitges.locuscraft.BuildConfig
 import de.ctreitges.locuscraft.library.LibraryDao
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -15,10 +17,16 @@ class MapOverlays(private val layers: MapLayers) {
      * Hält Punkte und gespeicherte Tracks mit der Bibliothek aktuell (Sichtbarkeit von Ordner und Objekt).
      * Trackpunkte werden nur neu gelesen, wenn sich die Menge der sichtbaren Tracks ändert — nicht bei jedem neuen
      * Punkt der laufenden Aufzeichnung.
+     * Der gewählte Punkt ([selected], Id oder null) kommt immer dazu, auch wenn er oder sein Ordner ausgeblendet ist.
      */
-    fun sync(scope: CoroutineScope, dao: LibraryDao) {
+    fun sync(scope: CoroutineScope, dao: LibraryDao, selected: Flow<Long?>) {
         scope.launch {
-            dao.observeMapPoints().collect { layers.showPoints(it) }
+            // Room meldet jede Änderung an Punkten und Ordnern, auch wenn die sichtbaren gleich bleiben. So kommt auch ein
+            // verschobener oder gelöschter Punkt an, der nur gewählt zu sehen ist.
+            combine(dao.observeMapPoints(), selected) { points, id -> points to id }.collectLatest { (points, id) ->
+                val chosen = id?.let { points.find { p -> p.id == it } ?: dao.point(it) }
+                layers.showPoints(if (chosen == null) points else points.filter { it.id != chosen.id }, chosen)
+            }
         }
         // Nur neu sichtbare Tracks lesen; collectLatest wartet das Ende des vorigen Durchlaufs ab, der Linien-Cache des
         // Kartenmotors bleibt einfädig.

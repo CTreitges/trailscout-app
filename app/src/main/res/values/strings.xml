@@ -226,7 +226,7 @@
     <string name="point_delete">Punkt löschen</string>
     <string name="point_default_name">Punkt %1$s</string>
     <string name="point_saved">Punkt gespeichert: %1$s</string>
-    <string name="point_saved_hidden">Punkt gespeichert: %1$s. Der Ordner „%2$s“ ist ausgeblendet, darum fehlt der Punkt auf der Karte.</string>
+    <string name="point_saved_hidden">Punkt gespeichert: %1$s. Der Ordner „%2$s“ ist ausgeblendet, darum bleibt der Punkt nicht auf der Karte.</string>
     <string name="point_deleted">Punkt gelöscht: %1$s</string>
     <string name="point_photo">Foto</string>
     <string name="point_photo_take">Foto aufnehmen</string>
@@ -751,8 +751,8 @@
 
     <string name="help_point_title">Punkte und Parkplatz</string>
     <string name="help_point_1">Dort, wo du stehst: Tippe auf „%1$s“. Kennt das Handy deinen Standort nur grob, fragt die App erst nach. Sonst ist der Punkt sofort gespeichert.</string>
-    <string name="help_point_2">An anderer Stelle: „%1$s“, „%2$s“, „%3$s“. Schieb die Karte unter das Fadenkreuz und tippe auf „%4$s“.</string>
-    <string name="help_point_3">Name, Notiz oder Foto dazu: Tippe auf den Punkt auf der Karte. Für ein Bild tippe auf „%1$s“.</string>
+    <string name="help_point_2">An anderer Stelle: Tippe lange auf die Karte. Oder: „%1$s“, „%2$s“, „%3$s“. Schieb die Karte unter das Kreuz und tippe auf „%4$s“.</string>
+    <string name="help_point_3">Name, Notiz, Foto oder Stelle ändern: Tippe auf den Punkt auf der Karte. Dort stehen auch „%1$s“ und „%2$s“.</string>
     <string name="help_point_4">Auto abgestellt? Tippe auf „%1$s“, „%2$s“, „%3$s“ und dann auf „%4$s“.</string>
     <string name="help_point_5">Zurück zum Auto: Öffne wieder „%1$s“ und tippe auf „%2$s“.</string>
     <string name="help_point_6">Punkt löschen: Tippe auf den Punkt und dann auf „%1$s“.</string>
@@ -1128,7 +1128,7 @@
     <string name="parking_since">Gemerkt am %1$s</string>
     <string name="parking_way">%1$s von dir aus Richtung %2$s</string>
     <string name="parking_saved">Parkplatz gemerkt. Er steht auch als Punkt in der Bibliothek.</string>
-    <string name="parking_saved_hidden">Parkplatz gemerkt. Der Ordner „%1$s“ ist ausgeblendet, darum fehlt der Punkt auf der Karte.</string>
+    <string name="parking_saved_hidden">Parkplatz gemerkt. Der Ordner „%1$s“ ist ausgeblendet, darum bleibt der Punkt nicht auf der Karte.</string>
     <string name="parking_save_failed">Der Parkplatz ließ sich nicht speichern. Versuche es noch einmal.</string>
     <string name="parking_collected_hint">„Auto abgeholt“ macht Platz für den nächsten Parkplatz. Der Punkt bleibt in der Bibliothek.</string>
     <string name="parking_collected_done">Erledigt. Der alte Punkt bleibt in der Bibliothek.</string>
@@ -1139,11 +1139,9 @@
 
     <!-- Punkt auf der Karte: Fadenkreuz in der Kartenmitte (TF-MAPPOINT) -->
     <string name="mappoint_open">Punkt auf der Karte</string>
-    <string name="mappoint_place">Hier setzen</string>
-    <string name="mappoint_close">Beenden</string>
-    <string name="mappoint_close_spoken">Punkt setzen beenden</string>
-    <string name="mappoint_hint">Schieb die Karte unter das Kreuz</string>
-    <string name="mappoint_about">Nach „Hier setzen“ gibst du dem Punkt einen Namen und tippst auf „Speichern“.</string>
+    <string name="mappoint_place">Liegt richtig</string>
+    <string name="mappoint_hint">Zieh den Ort ins Kreuz.</string>
+    <string name="mappoint_about">Nach „Liegt richtig“ gibst du dem Punkt einen Namen und tippst auf „Speichern“.</string>
     <string name="mappoint_needs_map">Erst eine Karte hinzufügen.</string>
 
     <!-- Fehler aus den Prüfberichten (TF-FIXES) -->
@@ -1170,7 +1168,7 @@
 
     <!-- Ausgeblendetes erkennen, vom Punkt zur Karte (TF-POINTVIS) -->
     <string name="vis_hidden">Ausgeblendet</string>
-    <string name="vis_point_folder_hidden">Dieser Ordner ist ausgeblendet. Der Punkt wird auf der Karte fehlen.</string>
+    <string name="vis_point_folder_hidden">Dieser Ordner ist ausgeblendet. Der Punkt wird nicht auf der Karte bleiben.</string>
     <string name="vis_shown_both">„%1$s“ und der Ordner „%2$s“ sind eingeblendet.</string>
     <string name="vis_ask_title">Einblenden?</string>
     <string name="vis_ask_item">„%1$s“ ist ausgeblendet. Beim Einblenden erscheint nur „%1$s“ auf der Karte.</string>
@@ -1186,4 +1184,20 @@
     <string name="backupsend_content">In der Datei stecken deine Touren, Punkte und Fotos.</string>
     <string name="backupsend_send">Sicherung verschicken</string>
     <string name="backupsend_gone">TrailScout findet die Sicherung nicht mehr. Vielleicht wurde sie verschoben oder gelöscht. Lege eine neue an.</string>
+
+    <!-- Punkt setzen, bestätigen, verschieben (P2-POINTPLACE) -->
+    <string name="pointplace_closer">Geh mit Plus näher heran.</string>
+    <string name="pointplace_north">Nach Norden rücken</string>
+    <string name="pointplace_south">Nach Süden rücken</string>
+    <string name="pointplace_east">Nach Osten rücken</string>
+    <string name="pointplace_west">Nach Westen rücken</string>
+    <string name="pointplace_move">Verschieben</string>
+    <string name="pointplace_moved">Punkt verschoben: %1$s</string>
+    <string name="pointplace_saved_moved">Punkt gespeichert und verschoben: %1$s</string>
+    <string name="pointplace_moved_back">Punkt wieder an der alten Stelle: %1$s</string>
+    <string name="pointplace_gone">Punkt nicht mehr vorhanden. Nichts geändert.</string>
+    <string name="pointplace_about_move">Nach „Liegt richtig“ steht der Punkt an der neuen Stelle. Name, Notiz und Foto bleiben.</string>
+
+    <!-- Lade-Schlange „Daten für diese Gegend“ (P2-AREAQUEUE) -->
+    <string name="areaqueue_busy">Es lädt gerade schon etwas anderes. Versuche es gleich noch einmal.</string>
 </resources>

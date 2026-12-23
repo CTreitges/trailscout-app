@@ -66,11 +66,12 @@ class MapsforgeLayers(context: Context, iconSizePx: Int, private val plannerHitP
         navigation.shapes = line?.let { listOf(LineShape.of(listOf(it))) } ?: emptyList()
     }
 
-    override fun showPoints(points: List<PointEntity>) {
-        this.points.items = points.map {
-            PointOverlay.Item(it.id, WebMercator.x(it.lon), WebMercator.y(it.lat), it.name, PointSymbol.of(it.symbol))
-        }
+    override fun showPoints(points: List<PointEntity>, selected: PointEntity?) {
+        this.points.items = points.map { item(it) } + listOfNotNull(selected?.let { item(it, selected = true) })
     }
+
+    private fun item(p: PointEntity, selected: Boolean = false) =
+        PointOverlay.Item(p.id, WebMercator.x(p.lon), WebMercator.y(p.lat), p.name, PointSymbol.of(p.symbol), selected)
 
     override fun showPlan(route: List<GeoPoint>, offRoad: List<OffRoad>, plan: RoutePlan?) {
         val planPoints = plan?.let { pl ->

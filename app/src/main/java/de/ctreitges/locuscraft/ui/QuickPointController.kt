@@ -27,6 +27,8 @@ class QuickPointController(
     private val lib: LibraryDao,
     private val onUndoable: (QuickPoint) -> Unit,
     private val undo: QuickUndo = QuickUndo(),
+    /** Der neue Punkt steht in der Datenbank. */
+    private val onSaved: (pointId: Long) -> Unit = {},
     private val onMessage: (String) -> Unit,
 ) {
     /** Zuletzt gesetzter Schnellpunkt, solange er rückgängig zu machen ist. */
@@ -88,6 +90,7 @@ class QuickPointController(
         // Meldung bleibt so immer Platz für „Rückgängig“.
         val folderId = lib.folderFor(folderName)?.takeIf { lib.folder(it)?.visible != false }
         val saved = point.copy(folderId = folderId).let { it.copy(id = lib.insertPoint(it)) }
+        onSaved(saved.id)
         last = QuickPoint(saved, context.getString(R.string.quick_point_saved, point.name)).also(onUndoable)
     }
 

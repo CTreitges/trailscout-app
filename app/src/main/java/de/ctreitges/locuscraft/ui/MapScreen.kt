@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -50,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.map.MapArea
 import de.ctreitges.locuscraft.map.NeedleState
 import de.ctreitges.locuscraft.map.RotationMode
 import de.ctreitges.locuscraft.recording.ProblemAction
@@ -120,6 +123,8 @@ fun MapScreen(
     onTop: Boolean = true,
     /** Ist etwas aufgeklappt, kommt hier, wie man es zuklappt; sonst null. */
     onOpenPanel: (close: (() -> Unit)?) -> Unit = {},
+    /** Wo eine ganze Linie auf der Karte frei liegt ([lineArea]); kommt bei jeder Änderung neu. */
+    onLineArea: (MapArea) -> Unit = {},
 ) {
     val recording = state.recording
     val active = recording as? RecordingUi.Active
@@ -200,7 +205,7 @@ fun MapScreen(
             }
         },
         // Der Hinweis fehlt, solange etwas aufgeklappt ist: Dann klappt Tippen auf die Karte nur zu.
-        controls = { if (state.hasMap) MapOverlay(state, actions, top, mapBearing, metersPerPixel, work?.tapHint.takeIf { open == null }) },
+        controls = { if (state.hasMap) MapOverlay(state, actions, top, mapBearing, metersPerPixel, work?.tapHint.takeIf { open == null }, onLineArea) },
         // Solange etwas aufgeklappt ist, macht die gespeicherte Aufzeichnung Platz; sie ist danach wieder da.
         finished = finishedPanel.takeIf { open == null && active == null },
         lines = {
@@ -511,13 +516,17 @@ private fun MapOverlay(
     mapBearing: () -> Float,
     metersPerPixel: () -> Double,
     tapHint: String?,
+    onLineArea: (MapArea) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val free = maxHeight - top
+        var topRow by remember { mutableIntStateOf(0) }
+        val area = with(LocalDensity.current) { lineArea(maxWidth, maxHeight, top, topRow.toDp(), ABOVE_SOURCES + sourcesLift(state)) }
+        SideEffect { onLineArea(area) }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.align(Alignment.TopStart).padding(start = MAP_EDGE, top = top + 8.dp, end = MAP_EDGE),
+            modifier = Modifier.align(Alignment.TopStart).padding(start = MAP_EDGE, top = top + NEEDLE_TOP, end = MAP_EDGE).onSizeChanged { topRow = it.height },
         ) {
             CompassNeedle(state.needle, mapBearing, actions.onNeedle)
             tapHint?.let { TapHint(it) }

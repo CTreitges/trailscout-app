@@ -71,4 +71,6 @@ internal fun MainActivity.HelpOverlay(padding: PaddingValues, navigating: Boolea
     ScreenOverlay { HelpScreen(help, navigating = navigating, modifier = Modifier.padding(padding)) }
 }
 
-internal fun MainActivity.newParking() = ParkingController(resources, lifecycleScope, ParkingSpot(this), RoomParkingPoints(lib), onHidden = messages::say)
+internal fun MainActivity.newParking() = ParkingController(
+    resources, lifecycleScope, ParkingSpot(this), RoomParkingPoints(lib), onHidden = messages::say, onSaved = { library.selected.select(it) },
+)

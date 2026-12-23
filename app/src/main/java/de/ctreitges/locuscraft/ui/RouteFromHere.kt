@@ -39,7 +39,7 @@ class RouteFromHere(private val planner: PlannerController, private val works: W
     fun completeLoneStart(to: GeoPoint, here: GeoPoint?, then: () -> Unit): Boolean {
         val start = planner.plan.points.singleOrNull()?.takeIf { planner.active } ?: return false
         works.toPlanner {
-            planner.useAsDestination(to, here = null)
+            planner.useAsDestination(to, here = null, showWhole = true)
             then()
             hint.showForKept(start, here)
         }

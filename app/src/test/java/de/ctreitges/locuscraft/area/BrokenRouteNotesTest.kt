@@ -8,6 +8,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import kotlin.concurrent.thread
 
 /** Vermerk „Offline-Routen kaputt“: wann er gilt und wann er verschwindet (data-and-guides.md A.3). */
 class BrokenRouteNotesTest {
@@ -88,6 +89,15 @@ class BrokenRouteNotesTest {
         assertEquals(2, File(dir, BrokenRouteNotes.FILE_NAME).readLines().size)
         tile("E5_N45", bytes = 11)
         assertEquals("der andere Vermerk bleibt", setOf("E10_N50"), notes().broken())
+    }
+
+    @Test
+    fun plannerAndGuidanceMayNoteAtTheSameTime() {
+        repeat(200) {
+            File(dir, BrokenRouteNotes.FILE_NAME).delete()
+            route.map { tile -> thread { report(listOf(tile)) } }.forEach { it.join() }
+            assertEquals("Durchgang $it", route.toSet(), notes().broken())
+        }
     }
 
     @Test

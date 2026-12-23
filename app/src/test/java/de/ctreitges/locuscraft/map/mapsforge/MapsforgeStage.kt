@@ -18,6 +18,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import org.mapsforge.core.model.BoundingBox
 import org.mapsforge.core.model.LatLong
 import org.mapsforge.core.model.Point
@@ -40,6 +42,7 @@ internal class MapsforgeStage(private val inspect: (canvas: Canvas, at: (GeoPoin
     private val view = engine.view as GestureMapView
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private var pressed: GeoPoint? = null
+    private var tapped: Long? = null
     val layers get() = engine.layers
 
     /** Was auf dem Bildschirm steht, so groß wie die Kartenansicht; [render] zeichnet es neu. */
@@ -66,12 +69,15 @@ internal class MapsforgeStage(private val inspect: (canvas: Canvas, at: (GeoPoin
             override fun onLongPress(point: GeoPoint) {
                 pressed = point
             }
-            override fun onTap(tap: MapTap) = false
+            override fun onTap(tap: MapTap): Boolean {
+                tapped = tap.pointId()
+                return true
+            }
         })
     }
 
     /** Hält die Ebenen mit [lib] aktuell, wie MainActivity. */
-    fun follow(lib: LibraryDao) = MapOverlays(engine.layers).sync(scope, lib)
+    fun follow(lib: LibraryDao, selected: Flow<Long?> = flowOf(null)) = MapOverlays(engine.layers).sync(scope, lib, selected)
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
@@ -110,6 +116,16 @@ internal class MapsforgeStage(private val inspect: (canvas: Canvas, at: (GeoPoin
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(900))
         view.onTouchEvent(MotionEvent.obtain(start, start + 900, MotionEvent.ACTION_UP, x, y, 0))
         return checkNotNull(pressed) { "langes Tippen kam nicht an" }
+    }
+
+    /** Weltgröße in Bildpunkten bei der aktuellen Zoomstufe. */
+    val mapSize get() = MercatorProjection.getMapSize(view.model.mapViewPosition.zoomLevel, view.model.displayModel.tileSize).toDouble()
+
+    /** Meldet einen kurzen Tipp auf [at] wie Mapsforge: Id des Punkts, den die Karte darunter findet. */
+    fun tap(at: GeoPoint): Long? {
+        tapped = null
+        view.layerManager.layers.filterIsInstance<TapLayer>().single().onTap(LatLong(at.lat, at.lon), null, null)
+        return tapped
     }
 
     fun close() {

@@ -3,17 +3,26 @@ package de.ctreitges.locuscraft.library
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ctreitges.locuscraft.map.MapOverlays
+import de.ctreitges.locuscraft.map.maplibre.MapLibreLayers
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,6 +90,27 @@ class LibraryDaoTest {
         assertEquals("Ordner ausgeblendet", listOf(loose), next { it.isNotEmpty() })
         lib.setFolderVisible(mosel, true)
         assertEquals(listOf(hidden, loose), next { it.size == 2 })
+    }
+
+    /** Ein Punkt, der nur zu sehen ist, weil er gewählt ist: Room meldet auch seine Änderung, obwohl die sichtbaren Punkte gleich bleiben. */
+    @Test
+    fun theMapFollowsAChosenPointOfAHiddenFolder() = runBlocking {
+        val bank = point(folder("Mosel", visible = false), name = "Bank")
+        val layers = MapLibreLayers(context, iconSizePx = 120, plannerHitPx = 72f)
+        suspend fun drawn(what: String, matches: (String) -> Boolean) {
+            withTimeoutOrNull(10_000) { while (!matches(layers.points.shownOnTop)) delay(20) } ?: fail("$what, gezeichnet: ${layers.points.shownOnTop}")
+        }
+        val map = CoroutineScope(Job() + Dispatchers.Default)
+        try {
+            MapOverlays(layers).sync(map, lib, MutableStateFlow(bank))
+            drawn("gewählt") { "Bank" in it }
+            lib.updatePoint(lib.point(bank)!!.copy(name = "Neue Bank"))
+            drawn("geändert") { "Neue Bank" in it }
+            lib.deletePoint(bank)
+            drawn("gelöscht") { "Bank" !in it }
+        } finally {
+            map.cancel()
+        }
     }
 
     /** Sammelt [LibraryDao.observeMapPoints] einmal und dauerhaft; `next` wartet auf die nächste passende Meldung. */

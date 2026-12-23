@@ -42,9 +42,20 @@ class MapCamera(
             moveCamera = moveCamera || before?.moveCamera == true,
             coldStart = restore == null && (before?.coldStart ?: (moveCamera && !placed)),
         )
-        map.showMap(source, onMapLoaded = ::place, onReady = { location.syncLocation() })
+        ready = false
+        map.showMap(source, onMapLoaded = ::place, onReady = {
+            location.syncLocation()
+            ready = true
+        })
         shown = source
     }
+
+    /** Die gezeigte Karte steht samt Standort-Anzeige: Ihr Laden verschiebt die Kamera nicht mehr. */
+    var ready by mutableStateOf(false)
+        private set
+
+    /** Wo eine ganze Linie liegen soll, frei von Leiste und Knöpfen (der Kartenbildschirm meldet es); null = noch nicht gemessen. */
+    var lineArea: MapArea? = null
 
     /** Die Karte steht: Kamera nach dem wartenden Auftrag setzen. Ein zweiter Rückruf findet keinen mehr vor. */
     private fun place() {
@@ -68,6 +79,9 @@ class MapCamera(
     /** Schon einmal stand eine Karte: Die Kamera ist gültig (vorher steht sie auf 0°/0°). */
     private var placed = false
 
+    /** Die Karte steht, ihre Kamera ist aktuell. */
+    val loaded: Boolean get() = placed && waiting == null
+
     /** Lage aus dem Bundle, auch wenn MapLibre sie selbst herstellt: [saveState] reicht sie weiter, solange die Karte lädt. */
     private var handedOn: MapPosition? = null
 
@@ -88,14 +102,17 @@ class MapCamera(
         )
     }
 
-    /** Kamera für den Neuaufbau sichern ([open]); solange die Karte lädt, das, was sie noch zeigen soll. */
-    fun saveState(out: Bundle) {
+    /**
+     * Kamera für den Neuaufbau sichern ([open]); solange die Karte lädt, das, was sie noch zeigen soll. Steht das
+     * Fadenkreuz, gilt seine Stelle ([crosshair]) statt der Mitte: Die Karte kann noch unterwegs dorthin sein.
+     */
+    fun saveState(out: Bundle, crosshair: GeoPoint? = null) {
         val task = waiting
         out.putString(KEY_ENGINE, map.kind.name)
-        out.putBoolean(KEY_UNPLACED, task != null)
+        out.putBoolean(KEY_UNPLACED, task != null || crosshair != null)
         out.putBoolean(KEY_MOVE, task?.moveCamera ?: false)
-        val view = if (task != null && !placed) task.restore ?: handedOn else map.position()
-        view?.center?.let { out.putDoubleArray(KEY_CAMERA, doubleArrayOf(it.lat, it.lon, view.zoom, view.bearing)) }
+        val view = (if (task != null && !placed) task.restore ?: handedOn else map.position()) ?: return
+        (crosshair ?: view.center)?.let { out.putDoubleArray(KEY_CAMERA, doubleArrayOf(it.lat, it.lon, view.zoom, view.bearing)) }
     }
 
     private fun positionFrom(values: DoubleArray): MapPosition? =
@@ -108,7 +125,7 @@ class MapCamera(
 
     /** Mitte und Zoom für den nächsten Start merken (App geht in den Hintergrund). */
     fun saveView() {
-        if (placed && waiting == null) map.position()?.let { LastMapView.save(context, it) }
+        if (loaded) map.position()?.let { LastMapView.save(context, it) }
     }
 
     /**
@@ -140,8 +157,8 @@ class MapCamera(
         map.easeTo(point, zoom, CAMERA_ANIMATION_MS)
     }
 
-    /** Linie ganz ins Bild holen; ein einzelner Punkt mit [JUMP_ZOOM]. Ohne Punkte geschieht nichts. */
-    fun showAll(points: List<GeoPoint>) {
+    /** Linie ganz ins Bild holen, höchstens bis Zoom [closest]; ein einzelner Punkt mit [JUMP_ZOOM]. Ohne Punkte geschieht nichts. */
+    fun showAll(points: List<GeoPoint>, closest: Double = JUMP_ZOOM) {
         val distinct = points.distinct()
         if (distinct.isEmpty()) return
         if (distinct.size < 2) {
@@ -149,14 +166,19 @@ class MapCamera(
             return
         }
         location.stopFollowing()
-        map.easeToAll(distinct, (CAMERA_PADDING_DP * context.resources.displayMetrics.density).toInt(), CAMERA_ANIMATION_MS)
+        map.easeToAll(distinct, { lineArea ?: insideEdges() }, closest, CAMERA_ANIMATION_MS)
+    }
+
+    private fun insideEdges(): MapArea {
+        val edge = (CAMERA_PADDING_DP * context.resources.displayMetrics.density).toInt()
+        return MapArea(edge, edge, map.view.width - edge, map.view.height - edge)
     }
 
     companion object {
         const val KEY_ENGINE = "map.engine"
         const val KEY_CAMERA = "map.camera"
 
-        /** Die Karte lud beim Sichern noch; [KEY_MOVE]: danach sollte sie nach der Sprung-Regel springen. */
+        /** Die Karte lud beim Sichern noch oder glitt noch zum Fadenkreuz; [KEY_MOVE]: danach sollte sie nach der Sprung-Regel springen. */
         const val KEY_UNPLACED = "map.unplaced"
         const val KEY_MOVE = "map.move"
         const val CAMERA_PADDING_DP = 48

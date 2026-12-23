@@ -134,11 +134,11 @@ class BarMainButtonPixelsTest {
     @Test
     fun everyMainButtonIsReadableAfterALockedOne() {
         showBar()
-        val controller = MapPointController {}
+        val controller = MapPointController(FakePlacingMap(a)) {}
         val steps = listOf<Triple<String, String, @Composable () -> BarWork?>>(
             Triple("Karte", "Menü") { null },
             Triple("Messen", "Messen beenden") { measureWork(MeasureState(listOf(a, b)), {}, {}) },
-            Triple("Punkt setzen", "Hier setzen") { mapPointWork(controller, planning = false) { a } },
+            Triple("Punkt setzen", "Liegt richtig") { mapPointWork(controller, planning = false) },
             Triple("Ziel", "Route hierher") { targetWork(b, "Hütte", noStart = false, navigating = false, TargetActions()) },
             Triple("Navigieren", "Neues Ziel") { targetWork(b, "Hütte", noStart = false, navigating = true, TargetActions()) },
             Triple("Rundtour", "Runde suchen") { roundWork(RoundView(), roundActions) },

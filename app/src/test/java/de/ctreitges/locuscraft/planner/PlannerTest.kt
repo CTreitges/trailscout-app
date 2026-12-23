@@ -47,6 +47,8 @@ class PlannerTest {
         assertEquals(PlanState.NeedTiles(listOf("E5_N45")), Planner.stateOf(RouteResult.MissingTiles(listOf("E5_N45")), plan))
         // kaputte Kacheln: alle Kacheln der Route zum Neuladen
         assertEquals(PlanState.NeedTiles(listOf("E5_N50", "E5_N45"), broken = true), Planner.stateOf(RouteResult.BrokenTiles("too short"), plan))
+        val noted = RouteResult.BrokenTiles("too short", listOf("E5_N45"))
+        assertEquals("nur die vermerkten", PlanState.NeedTiles(listOf("E5_N45"), broken = true), Planner.stateOf(noted, plan))
         assertEquals(PlanError.TIMEOUT, (Planner.stateOf(RouteResult.Timeout, plan) as PlanState.Failed).error)
         assertEquals(PlanError.NO_ROUTE, (Planner.stateOf(RouteResult.NoRoute("x"), plan) as PlanState.Failed).error)
         assertEquals(PlanError.FAILED, (Planner.stateOf(RouteResult.Failed("x"), plan) as PlanState.Failed).error)
