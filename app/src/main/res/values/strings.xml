@@ -226,7 +226,7 @@
     <string name="point_delete">Punkt löschen</string>
     <string name="point_default_name">Punkt %1$s</string>
     <string name="point_saved">Punkt gespeichert: %1$s</string>
-    <string name="point_saved_hidden">Punkt gespeichert: %1$s. Der Ordner „%2$s“ ist ausgeblendet, darum bleibt der Punkt nicht auf der Karte.</string>
+    <string name="point_saved_hidden">Punkt gespeichert: %1$s. Der Ordner „%2$s“ ist ausgeblendet, darum ist der Punkt nur vorübergehend auf der Karte.</string>
     <string name="point_deleted">Punkt gelöscht: %1$s</string>
     <string name="point_photo">Foto</string>
     <string name="point_photo_take">Foto aufnehmen</string>
@@ -1128,7 +1128,7 @@
     <string name="parking_since">Gemerkt am %1$s</string>
     <string name="parking_way">%1$s von dir aus Richtung %2$s</string>
     <string name="parking_saved">Parkplatz gemerkt. Er steht auch als Punkt in der Bibliothek.</string>
-    <string name="parking_saved_hidden">Parkplatz gemerkt. Der Ordner „%1$s“ ist ausgeblendet, darum bleibt der Punkt nicht auf der Karte.</string>
+    <string name="parking_saved_hidden">Parkplatz gemerkt. Der Ordner „%1$s“ ist ausgeblendet, darum ist der Punkt nur vorübergehend auf der Karte.</string>
     <string name="parking_save_failed">Der Parkplatz ließ sich nicht speichern. Versuche es noch einmal.</string>
     <string name="parking_collected_hint">„Auto abgeholt“ macht Platz für den nächsten Parkplatz. Der Punkt bleibt in der Bibliothek.</string>
     <string name="parking_collected_done">Erledigt. Der alte Punkt bleibt in der Bibliothek.</string>
@@ -1141,7 +1141,7 @@
     <string name="mappoint_open">Punkt auf der Karte</string>
     <string name="mappoint_place">Liegt richtig</string>
     <string name="mappoint_hint">Zieh den Ort ins Kreuz.</string>
-    <string name="mappoint_about">Nach „Liegt richtig“ gibst du dem Punkt einen Namen und tippst auf „Speichern“.</string>
+    <string name="mappoint_about">Schieb die Karte mit dem Finger, bis der Ort im Kreuz liegt. Nach „Liegt richtig“ gibst du dem Punkt einen Namen und tippst auf „Speichern“.</string>
     <string name="mappoint_needs_map">Erst eine Karte hinzufügen.</string>
 
     <!-- Fehler aus den Prüfberichten (TF-FIXES) -->
@@ -1168,7 +1168,7 @@
 
     <!-- Ausgeblendetes erkennen, vom Punkt zur Karte (TF-POINTVIS) -->
     <string name="vis_hidden">Ausgeblendet</string>
-    <string name="vis_point_folder_hidden">Dieser Ordner ist ausgeblendet. Der Punkt wird nicht auf der Karte bleiben.</string>
+    <string name="vis_point_folder_hidden">Dieser Ordner ist ausgeblendet. Der Punkt ist dann nur vorübergehend auf der Karte.</string>
     <string name="vis_shown_both">„%1$s“ und der Ordner „%2$s“ sind eingeblendet.</string>
     <string name="vis_ask_title">Einblenden?</string>
     <string name="vis_ask_item">„%1$s“ ist ausgeblendet. Beim Einblenden erscheint nur „%1$s“ auf der Karte.</string>
@@ -1200,4 +1200,76 @@
 
     <!-- Lade-Schlange „Daten für diese Gegend“ (P2-AREAQUEUE) -->
     <string name="areaqueue_busy">Es lädt gerade schon etwas anderes. Versuche es gleich noch einmal.</string>
+
+    <!-- P2-POINTFIX -->
+    <string name="pointfix_at_car">Du stehst am Auto.</string>
+
+    <!-- Blatt „Daten für diese Gegend“ (P2-AREASHEET) -->
+    <string name="areasheet_title">Daten für diese Gegend</string>
+    <string name="areasheet_reading">Einen Moment …</string>
+    <string name="areasheet_map_use">Zeigt Wege, Orte und Berge.</string>
+    <string name="areasheet_routing_use">Damit plant die App Wege ohne Internet.</string>
+    <string name="areasheet_elevation_use">Zeigt, wo es bergauf geht.</string>
+    <string name="areasheet_here">Ist da</string>
+    <string name="areasheet_here_since">Ist da · Stand: %1$s</string>
+    <string name="areasheet_not_chosen">Ist da, aber nicht ausgewählt</string>
+    <string name="areasheet_missing">Fehlt</string>
+    <string name="areasheet_part_missing">Ein Teil fehlt noch</string>
+    <string name="areasheet_shows_part">Zeigt nur einen Teil dieser Gegend</string>
+    <string name="areasheet_broken">Datei ist kaputt</string>
+    <string name="areasheet_unavailable">Gibt es für diese Gegend nicht</string>
+    <string name="areasheet_abroad">Diese Gegend liegt nicht in Deutschland.</string>
+    <string name="areasheet_with_size">%1$s · %2$s</string>
+    <string name="areasheet_size">etwa %1$s</string>
+    <string name="areasheet_size_range">etwa %1$s bis %2$s</string>
+    <string name="areasheet_reload_size">Neu laden: %1$s</string>
+    <string name="areasheet_loading">%1$s von %2$s</string>
+    <string name="areasheet_loading_start">%1$s geladen</string>
+    <string name="areasheet_foreign_route">Lädt schon für die Route.</string>
+    <string name="areasheet_foreign_settings">Lädt schon über „Karten und Daten“.</string>
+    <string name="areasheet_next">Kommt gleich dran</string>
+    <string name="areasheet_waits_wifi">Wartet auf WLAN</string>
+    <string name="areasheet_waits_internet">Wartet auf Internet</string>
+    <string name="areasheet_server_silent">Der Server antwortet gerade nicht. Versuche es später noch einmal.</string>
+    <string name="areasheet_server_error">Der Server hat gerade ein Problem. Versuche es später noch einmal.</string>
+    <string name="areasheet_map_gone">Diese Karte liegt nicht mehr an ihrem Platz. Hole sie im Browser.</string>
+    <string name="areasheet_interrupted">Die Verbindung ist abgerissen.</string>
+    <string name="areasheet_write_failed">Das Speichern hat nicht geklappt. Prüfe, ob auf dem Handy noch Platz ist.</string>
+    <string name="areasheet_damaged">Die Datei kam kaputt an.</string>
+    <string name="areasheet_map_part_needed">Du brauchst den Teil %1$s (%2$s).</string>
+    <string name="areasheet_map_part">Teil %1$s (%2$s)</string>
+    <string name="areasheet_map_german_edge">Zum Laden gibt es hier nur den deutschen Teil.</string>
+    <string name="areasheet_map_size">%1$s laden · braucht %2$s Platz</string>
+    <string name="areasheet_best_wifi">Am besten im WLAN.</string>
+    <string name="areasheet_part_north">Nord</string>
+    <string name="areasheet_part_mid">Mitte</string>
+    <string name="areasheet_part_south">Süd</string>
+    <string name="areasheet_reload">Neu laden</string>
+    <string name="areasheet_again">Noch einmal</string>
+    <string name="areasheet_anyway">Trotzdem laden</string>
+    <string name="areasheet_show_map">Diese Karte zeigen</string>
+    <string name="areasheet_browser">Karte im Browser holen</string>
+    <string name="areasheet_all">Alles laden</string>
+    <string name="areasheet_routes_and_elevation">Routen und Höhen laden</string>
+    <string name="areasheet_all_here">Für diese Gegend ist alles da.</string>
+    <string name="areasheet_nothing_more">Mehr gibt es für diese Gegend nicht.</string>
+    <string name="areasheet_both_here">Routen und Höhen sind da.</string>
+    <string name="areasheet_routes_here">Die Offline-Routen sind da.</string>
+    <string name="areasheet_elevation_here">Die Höhendaten sind da.</string>
+    <string name="areasheet_closing_broken">Die Karte ist kaputt. Tippe bei „Karte“ auf „%1$s“.</string>
+    <string name="areasheet_closing_part">Die Karte zeigt nur einen Teil dieser Gegend. Fehlt dir etwas, tippe bei „Karte“ auf „%1$s“.</string>
+    <string name="areasheet_closing_part_only">Die Karte zeigt nur einen Teil dieser Gegend.</string>
+    <string name="areasheet_closing_missing">Die Karte fehlt noch. Tippe bei „Karte“ auf „%1$s“.</string>
+    <string name="areasheet_closing_edge">Die Karte fehlt noch. Für den deutschen Teil tippe bei „Karte“ auf „%1$s“.</string>
+    <string name="areasheet_elsewhere">Die App lädt gerade Daten für eine andere Gegend.</string>
+    <string name="areasheet_too_large">Du siehst gerade ein sehr großes Gebiet.</string>
+    <string name="areasheet_closer">Näher heran</string>
+    <string name="areasheet_where">Wo in Deutschland willst du wandern?</string>
+    <string name="areasheet_germany_north">Im Norden</string>
+    <string name="areasheet_germany_mid">In der Mitte</string>
+    <string name="areasheet_germany_south">Im Süden</string>
+    <string name="areasheet_spoken_load">%1$s laden</string>
+    <string name="areasheet_spoken_reload">%1$s neu laden</string>
+    <string name="areasheet_spoken_loading">lädt</string>
+    <string name="areasheet_spoken_percent">lädt, %1$d Prozent</string>
 </resources>

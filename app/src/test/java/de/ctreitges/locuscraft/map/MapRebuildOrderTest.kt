@@ -86,6 +86,14 @@ class MapRebuildOrderTest {
         assertTrue("Stelle des Fadenkreuzes fehlt: $save", "mapPoint.spotNow()" in save!!)
     }
 
+    /** Sonst zöge die erste Erlaubnis für den Standort die Karte unter dem Kreuz weg (Wirkung: MapRebuildTest). */
+    @Test
+    fun theActivityTellsTheLocationWhetherTheCrossStands() {
+        val source = File("src/main/java/de/ctreitges/locuscraft/MainActivity.kt").readText()
+        val created = source.lines().single { "location = LocationController(" in it }
+        assertTrue("Fadenkreuz fehlt: $created", "crossStands = { mapPoint.active }" in created)
+    }
+
     @Test
     fun bothEnginesOfferTheLocationOnlyAfterTheView() {
         for (engine in listOf("maplibre/MapLibreEngine.kt", "mapsforge/MapsforgeEngine.kt")) {

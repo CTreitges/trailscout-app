@@ -50,6 +50,9 @@ class MapRebuildTest {
     private val nearby = GeoPoint(50.3400, 6.9600)
     private lateinit var engine: MapsforgeEngine
     private lateinit var location: LocationController
+
+    /** Steht „Punkt auf der Karte“ (das Fadenkreuz)? */
+    private var cross = false
     private val view get() = engine.view as GestureMapView
     private val camera get() = view.model.mapViewPosition
 
@@ -84,7 +87,7 @@ class MapRebuildTest {
     private fun build(saved: Bundle?, show: (MapCamera) -> Unit): MapCamera {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         engine = MapsforgeEngine(activity, MapsforgeStage.ICON_PX, 72f)
-        location = LocationController(activity, engine, saved) { null }
+        location = LocationController(activity, engine, saved, crossStands = { cross }) { null }
         val mapCamera = MapCamera(activity, engine, location)
         show(mapCamera)
         activity.setContentView(engine.view)
@@ -228,6 +231,87 @@ class MapRebuildTest {
         rebuildTwice(saved = null)
         assertShows(here, 17.0)
         assertTrue("folgt", location.following)
+    }
+
+    private fun allowLocation(allowed: Boolean) = shadowOf(app).run {
+        val both = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (allowed) grantPermissions(*both) else denyPermissions(*both)
+    }
+
+    /** Neuaufbau, während das Fadenkreuz an [nearby] steht; [meanwhile] geschieht, solange es keine Activity gibt. */
+    private fun rebuildWithCross(before: MapCamera, meanwhile: () -> Unit) {
+        val saved = Bundle()
+        before.saveState(saved, crosshair = nearby)
+        location.saveState(saved)
+        engine.onDestroy()
+        meanwhile()
+        build(saved) { it.open(source, saved) } // onResume liest die Erlaubnis, die Karte lädt noch
+        idle()
+    }
+
+    /** Standort in den Android-Einstellungen zum ersten Mal erlaubt und dort gedreht: Die Karte sprang vom Kreuz zum Standort. */
+    @Test
+    fun firstPermissionDuringARebuildKeepsTheMapUnderTheCross() {
+        allowLocation(false)
+        val first = open(saved = null, restore = MapPosition(nearby, 16.0))
+        cross = true
+        rebuildWithCross(first) { allowLocation(true) }
+        assertShows(nearby, 16.0)
+        assertFalse("folgt nicht", location.following)
+        assertFalse("und wartet auch nicht darauf", location.waitingForStartFix)
+    }
+
+    /** Dasselbe, und die erste neue Karte kam nie dazu, sich bereit zu melden. */
+    @Test
+    fun firstPermissionDuringTwoQuickRebuildsKeepsTheMapUnderTheCross() {
+        allowLocation(false)
+        val first = open(saved = null, restore = MapPosition(nearby, 16.0))
+        cross = true
+        val saved = Bundle()
+        first.saveState(saved, crosshair = nearby)
+        location.saveState(saved)
+        engine.onDestroy()
+        allowLocation(true)
+        rebuildWithCross(build(saved) { it.open(source, saved) }) {}
+        assertShows(nearby, 16.0)
+        assertFalse("folgt nicht", location.following)
+    }
+
+    /** Dieselbe Erlaubnis ohne Neuaufbau, die Karte ist längst da. */
+    @Test
+    fun firstPermissionWithTheMapReadyKeepsTheMapUnderTheCross() {
+        allowLocation(false)
+        open(saved = null, restore = MapPosition(nearby, 16.0))
+        cross = true
+        allowLocation(true)
+        location.refreshAccess()
+        assertShows(nearby, 16.0)
+        assertFalse("folgt nicht", location.following)
+    }
+
+    /** Ohne Fadenkreuz bleibt es, wie es war: Die erste Erlaubnis bringt die Karte zum Standort. */
+    @Test
+    fun firstPermissionWithoutTheCrossFollows() {
+        allowLocation(false)
+        val first = open(saved = null, restore = MapPosition(nearby, 16.0))
+        rebuildWithCross(first) { allowLocation(true) }
+        assertShows(here, 16.0)
+        assertTrue("folgt", location.following)
+    }
+
+    /** Am Fadenkreuz selbst auf „Folgen“ getippt: Das gilt auch nach dem Drehen, auch nach zweimal schnell. */
+    @Test
+    fun followingChosenAtTheCrossSurvivesRebuilds() {
+        val first = open(saved = null, restore = MapPosition(here, 16.0))
+        cross = true
+        assertTrue("folgt", location.following)
+        val saved = Bundle()
+        first.saveState(saved, crosshair = here)
+        location.saveState(saved)
+        engine.onDestroy()
+        rebuildWithCross(build(saved) { it.open(source, saved) }) {}
+        assertTrue("folgt weiter", location.following)
+        assertShows(here, 16.0)
     }
 
     /** Jede andere Stelle, die die Lage setzt, während „+“ noch vergrößert. */

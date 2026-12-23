@@ -23,6 +23,7 @@ import de.ctreitges.locuscraft.map.MapTap
 import de.ctreitges.locuscraft.map.MapTapListener
 import de.ctreitges.locuscraft.map.MapZoom
 import de.ctreitges.locuscraft.map.ScaleReporter
+import de.ctreitges.locuscraft.map.VisibleBox
 import de.ctreitges.locuscraft.share.GeoBox
 import de.ctreitges.locuscraft.track.GeoPoint
 import org.mapsforge.core.model.Dimension
@@ -36,6 +37,7 @@ import org.mapsforge.map.reader.MapFile
 import org.mapsforge.map.view.InputListener
 import java.io.File
 import kotlin.math.ln
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
@@ -203,6 +205,14 @@ class MapsforgeEngine(
         val p = viewPosition.mapPosition ?: return null
         val center = p.latLong?.let { GeoPoint(it.latitude, it.longitude) }
         return MapPosition(center, p.zoomLevel - zoomOffset, bearingOf(mapView.mapRotation))
+    }
+
+    /** Mit der Zoomstufe, zu der die Karte unterwegs ist: `scaleFactor` hinkt beim Gleiten nach. */
+    override fun visibleBox(): GeoBox? {
+        val position = viewPosition.mapPosition ?: return null
+        val center = position.latLong ?: return null
+        val worldPx = mapView.model.displayModel.tileSize * 2.0.pow(position.zoomLevel.toDouble())
+        return VisibleBox.of(GeoPoint(center.latitude, center.longitude), mapView.width, mapView.height, bearingOf(mapView.mapRotation), worldPx)
     }
 
     override fun moveTo(center: GeoPoint, zoom: Double) {

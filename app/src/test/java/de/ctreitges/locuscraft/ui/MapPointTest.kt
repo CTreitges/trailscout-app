@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -21,11 +23,14 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -33,6 +38,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.guide.NavState
+import de.ctreitges.locuscraft.navigation.Beeline
 import de.ctreitges.locuscraft.navigation.GuidanceView
 import de.ctreitges.locuscraft.navigation.UpcomingTurn
 import de.ctreitges.locuscraft.recording.LiveValues
@@ -90,6 +96,7 @@ class MapPointTest {
     private var recording by mutableStateOf<RecordingUi>(RecordingUi.Idle)
     private var navigation by mutableStateOf<NavState?>(null)
     private var menu by mutableStateOf(false)
+    private var font by mutableFloatStateOf(1f)
     private var closePanel: (() -> Unit)? = null
 
     private val running = RecordingUi.Active(LiveValues(durationMillis = 754_000, distanceM = 1_200.0), paused = false, waitingForGps = false)
@@ -116,7 +123,8 @@ class MapPointTest {
     }
 
     private fun show(fontScale: Float = 1f) = rule.setContent {
-        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+        remember { font = fontScale }
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, font)) {
             MapScreen(
                 mapView = remember { View(ApplicationProvider.getApplicationContext()) },
                 state = MapScreenState(hasMap = true, follow = FollowState.OFF, recording = recording),
@@ -134,7 +142,7 @@ class MapPointTest {
     }
 
     private val menuActions = MenuActions(
-        {}, {}, {}, onPlanRoute = { planFromMenu(coords, planner, here = null, noHint()) }, onRoundTrip = {}, onMeasure = {}, onWeather = {}, onRide = {}, onParking = {}, onMapPoint = mapPoint::open, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+        {}, {}, {}, onPlanRoute = { planFromMenu(coords, planner, here = null, noHint()) }, onRoundTrip = {}, onMeasure = {}, onWeather = {}, onRide = {}, onParking = {}, onMapPoint = mapPoint::open, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
     )
 
     private fun place(name: String) =
@@ -314,6 +322,88 @@ class MapPointTest {
             val free = bounds(CROSSHAIR_TAG).top - (advice.bottom + 8.dp)
             println("MESSWERT 320 dp, 200 %, $name: zwischen Rat und Kreuz $free")
             assertTrue("$name: Der Rat verdeckt das Kreuz um ${-free}", free >= 0.dp)
+        }
+    }
+
+    private val offTrack = NavState(guiding.view.copy(off = true, offsetM = 60.0, beeline = Beeline(120.0, 40.0)))
+
+    /**
+     * Alle Zustände bei jeder Schriftgröße, mit den mehrzeiligen Abbiege-Karten und Laufzeilen der echten Schrift. Liefert die Zustände, in
+     * denen der Rat zu sehen ist; in keinem davon darf seine Fläche das Kreuz berühren.
+     */
+    private fun adviceSeen(): List<String> {
+        val long = running.copy(values = LiveValues(durationMillis = 45_296_000, distanceM = 123_400.0))
+        val records = mapOf("nichts" to RecordingUi.Idle, "Aufzeichnen" to running, "lange Aufzeichnung" to long, "Pausiert" to running.copy(paused = true))
+        val ways = mapOf("" to null, "Navigieren" to guiding, "abseits" to offTrack)
+        val seen = mutableListOf<String>()
+        val covered = mutableListOf<String>()
+        map.level = 13.0
+        mapPoint.open()
+        show()
+        for (scale in listOf(1f, 1.3f, 2f)) for ((way, nav) in ways) for ((ride, record) in records) {
+            font = scale
+            recording = record
+            navigation = nav
+            rule.waitForIdle()
+            val state = "${(scale * 100).toInt()} % $ride $way".trim()
+            val advice = rule.onNodeWithText(context.getString(R.string.pointplace_closer))
+            if (!advice.isDisplayed()) {
+                println("MESSWERT $state: ohne Rat, Karte ${mapHeight()}")
+                continue
+            }
+            seen += state
+            // 16 seitlich und 8 unten: So weit reicht die Fläche des Rats über seinen Text hinaus.
+            val (text, cross) = advice.getUnclippedBoundsInRoot() to bounds(CROSSHAIR_TAG)
+            val (below, beside) = cross.top - (text.bottom + 8.dp) to cross.left - (text.right + 16.dp)
+            println("MESSWERT $state: Rat $below über und $beside neben dem Kreuz, Karte ${mapHeight()}")
+            if (below < 0.dp && beside < 0.dp) covered += "$state: ${-below}"
+        }
+        assertEquals("Der Rat verdeckt das Fadenkreuz", emptyList<String>(), covered)
+        return seen
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h718dp")
+    fun adviceNeverCoversTheCrosshairOnANarrowScreen() {
+        val seen = adviceSeen()
+        assertTrue("mit Platz ist der Rat da: $seen", seen.containsAll(listOf("100 % nichts", "100 % Aufzeichnen Navigieren", "200 % nichts", "200 % Aufzeichnen")))
+    }
+
+    @Test
+    fun adviceIsAlwaysThereOnANormalScreen() {
+        assertEquals("411 dp: in jedem Zustand", 36, adviceSeen().size)
+    }
+
+    /** Quer ist über dem Kreuz nie Platz. Der Rat steht links davon, bis er bei 200 % auch dafür zu breit ist. */
+    @Test
+    @Config(qualifiers = "w923dp-h411dp-land")
+    fun adviceStaysBesideTheCrosshairInLandscape() {
+        assertEquals("quer: in jedem Zustand bis 130 %", mapOf("100 %" to 12, "130 %" to 12), adviceSeen().groupingBy { it.substringBefore(" %") + " %" }.eachCount())
+    }
+
+    /** Zeilen einer Beschriftung in der Leiste; nichts davon darf fehlen. Ein Trennstrich am Zeilenende zählt nicht als Verlust. */
+    private fun barLabel(text: String): List<String> {
+        val results = mutableListOf<TextLayoutResult>()
+        rule.onNode(hasText(text) and hasAnyAncestor(hasTestTag(MAP_BAR_TAG)), useUnmergedTree = true)
+            .assertIsDisplayed().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        val layout = results.single()
+        val lines = List(layout.lineCount) { text.substring(layout.getLineStart(it), layout.getLineEnd(it)).trim() }
+        println("MESSWERT ${(font * 100).toInt()} %: $lines, abgeschnitten ${layout.didOverflowHeight}, Karte ${mapHeight()}")
+        assertFalse("${(font * 100).toInt()} %: „$text“ ist abgeschnitten, zu sehen ist $lines", layout.didOverflowHeight)
+        return lines
+    }
+
+    /** Kleine Anzeige und große Schrift: „Abbrechen“ brauchte drei Zeilen, gezeigt wurden zwei. */
+    @Test
+    @Config(qualifiers = "w320dp-h718dp")
+    fun bothLabelsAreReadableInFullOnANarrowScreen() {
+        mapPoint.open()
+        show()
+        for (scale in listOf(1f, 1.15f, 1.3f, 1.5f, 1.8f, 2f)) {
+            font = scale
+            rule.waitForIdle()
+            assertEquals("höchstens einmal getrennt", "Abbrechen", barLabel("Abbrechen").also { assertTrue("$it", it.size <= 2) }.joinToString(""))
+            assertEquals("nur zwischen den Wörtern getrennt", "Liegt richtig", barLabel("Liegt richtig").joinToString(" "))
         }
     }
 

@@ -66,6 +66,10 @@ class UndoDelete {
     /** Fotos, die noch gebraucht werden, falls ihr Punkt zurückkommt. */
     val heldPhotos: List<String> get() = (waiting + failed + restoring).mapNotNull { it.photo } + leaving
 
+    /** Der gelöschte Punkt [pointId], solange „Rückgängig“ ihn noch zurückholen kann. */
+    fun point(pointId: Long): PointEntity? =
+        (waiting + failed + restoring).firstNotNullOfOrNull { item -> (item as? DeletedItem.Point)?.point?.takeIf { it.id == pointId } }
+
     /**
      * Löscht mit [take] und merkt sich das Gelöschte; null = es gab nichts zu löschen. Endet die Activity dazwischen,
      * wird trotzdem gemerkt. [photo] bleibt auch währenddessen liegen.

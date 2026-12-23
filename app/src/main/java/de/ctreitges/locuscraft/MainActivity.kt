@@ -252,7 +252,7 @@ class MainActivity : ComponentActivity() {
         RestoreRunner.get(this).removeLeftovers()
         library.sweepPhotos() // verwaiste Fotos (App beim offenen Punkt weggewischt) aufräumen
         listenForPointTaps()
-        location = LocationController(this, mapEngine, savedInstanceState) { camera.bounds }
+        location = LocationController(this, mapEngine, savedInstanceState, crossStands = { mapPoint.active }) { camera.bounds }
         camera = MapCamera(this, mapEngine, location)
         mapEngine.onMetersPerPixelChanged { metersPerPixel = it }
         startMap?.let { camera.open(it, savedInstanceState) }
@@ -462,14 +462,15 @@ class MainActivity : ComponentActivity() {
 
     /**
      * „Karten holen“: Downloadseite von OpenAndroMaps im Browser (Seite statt Direkt-Download, OAM
-     * verbietet Direktlinks). Die geladene ZIP kommt über „Karte hinzufügen“ oder „Öffnen mit“ zurück.
+     * verbietet Direktlinks). Die geladene ZIP kommt über „Karte hinzufügen“ oder „Öffnen mit“ zurück. False = kein Browser da,
+     * die Meldung steht auf der Karte.
      */
-    internal fun openMapsPage() {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(MapSource.OAM_PAGE)).addCategory(Intent.CATEGORY_BROWSABLE))
-        } catch (e: ActivityNotFoundException) {
-            messages.say(getString(R.string.maps_get_no_browser))
-        }
+    internal fun openMapsPage(): Boolean = try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(MapSource.OAM_PAGE)).addCategory(Intent.CATEGORY_BROWSABLE))
+        true
+    } catch (e: ActivityNotFoundException) {
+        messages.say(getString(R.string.maps_get_no_browser))
+        false
     }
 
     /** „Teilen …“ auf „Mein Standort“: Android-Auswahl mit dem Text (ohne passende App meldet die Auswahl das selbst). */
@@ -557,12 +558,8 @@ class MainActivity : ComponentActivity() {
         refreshAccess()
     }
 
-    /**
-     * Erlaubnis neu lesen. Die erste schaltet Folgen selbst ein; steht das Fadenkreuz, bleibt die Karte trotzdem dort. Wer schon
-     * folgt, folgt weiter.
-     */
-    internal fun refreshAccess() =
-        if (location.following || !camera.loaded) location.refreshAccess() else mapPoint.holdStill(location::refreshAccess)
+    /** Erlaubnis neu lesen. Die erste schaltet Folgen selbst ein, außer das Fadenkreuz steht (entscheidet [LocationController]). */
+    internal fun refreshAccess() = location.refreshAccess()
 
     override fun onPause() {
         super.onPause()

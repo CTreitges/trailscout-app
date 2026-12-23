@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -242,7 +244,7 @@ fun ProfileDialog(onPick: (RecordingProfile) -> Unit, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.recording_profile_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 ProfileButton(R.drawable.ic_hiking, stringResource(R.string.activity_walk)) { onPick(RecordingProfile.WALK) }
                 ProfileButton(R.drawable.ic_directions_bike, stringResource(R.string.activity_bike)) { onPick(RecordingProfile.BIKE) }
                 TsHelpButton(HelpPlace.RECORDING_PROFILE, Modifier.fillMaxWidth())

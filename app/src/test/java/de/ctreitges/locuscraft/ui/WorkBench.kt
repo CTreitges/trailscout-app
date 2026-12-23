@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.test.core.app.ApplicationProvider
 import de.ctreitges.locuscraft.io.ExportTarget
+import de.ctreitges.locuscraft.io.GeoFormat
 import de.ctreitges.locuscraft.map.MapArea
 import de.ctreitges.locuscraft.offline.MapPlace
 import de.ctreitges.locuscraft.offline.NearbyAccess
@@ -158,13 +159,14 @@ internal class WorkBench(
     /** Das Punkt-Formular steht offen. */
     var pointForm = false
     val shared = mutableListOf<ExportTarget>()
+    val sharedAs = mutableListOf<GeoFormat>()
 
     val routing = RoutingData(context, scope, io = io, dir = tileDir, newDownloader = { downloader(tileDir) }, online = { true })
         .apply { load() }
     private val draw = { route: List<GeoPoint>, offRoad: List<OffRoad>, plan: RoutePlan? -> drawn = Drawn(route, offRoad, plan) }
     val planner = PlannerController(
         context, scope, routing,
-        saveRoute = { _, _, _ -> 1L }, showPlan = draw, shareFile = { target, _ -> shared += target },
+        saveRoute = { _, _, _ -> 1L }, showPlan = draw, shareFile = { target, format -> shared += target; sharedAs += format },
         calculator = calculator, background = StandardTestDispatcher(scheduler), onMessage = { called += it },
     )
     val round = RoundTripController(context, scope, planner, routing, { here }, startHint, draw)

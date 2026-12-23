@@ -57,4 +57,16 @@ object ParkingRules {
             else -> null
         }
     }
+
+    /**
+     * Man steht am Auto: Es ist nicht weiter weg, als der Standort ungenau ist, eine Richtung wäre dann geraten. Mindestens eine Autolänge,
+     * auch wenn die Genauigkeit fehlt. Ein ungenauer Standort behauptet es nur bis [AT_CAR_MAX_M], ein zu ungenauer nie.
+     */
+    fun atCar(distanceM: Double, accuracyM: Float?): Boolean {
+        if (accuracyM != null && accuracyM > LocationState.MAX_POINT_ACCURACY_M) return false
+        return distanceM <= (accuracyM?.toDouble() ?: AT_CAR_MIN_M).coerceIn(AT_CAR_MIN_M, AT_CAR_MAX_M)
+    }
+
+    private const val AT_CAR_MIN_M = 5.0
+    private const val AT_CAR_MAX_M = 20.0
 }

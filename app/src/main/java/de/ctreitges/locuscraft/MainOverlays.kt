@@ -25,7 +25,6 @@ import de.ctreitges.locuscraft.compass.TargetKind
 import de.ctreitges.locuscraft.coordinates.CoordinateFormat
 import de.ctreitges.locuscraft.guide.NavState
 import de.ctreitges.locuscraft.guide.profileOf
-import de.ctreitges.locuscraft.io.ExportTarget
 import de.ctreitges.locuscraft.library.Library
 import de.ctreitges.locuscraft.library.LibraryView
 import de.ctreitges.locuscraft.library.TrackEntity
@@ -66,6 +65,7 @@ import de.ctreitges.locuscraft.ui.settings.RestoreUiState
 import de.ctreitges.locuscraft.ui.closeLibraryMessage
 import de.ctreitges.locuscraft.ui.formKey
 import de.ctreitges.locuscraft.ui.newPointSaved
+import de.ctreitges.locuscraft.ui.pointShare
 import de.ctreitges.locuscraft.ui.rememberPointFormDrafts
 import de.ctreitges.locuscraft.weather.ApproxPlace
 import kotlinx.coroutines.Dispatchers
@@ -132,11 +132,7 @@ internal fun MainActivity.MainOverlays(
                         onCancel = library::cancelPointEdit,
                         onDelete = if (pointEdit.isNew) null else ({ library.deletePoint(pointEdit) }),
                         modifier = Modifier.padding(padding),
-                        onShare = if (pointEdit.isNew) {
-                            null
-                        } else {
-                            { form, f -> library.share(ExportTarget.Point(PointRules.apply(pointEdit.point, form, null)), f) }
-                        },
+                        onShare = pointShare(pointEdit, readPoints, library::share),
                         isHiddenFolder = { Library.isHiddenFolder(it, folders) },
                         onShowOnMap = if (pointEdit.isNew) {
                             null
