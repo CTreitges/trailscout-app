@@ -2,6 +2,7 @@ package de.ctreitges.locuscraft.map.mapsforge
 
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -25,6 +26,7 @@ import de.ctreitges.locuscraft.map.MapZoom
 import de.ctreitges.locuscraft.map.ScaleReporter
 import de.ctreitges.locuscraft.share.GeoBox
 import de.ctreitges.locuscraft.track.GeoPoint
+import org.mapsforge.core.graphics.Canvas
 import org.mapsforge.core.model.Dimension
 import org.mapsforge.core.model.LatLong
 import org.mapsforge.core.model.Rotation
@@ -153,7 +155,8 @@ class MapsforgeEngine(
         )
         val layer = SafeTileLayer(
             newCache, newStore, viewPosition, AndroidGraphicFactory.INSTANCE, MapsforgeTheme.of(oam.theme, oam.look),
-            hills = MapsforgeTheme.hills(oam.look, AndroidGraphicFactory.INSTANCE), onThemeError = ::onThemeError, onMemoryError = ::onMemoryError,
+            hills = MapsforgeTheme.hills(oam.look, AndroidGraphicFactory.INSTANCE), prepareCanvas = ::drawPixelByPixel,
+            onThemeError = ::onThemeError, onMemoryError = ::onMemoryError,
         )
         mapView.layerManager.layers.add(1, layer) // über dem Messbeginn, unter den eigenen Ebenen und der Tipp-Ebene
         renderer = layer
@@ -165,6 +168,16 @@ class MapsforgeEngine(
             location.attach()
             onReady()
         }
+    }
+
+    /**
+     * Kacheln Bildpunkt für Bildpunkt malen: Mapsforge verwendet alte Kachelbilder im ganzen Prozess wieder
+     * (`AndroidTileBitmap.reusableTileBitmaps`). Nach geänderter Anzeigegröße tragen sie noch die alte Dichte, und
+     * Android malte sie danach vergrößert oder verkleinert (Abnahme F25, DisplaySizeTest). Vor jedem Bild, denn
+     * `AndroidCanvas.setBitmap` setzt die Dichte der Leinwand zurück.
+     */
+    private fun drawPixelByPixel(canvas: Canvas) {
+        AndroidGraphicFactory.getCanvas(canvas).density = Bitmap.DENSITY_NONE
     }
 
     /** Speicherfehler in einem Karten-Thread: ins Log, und kurz darauf neu zeichnen (die Kachel fehlt bis dahin). */

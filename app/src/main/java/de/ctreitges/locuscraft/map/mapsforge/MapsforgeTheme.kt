@@ -76,7 +76,9 @@ object MapsforgeTheme {
 
     /**
      * Kennung des Kachel-Caches: Teile (Name, Größe, Stand), Stil (Pfad, Stand) und Aussehen (Ansicht, kräftige Wege,
-     * Höhendaten des Bergschattens). Ändert sich etwas, entsteht ein neuer Cache statt alter Kacheln.
+     * Höhendaten des Bergschattens). Einen neuen Ordner bekommt jede Karte ohnehin (`MapsforgeEngine.showMap` hängt die
+     * Zeit an); die Kennung zeigt, zu welcher Karte er gehört. Die Kachelgröße steht nicht darin: Alte Kacheln liest
+     * Mapsforge nie von der Platte, und die Größe bleibt gleich, solange die App läuft.
      */
     fun cacheId(oam: MapSource.OpenAndroMaps): String {
         val key = oam.files.joinToString("|") { "${it.name}:${it.length()}:${it.lastModified()}" } +
