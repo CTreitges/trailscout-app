@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -30,7 +32,7 @@ fun ShareFormatDialog(onPick: (GeoFormat) -> Unit, onDismiss: () -> Unit, onImag
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.share_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 FORMATS.forEach { (format, label) ->
                     val modifier = Modifier.fillMaxWidth().heightIn(min = TsDimens.buttonHeight)
                     val text: @Composable RowScope.() -> Unit = {

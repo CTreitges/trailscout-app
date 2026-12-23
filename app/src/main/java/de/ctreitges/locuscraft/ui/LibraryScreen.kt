@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -71,13 +72,15 @@ fun LibraryScreen(
     ui: LibraryUiState = remember { LibraryUiState() },
     undo: Undoable? = null,
 ) {
-    var share by remember { mutableStateOf<ExportTarget?>(null) }
+    var share by rememberSaveable(stateSaver = shareSaver) { mutableStateOf<ExportTarget?>(null) }
     val renamed = groups?.firstNotNullOfOrNull { group -> group.folder?.takeIf { it.id == ui.renaming } }
     val message: @Composable () -> Unit = { StatusBar(statusText, undo, actions, ui) }
     val openTrack = groups?.firstNotNullOfOrNull { group -> group.tracks.firstOrNull { it.id == ui.openTrack } }
 
     // Gelöscht oder weggefiltert: Die Seite soll nicht von selbst wieder aufgehen, wenn der Track zurückkommt.
     LaunchedEffect(groups, openTrack == null) { if (groups != null && openTrack == null) ui.openTrack = null }
+    // Nach dem Drehen kann es weg sein: Dann geht die Formatwahl still zu.
+    LaunchedEffect(groups) { if (groups != null && share?.let(groups::offers) == false) share = null }
 
     val page = when {
         renamed != null -> LibraryPage.RENAME_FOLDER
@@ -126,6 +129,25 @@ fun LibraryScreen(
             onImage = (target as? ExportTarget.Track)?.let { t -> { share = null; actions.onShareImage(t.trackId) } },
         )
     }
+}
+
+/** Track oder Ordner, mehr teilt die Bibliothek nicht: Kennung, beim Ordner auch der Name. */
+private val shareSaver = listSaver<ExportTarget?, Any?>(
+    save = { target ->
+        when (target) {
+            is ExportTarget.Track -> listOf(target.trackId)
+            is ExportTarget.Folder -> listOf(target.folderId, target.name)
+            else -> emptyList()
+        }
+    },
+    restore = { if (it.size == 1) ExportTarget.Track(it[0] as Long) else ExportTarget.Folder(it[0] as Long?, it[1] as String) },
+)
+
+/** Gibt es [target] noch? Ein leerer Ordner bietet kein „Teilen“ an. */
+private fun List<FolderGroup>.offers(target: ExportTarget) = when (target) {
+    is ExportTarget.Track -> any { group -> group.tracks.any { it.id == target.trackId } }
+    is ExportTarget.Folder -> any { it.folder?.id == target.folderId && !it.isEmpty }
+    else -> false
 }
 
 /** Letzte Meldung; mit [undo] steht sein Knopf („Rückgängig“, „Einblenden“) daneben und sie bleibt, bis die Frist des Vorgangs um ist. */

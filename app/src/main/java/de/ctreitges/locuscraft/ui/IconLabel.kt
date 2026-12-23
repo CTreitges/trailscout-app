@@ -26,8 +26,9 @@ fun RowScope.IconLabel(
     text: String,
     style: TextStyle = LocalTextStyle.current,
     iconSize: Dp = 24.dp,
+    maxLines: Int = 2,
 ) {
     Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(iconSize))
     Spacer(Modifier.width(8.dp))
-    Text(text, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(text, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }

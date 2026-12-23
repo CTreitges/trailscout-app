@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -41,8 +43,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.help.HelpPlace
+import de.ctreitges.locuscraft.io.ExportTarget
 import de.ctreitges.locuscraft.io.GeoFormat
+import de.ctreitges.locuscraft.library.PointEntity
 import de.ctreitges.locuscraft.points.PointForm
+import de.ctreitges.locuscraft.points.PointRules
 import de.ctreitges.locuscraft.points.PointSymbol
 import de.ctreitges.locuscraft.recording.RecordingRules
 import de.ctreitges.locuscraft.ui.components.TsFormScaffold
@@ -181,6 +186,8 @@ fun PointEditScreen(
             ) { Text(stringResource(R.string.point_delete)) }
         }
     }
+    // Den Punkt gibt es nicht mehr ([pointShare]): Die Formatwahl geht still zu und kommt nicht von selbst wieder.
+    LaunchedEffect(onShare == null) { if (onShare == null) chooseFormat = false }
     if (chooseFormat && onShare != null) {
         // Geteilt wird, was gerade im Formular steht (auch ungespeichert).
         ShareFormatDialog(
@@ -188,6 +195,15 @@ fun PointEditScreen(
             onDismiss = { chooseFormat = false },
         )
     }
+}
+
+/**
+ * „Teilen“ im Formular: der gespeicherte Punkt mit dem, was gerade im Formular steht. null für einen neuen Punkt und wenn
+ * [edit] nicht mehr unter den gespeicherten Punkten steht ([points] null = sie laden noch).
+ */
+internal fun pointShare(edit: PointEdit, points: List<PointEntity>?, share: (ExportTarget, GeoFormat) -> Unit): ((PointForm, GeoFormat) -> Unit)? {
+    if (edit.isNew || points?.none { it.id == edit.point.id } == true) return null
+    return { form, format -> share(ExportTarget.Point(PointRules.apply(edit.point, form, null)), format) }
 }
 
 /** Große Kachel mit Symbol (28 dp) und Wort darunter; die gewählte ist kräftig umrandet. Sie wächst mit der Schrift. */
@@ -224,7 +240,7 @@ private fun SymbolTile(symbol: PointSymbol, selected: Boolean, onClick: () -> Un
 fun ConfirmDeleteDialog(question: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        text = { Text(question, style = MaterialTheme.typography.bodyLarge) },
+        text = { Text(question, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             TextButton(
                 onClick = onConfirm,

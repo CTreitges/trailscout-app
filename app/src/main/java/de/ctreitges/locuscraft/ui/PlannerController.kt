@@ -89,8 +89,12 @@ class PlannerController(
         get() = sharingState.value
         set(open) {
             if (open) keepShownRoute()
+            shareWhenReady = null
             sharingState.value = open
         }
+
+    /** Format, das gewählt wurde, während die Route nach dem Drehen noch einmal gerechnet wird; geteilt wird, sobald sie steht. */
+    private var shareWhenReady: GeoFormat? = null
 
     /** Hält „Andere Runde“ an; setzt [RoundTripController]. */
     internal var cancelOtherSearch: () -> Unit = {}
@@ -521,13 +525,23 @@ class PlannerController(
     /** Geplante Route ohne Speichern teilen (GPX/KML/KMZ über den vorhandenen Teilen-Weg). */
     fun share(format: GeoFormat) {
         sharing = false
-        val ready = state as? PlanState.Ready ?: return
+        val ready = state as? PlanState.Ready
+        if (ready == null) {
+            if (state is PlanState.Computing) shareWhenReady = format
+            return
+        }
         val name = defaultName()
         val (track, points) = RouteSaving.track(ready, RouteSaving.form(ready, name, ""), name, System.currentTimeMillis())
         shareFile(ExportTarget.Draft(track, points), format)
     }
 
     fun defaultName(): String = context.getString(R.string.planner_default_name, LiveFormat.dateTime(System.currentTimeMillis()))
+
+    /** Nach dem Rechnen: Gewähltes teilen. Gibt es die Route nicht mehr, geht die Formatwahl still zu. */
+    private fun settleSharing() {
+        if (state !is PlanState.Ready) sharing = false
+        shareWhenReady?.let(::share)
+    }
 
     private fun update(next: RoutePlan, showWhole: Boolean = false) {
         val changed = next.points != plan.points || next.profile != plan.profile
@@ -543,15 +557,18 @@ class PlannerController(
 
     private fun compute() {
         cancelCompute()
+        shareWhenReady = null
         val current = plan
         val gen = ++generation
         if (!current.canRoute) {
             state = PlanState.Idle
+            settleSharing()
             return
         }
         val missing = Planner.missingTiles(current, routing.loaded.keys)
         if (missing.isNotEmpty()) {
             state = PlanState.NeedTiles(missing)
+            settleSharing()
             return
         }
         state = PlanState.Computing
@@ -562,6 +579,7 @@ class PlannerController(
                 state = it
                 render()
                 if (showWhenReady) offerWholeRoute()
+                settleSharing()
             }
         }
     }
@@ -593,6 +611,8 @@ class PlannerController(
         out.putInt(KEY_ALTERNATIVE, plan.alternative)
         // Wohin es danach gehen sollte ([afterClose]), lässt sich nicht sichern: Dann fragt der Planer beim nächsten Antippen neu.
         out.putBoolean(KEY_CONFIRM_CLOSE, confirmClose && afterClose == null)
+        // Schon gewählt, aber noch nicht geteilt: Dann fragt die Formatwahl nach dem Drehen noch einmal.
+        out.putBoolean(KEY_SHARING, sharing || shareWhenReady != null)
         out.putBoolean(KEY_SHOW_WHOLE, showWhenReady || wholeRoute != null)
     }
 
@@ -608,6 +628,7 @@ class PlannerController(
             history = PlanHistory(RoutePlan(points, profile, alternative = alternative))
             suspended = true
         } else {
+            sharingState.value = saved.getBoolean(KEY_SHARING) // vor dem Rechnen: Ohne Route geht die Formatwahl gleich wieder zu
             load(points, profile, alternative, showWhole = saved.getBoolean(KEY_SHOW_WHOLE))
             confirmClose = saved.getBoolean(KEY_CONFIRM_CLOSE)
         }
@@ -622,6 +643,7 @@ class PlannerController(
         const val KEY_PROFILE = "planner.profile"
         const val KEY_ALTERNATIVE = "planner.alternative"
         const val KEY_CONFIRM_CLOSE = "planner.confirmClose"
+        const val KEY_SHARING = "planner.sharing"
         const val KEY_SHOW_WHOLE = "planner.showWhole"
     }
 }

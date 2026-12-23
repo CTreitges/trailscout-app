@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -281,7 +283,7 @@ fun PlannerCloseDialog(canSave: Boolean, onSave: () -> Unit, onDiscard: () -> Un
         onDismissRequest = onKeep,
         title = { Text(stringResource(R.string.planner_close_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.planner_close_text), style = MaterialTheme.typography.bodyLarge)
                 Button(onClick = onKeep, modifier = wide) { Text(stringResource(R.string.planner_keep), fontSize = 18.sp) }
                 if (canSave) {
