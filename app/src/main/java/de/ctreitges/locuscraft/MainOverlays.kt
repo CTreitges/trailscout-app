@@ -345,7 +345,7 @@ internal fun MainActivity.MainOverlays(
 /** Gespeicherten Track als Plan öffnen; während einer Navigation ist der Planer weggelegt. */
 private fun MainActivity.openInPlanner(track: TrackEntity, navigating: Boolean) {
     if (navigating) {
-        messages.say(getString(R.string.shell_blocked_navigating))
+        messages.say(getString(R.string.shell_blocked_navigating), whileGuided = true)
         return
     }
     library.loadPlannerPoints(track) { points ->

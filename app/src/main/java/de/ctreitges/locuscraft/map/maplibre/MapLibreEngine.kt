@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
+import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.map.MapEngine
 import de.ctreitges.locuscraft.map.MapImage
 import de.ctreitges.locuscraft.map.MapKind
@@ -30,8 +31,19 @@ import org.maplibre.android.gestures.StandardScaleGestureDetector
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.maps.UiSettings
 import java.io.File
 import kotlin.math.pow
+
+/**
+ * Bedienelemente und Vorlesetexte kommen von der App, nicht von MapLibre: oben links die eigene Kompassnadel
+ * (`CompassNeedle`), unten links die eigene Quellenangabe (`MapSources`), die auch nennt, was im „i“ stand.
+ */
+internal fun useOwnControls(view: View, settings: UiSettings) {
+    settings.isCompassEnabled = false
+    settings.isAttributionEnabled = false
+    view.contentDescription = view.context.getString(R.string.shell_group_map) // sonst englisch
+}
 
 /**
  * [MapEngine] mit MapLibre Native für PMTiles-Karten (ADR 0001): Offline-Stil mit der Kartendatei, eigene Ebenen als
@@ -56,8 +68,7 @@ class MapLibreEngine(
         mapView = MapView(activity).apply { onCreate(savedInstanceState) }
         mapView.getMapAsync { ready ->
             map = ready
-            // Kein Kompass von MapLibre: Oben links liegt die eigene Kompassnadel (`CompassNeedle`).
-            ready.uiSettings.isCompassEnabled = false
+            useOwnControls(mapView, ready.uiSettings)
             // Ohne Vorgabe zoomt MapLibre bis 25,5, weit über die Daten der Karte (Todo 01a25a74-0228).
             ready.setMaxZoomPreference(MapZoom.MAX)
         }

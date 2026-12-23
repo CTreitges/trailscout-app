@@ -19,9 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -119,9 +119,12 @@ private fun PlaceSlot(
     fill: Boolean = true,
 ) {
     val spoken = if (place.spoken == place.label) Modifier else Modifier.semantics { contentDescription = place.spoken }
+    // Die Ebene bleibt immer in der Kette. `Modifier.alpha(1f)` ließe sie weg; Compose zeichnet dann beim Freigeben die Fläche davor
+    // nicht neu, und „Starten“ stand ohne seine helle Fläche da (Abnahme F9).
+    // Context7: Compose UI — Modifier.graphicsLayer { alpha = … }; Alpha.kt und NodeCoordinator.updateLayerBlock (1.13.0).
     Slot(
         modifier.clickable(enabled = place.enabled, onClickLabel = place.clickLabel, role = Role.Button, onClick = place.onClick).then(spoken)
-            .alpha(if (place.enabled) 1f else DISABLED_ALPHA).then(inside),
+            .graphicsLayer { alpha = if (place.enabled) 1f else DISABLED_ALPHA }.then(inside),
     ) {
         // Eigene Zeichen haben feste Farben, darum kein Einfärben.
         Icon(

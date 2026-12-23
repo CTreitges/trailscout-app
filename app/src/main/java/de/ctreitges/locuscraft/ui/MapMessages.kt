@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.guide.NavState
 import de.ctreitges.locuscraft.library.FolderEntity
 import de.ctreitges.locuscraft.library.PointEntity
 import de.ctreitges.locuscraft.location.FixState
@@ -44,6 +45,9 @@ import de.ctreitges.locuscraft.ui.library.UndoDelete
 import de.ctreitges.locuscraft.ui.library.Undoable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlin.math.abs
 
 /**
@@ -138,6 +142,9 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
     private enum class Topic { FOLLOWS, SEARCHES, SWITCHED_OFF, START, OTHER }
 
     private class Event(val message: TsMessage, val action: NoticeAction?, val topic: Topic, val undo: Undoable? = null, val accuracyM: Float? = null, val start: StartNote? = null) {
+        /** Was davon noch gilt, wenn die Navigation endet; null = nichts ([onGuidanceEnded]). */
+        var afterGuidance: String? = message.text
+
         /** Stand lange genug da ([Expiry]); auch nach dem Drehen nicht noch einmal. */
         var over by mutableStateOf(false)
     }
@@ -179,16 +186,38 @@ class MapMessages(private val resources: Resources, private val deletions: UndoD
 
     /**
      * Neues Ereignis; null räumt das letzte weg. [keepStanding]: Der Text der stehenden Meldung bleibt darüber stehen.
-     * Den Knopf [action] nennt, wer meldet; am Text wird er nie erkannt.
+     * Den Knopf [action] nennt, wer meldet; am Text wird er nie erkannt. [whileGuided]: gilt nur, solange die Navigation läuft.
      */
-    fun say(text: String?, keepStanding: Boolean = false, action: NoticeAction? = null) {
+    fun say(text: String?, keepStanding: Boolean = false, action: NoticeAction? = null, whileGuided: Boolean = false) {
         if (text == null) {
             event = null
             return
         }
         // Der Start-Hinweis geht mit seiner Route, „ausgeblendet“ kommt von selbst wieder.
-        val before = event?.message?.text?.takeIf { keepStanding && event?.topic != Topic.START && event !== hidden }
-        event = event(MessageKinds.of(resources, text), listOfNotNull(before, text).joinToString("\n"), action)
+        val before = event?.takeIf { keepStanding && it.topic != Topic.START && it !== hidden }
+        event = event(MessageKinds.of(resources, text), joined(before?.message?.text, text), action).apply {
+            afterGuidance = joined(before?.afterGuidance, text.takeUnless { whileGuided }).ifEmpty { null }
+        }
+    }
+
+    private fun joined(vararg texts: String?) = texts.filterNotNull().joinToString("\n")
+
+    /** Die Navigation ist zu Ende: Was nur für sie galt, geht weg; alles andere bleibt stehen. */
+    private fun onGuidanceEnded() {
+        val standing = event ?: return
+        val left = standing.afterGuidance
+        if (left == null) closeEvent(standing)
+        else if (left != standing.message.text) event = event(standing.message.kind, left, standing.action)
+    }
+
+    /** Hört auf [guidance], bis der Aufrufer endet; gleich, ob Ankunft, „Navigation beenden“ oder Benachrichtigung sie beendet. */
+    suspend fun followGuidance(guidance: Flow<NavState?>) {
+        // Weg oder angekommen zählt als Ende; auch „Ziel erreicht“ schließen. Der Start nicht: Dann steht der Hinweis schon da.
+        var before = GUIDANCE_NONE
+        guidance.map { if (it == null) GUIDANCE_NONE else if (it.view.finished) GUIDANCE_ARRIVED else GUIDANCE_RUNNING }.distinctUntilChanged().collect { now ->
+            if (now < before) onGuidanceEnded()
+            before = now
+        }
     }
 
     /** Jeder Tipp auf den Folgen-Knopf sagt, was er bewirkt hat. */
@@ -519,3 +548,7 @@ internal object MessageKinds {
 
     private const val PLACEHOLDER = "%1\$s"
 }
+
+private const val GUIDANCE_NONE = 0
+private const val GUIDANCE_ARRIVED = 1
+private const val GUIDANCE_RUNNING = 2

@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -33,6 +34,8 @@ import de.ctreitges.locuscraft.location.LocationBanner
 import de.ctreitges.locuscraft.location.LocationController
 import de.ctreitges.locuscraft.location.LocationState
 import de.ctreitges.locuscraft.map.MapKind
+import de.ctreitges.locuscraft.map.MapSource
+import de.ctreitges.locuscraft.map.PmtilesSources
 import de.ctreitges.locuscraft.navigation.GuidanceTarget
 import de.ctreitges.locuscraft.recording.LiveFormat
 import de.ctreitges.locuscraft.recording.ProblemAction
@@ -256,11 +259,17 @@ private fun MainActivity.MainContent(padding: PaddingValues) {
         messages.leave(it)
         library.forgetUndo(it)
     }
+    val pmtiles = (camera.shown as? MapSource.Pmtiles)?.file
+    val fileSources by produceState<String?>(null, pmtiles) {
+        value = null
+        value = pmtiles?.let { withContext(Dispatchers.IO) { PmtilesSources.read(it) } }
+    }
     MapScreen(
         mapView = mapEngine.view,
         state = MapScreenState(
             hasMap = camera.shown != null,
             openAndroMaps = camera.shown?.kind == MapKind.MAPSFORGE,
+            fileSources = fileSources,
             message = notice?.message,
             follow = follow,
             recording = recording,

@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -31,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.guide.NavState
@@ -161,18 +163,38 @@ internal fun DetailsColumn(content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/** Zwei Knöpfe nebeneinander, ab Schrift 150 % untereinander, damit kein Wort zerbricht. */
+/**
+ * Zwei Knöpfe nebeneinander, gleich breit. Passt eine Beschriftung nicht in eine Zeile ihrer Hälfte, bekommt ihr Knopf mehr
+ * Breite; reicht auch das nicht, und immer ab Schrift 150 %, stehen beide untereinander. So zerbricht kein Wort.
+ */
+// Context7: Jetpack Compose — eigenes Layout, maxIntrinsicWidth = Breite ohne Zeilenumbruch.
 @Composable
 internal fun ButtonPair(gap: Int = 12, first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
-    if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
-        Column(verticalArrangement = Arrangement.spacedBy(gap.dp)) {
-            first(Modifier.fillMaxWidth())
-            second(Modifier.fillMaxWidth())
+    val largeFont = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
+    Layout(contents = listOf({ first(Modifier.fillMaxWidth()) }, { second(Modifier.fillMaxWidth()) }), modifier = Modifier.fillMaxWidth()) { parts, constraints ->
+        val (one, two) = parts.map { it.single() }
+        val space = gap.dp.roundToPx()
+        val (wantsOne, wantsTwo) = listOf(one, two).map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else wantsOne + space + wantsTwo
+        val half = (width - space) / 2
+        val firstWidth = when {
+            largeFont || wantsOne + space + wantsTwo > width -> null
+            wantsOne > half -> wantsOne
+            wantsTwo > half -> width - space - wantsTwo
+            else -> half
         }
-    } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
-            first(Modifier.weight(1f))
-            second(Modifier.weight(1f))
+        val a = one.measure(Constraints(maxWidth = firstWidth ?: width))
+        val b = two.measure(Constraints(maxWidth = if (firstWidth == null) width else width - space - firstWidth))
+        if (firstWidth == null) {
+            layout(width, a.height + space + b.height) {
+                a.placeRelative(0, 0)
+                b.placeRelative(0, a.height + space)
+            }
+        } else {
+            layout(width, maxOf(a.height, b.height)) {
+                a.placeRelative(0, 0)
+                b.placeRelative(a.width + space, 0)
+            }
         }
     }
 }

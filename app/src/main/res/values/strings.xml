@@ -1176,4 +1176,9 @@
     <string name="vis_ask_item">„%1$s“ ist ausgeblendet. Beim Einblenden erscheint nur „%1$s“ auf der Karte.</string>
     <string name="vis_ask_folder_alone">Der Ordner „%1$s“ ist ausgeblendet. Beim Einblenden erscheint nur „%2$s“ auf der Karte.</string>
     <string name="vis_ask_folder">Der Ordner „%1$s“ ist ausgeblendet. Beim Einblenden erscheint „%2$s“ auf der Karte. Aus dem Ordner erscheinen außerdem: %3$s</string>
+
+    <!-- Funde der Abnahme (TF-FIXES5) -->
+    <string name="fixes5_file_sources">Angabe der Kartendatei: %1$s</string>
+    <string name="fixes5_only_tracks">Tracks: %1$d</string>
+    <string name="fixes5_only_points">Punkte: %1$d</string>
 </resources>

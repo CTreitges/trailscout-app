@@ -27,7 +27,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -81,6 +80,7 @@ class MapMessagesTest {
     private var recording by mutableStateOf<RecordingUi>(RecordingUi.Idle)
     private var work by mutableStateOf<BarWork?>(null)
     private var back by mutableStateOf(BackState())
+    private var fileSources by mutableStateOf<String?>(null)
 
     private val effects = NoticeEffects(
         undo = { called += "Rückgängig" },
@@ -103,7 +103,7 @@ class MapMessagesTest {
         BackHandler(enabled = target != null) { closeTop(target!!) }
         MapScreen(
             mapView = remember { View(ApplicationProvider.getApplicationContext()) },
-            state = MapScreenState(hasMap = true, follow = follow, message = notice?.message, recording = recording),
+            state = MapScreenState(hasMap = true, follow = follow, message = notice?.message, recording = recording, fileSources = fileSources),
             actions = MapScreenActions(
                 onFollow = { tapFollow() },
                 onMessageClose = { notice?.let { messages.close(it, all, effects) } },
@@ -563,7 +563,7 @@ class MapMessagesTest {
         val open = mutableSetOf<String>()
         for (file in root.walkTopDown().filter { it.extension == "kt" }) {
             val source = file.readText()
-            for (call in Regex("\\b(?:onMessage|onNeedsSettings|messages\\.say)\\(").findAll(source)) {
+            for (call in Regex("\\b(?:onMessage|onNeedsSettings|onWhileGuided|messages\\.say)\\(").findAll(source)) {
                 val argument = argumentFrom(source, call.range.last + 1)
                 val named = STRING.findAll(argument).map { it.groupValues[1] }.toList()
                 if (named.isEmpty()) open += argument.trim().substringBefore(",").trim() else texts += named
@@ -638,7 +638,7 @@ class MapMessagesTest {
         val free = message.top - 40.dp
         println("MESSWERT Planen 200 %, lange Meldung: $free Karte frei, Meldung ${message.bottom - message.top}")
         assertTrue("nur $free Karte frei", free >= 239.5.dp)
-        rule.onNode(hasText("Rückgängig") and inMessage).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        rule.onNode(hasText("Rückgängig") and inMessage).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         tap("Rückgängig")
         assertEquals(listOf("Rückgängig"), called)
     }
@@ -654,7 +654,7 @@ class MapMessagesTest {
             val free = rule.onNodeWithTag(MAP_MESSAGE_TAG).getUnclippedBoundsInRoot().top - 40.dp
             println("MESSWERT Planen 200 %, sehr lange Meldung, aufgeklappt $open: $free Karte frei")
             assertTrue("aufgeklappt $open: nur $free Karte frei", free >= 239.5.dp)
-            rule.onNode(hasText("Schließen") and inMessage).performScrollTo().assertIsDisplayed()
+            rule.onNode(hasText("Schließen") and inMessage).assertIsDisplayed()
         }
     }
 
@@ -663,7 +663,7 @@ class MapMessagesTest {
         showMap(fontScale = 2f)
         for (banner in listOf(LocationBanner.EXPLAIN, LocationBanner.DENIED, LocationBanner.OFF)) {
             conditions = conditions.copy(banner = banner)
-            rule.onNode(hasText("Schließen") and inMessage).performScrollTo().assertIsDisplayed()
+            rule.onNode(hasText("Schließen") and inMessage).assertIsDisplayed()
             close()
             assertNoMessage()
         }
@@ -802,5 +802,16 @@ class MapMessagesTest {
         rule.onNodeWithText(text(R.string.library_attribution)).assertExists()
         rule.onNode(hasText("Schließen") and hasAnyAncestor(isDialog())).performClick()
         rule.onNodeWithText("Quellen der Karte").assertDoesNotExist()
+    }
+
+    /** Abnahme F3: Das „i“ von MapLibre ist weg, also nennt die eigene Angabe auch, was die Kartendatei meldet. */
+    @Test
+    fun sourcesNameWhatTheMapFileNames() {
+        fileSources = "© OpenStreetMap, © Kartenamt"
+        showMap()
+        rule.onNode(hasText("OpenStreetMap", substring = true) and hasClickAction()).performClick()
+        for (part in listOf("© OpenStreetMap-Mitwirkende (ODbL)", "Protomaps", "MapLibre", "Angabe der Kartendatei: © OpenStreetMap, © Kartenamt")) {
+            rule.onNode(hasText(part, substring = true) and hasAnyAncestor(isDialog())).assertExists()
+        }
     }
 }

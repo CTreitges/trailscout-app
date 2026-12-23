@@ -270,6 +270,7 @@ class MainActivity : ComponentActivity() {
             onMessage = { messages.say(it) },
             askPermissions = { firstRun.steps.start(FirstRunPurpose.GUIDE) },
             onNeedsSettings = { messages.say(it, action = NoticeAction.APP_SETTINGS) },
+            onWhileGuided = { messages.say(it, whileGuided = true) },
         ) {
             planner.suspendForNavigation()
             coords.startNavigation()

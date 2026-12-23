@@ -39,6 +39,8 @@ class GuidanceStarter(
     private val askPermissions: () -> Unit,
     /** Meldung, die zu den App-Einstellungen führt. */
     private val onNeedsSettings: (String) -> Unit = onMessage,
+    /** Meldung, die mit der Navigation endet. */
+    private val onWhileGuided: (String) -> Unit = onMessage,
     /** Nach dem Start des Dienstes, bei Route und Track gleich: Planer weglegen, Markierung weg. */
     private val onStarted: () -> Unit,
 ) {
@@ -80,7 +82,7 @@ class GuidanceStarter(
         }
         onStarted()
         location.follow()
-        waiting.silent?.takeIf { it.first === target }?.let { onMessage(activity.getString(it.second.text())) }
+        waiting.silent?.takeIf { it.first === target }?.let { onWhileGuided(activity.getString(it.second.text())) }
         waiting.silent = null
     }
 

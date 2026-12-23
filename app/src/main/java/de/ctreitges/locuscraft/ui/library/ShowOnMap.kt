@@ -143,6 +143,14 @@ class ShowOnMap(
     }
 }
 
+/** Nur was es gibt: keine „Tracks: 0“. */
+@Composable
+private fun othersText(tracks: Int, points: Int): String = when {
+    tracks == 0 -> stringResource(R.string.fixes5_only_points, points)
+    points == 0 -> stringResource(R.string.fixes5_only_tracks, tracks)
+    else -> stringResource(R.string.library_counts, tracks, points)
+}
+
 /** „Einblenden?“ mit dem, was dadurch sichtbar wird; Abbrechen, Zurück und Tippen daneben ändern nichts. */
 @Composable
 internal fun ShowOnMapDialog(show: ShowOnMap) {
@@ -151,7 +159,7 @@ internal fun ShowOnMapDialog(show: ShowOnMap) {
         asked.folder == null -> stringResource(R.string.vis_ask_item, asked.name)
         asked.otherTracks + asked.otherPoints == 0 -> stringResource(R.string.vis_ask_folder_alone, asked.folder, asked.name)
         else -> stringResource(
-            R.string.vis_ask_folder, asked.folder, asked.name, stringResource(R.string.library_counts, asked.otherTracks, asked.otherPoints),
+            R.string.vis_ask_folder, asked.folder, asked.name, othersText(asked.otherTracks, asked.otherPoints),
         )
     }
     TsConfirmDialog(

@@ -62,6 +62,8 @@ data class MapScreenState(
     val recording: RecordingUi = RecordingUi.Idle,
     /** Gezeigt wird die OpenAndroMaps-Karte (Mapsforge): Quellenangabe nennt OpenAndroMaps. */
     val openAndroMaps: Boolean = false,
+    /** Quellen, die eine PMTiles-Datei selbst nennt ([de.ctreitges.locuscraft.map.PmtilesSources]). */
+    val fileSources: String? = null,
     val needle: NeedleState = NeedleState(RotationMode.NORTH_UP),
 )
 
@@ -275,25 +277,19 @@ fun MapScreen(
                 },
             )
         },
-        message = { wide -> state.message?.let { MapMessage(it, actions, wide) } },
+        message = { state.message?.let { MapMessage(it, actions) } },
     )
 }
 
-/**
- * Lange Meldungen rollen bei wenig Platz. Quer ([wide]) stehen die Knöpfe nebeneinander und bleiben stehen, nur der Text
- * rollt. Hochkant können sie bei großer Schrift untereinander stehen und ließen dem Text dann kaum Platz; dort rollt alles.
- */
+/** Lange Meldungen rollen bei wenig Platz, aber nur ihr Text: „Schließen“ und der zweite Knopf sind immer ganz zu sehen. */
 @Composable
-private fun MapMessage(message: TsMessage, actions: MapScreenActions, wide: Boolean) {
+private fun MapMessage(message: TsMessage, actions: MapScreenActions) {
     val scroll = key(message) { rememberScrollState() }
     Surface(shape = MaterialTheme.shapes.medium, shadowElevation = 6.dp, modifier = actions.messagePlace.testTag(MAP_MESSAGE_TAG)) {
-        val rolling = Modifier.scrollbar(scroll).verticalScroll(scroll)
-        Column(if (wide) Modifier else rolling) {
-            TsMessageBar(
-                message, actions.onMessageClose,
-                onAction = actions.onMessageAction, onTimeout = actions.onMessageTimeout, textScroll = rolling.takeIf { wide },
-            )
-        }
+        TsMessageBar(
+            message, actions.onMessageClose,
+            onAction = actions.onMessageAction, onTimeout = actions.onMessageTimeout, textScroll = Modifier.scrollbar(scroll).verticalScroll(scroll),
+        )
     }
 }
 
@@ -319,7 +315,8 @@ private fun WorkDetails(work: BarWork, recordingIdle: Boolean, actions: MapBarAc
  * zeigt dort immer eine Zeile und ihre Knöpfe: Die Leiste macht Platz bis auf [LOW_PANEL_BESIDE_MESSAGE], reicht das
  * nicht, liegt die Meldung auf der Abbiege-Karte.
  * Die Meldung ([message]) liegt [messageGap] über der Leiste auf der Karte. Auch über ihr bleiben [MIN_MAP] Karte frei,
- * solange sie dafür nicht unter [MIN_MESSAGE] schrumpfen müsste; Aufgeklapptes macht ihr Platz.
+ * solange sie dafür nicht unter [MIN_MESSAGE] schrumpfen müsste; Aufgeklapptes macht ihr Platz. Eine Zeile Text und alle
+ * Knöpfe der Meldung haben in jedem Fall Platz, auch wenn sie bei großer Schrift untereinander stehen.
  */
 @Composable
 private fun MapScreenLayout(
@@ -335,20 +332,18 @@ private fun MapScreenLayout(
     details: @Composable () -> Unit,
     below: @Composable () -> Unit,
     bar: @Composable () -> Unit,
-    /** Bekommt gesagt, ob der Bildschirm breiter als hoch ist. */
-    message: @Composable (Boolean) -> Unit,
+    message: @Composable () -> Unit,
 ) {
     BoxWithConstraints(modifier) {
         val largeFont = (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
         val low = maxHeight < LOW_SCREEN + LOW_SCREEN_LARGE_FONT * largeFont
-        val wide = maxWidth > maxHeight
         val scroll = rememberScrollState()
         val sizes = remember { PanelSizes() }
         val panel = @Composable {
             // Gleicher Aufbau in beiden Fällen: Beim Drehen bleiben offene Rückfragen und Eingaben stehen.
             PanelLayout(if (low) Modifier.scrollbar(scroll).verticalScroll(scroll) else Modifier, sizes, coveredTop, finished, lines, details, below, bar)
         }
-        Layout(contents = listOf(turnCard, map, controls, panel, { message(wide) }), modifier = Modifier.fillMaxSize()) { parts, constraints ->
+        Layout(contents = listOf(turnCard, map, controls, panel, message), modifier = Modifier.fillMaxSize()) { parts, constraints ->
             val (width, height) = constraints.maxWidth to constraints.maxHeight
             fun measure(part: Int, maxHeight: Int) =
                 parts[part].map { it.measure(Constraints(minWidth = width, maxWidth = width, maxHeight = maxHeight.coerceAtLeast(0))) }
@@ -359,9 +354,12 @@ private fun MapScreenLayout(
             val messageWidth = maxOf(width - (MAP_EDGE + BESIDE_FOLLOW).roundToPx(), 0)
             val wideGap = messageGap.roundToPx()
             val messageWants = parts[4].maxOfOrNull { it.maxIntrinsicHeight(messageWidth) } ?: 0
-            val reserved = if (messageWants == 0) 0 else minOf(messageWants, MIN_MESSAGE.roundToPx()) + wideGap
-            // Nur auf niedrigen Bildschirmen: So viel bekommt die Meldung auf jeden Fall.
-            val messageLeast = if (low) minOf(messageWants, (LOW_MESSAGE + LOW_MESSAGE_LARGE_FONT * largeFont).roundToPx()) else 0
+            // Eine Zeile Text und alle Knöpfe, so hoch sie mit dieser Schrift und Breite sind.
+            val messageNeeds = parts[4].maxOfOrNull { it.minIntrinsicHeight(messageWidth) } ?: 0
+            val messageMin = maxOf(MIN_MESSAGE.roundToPx(), messageNeeds)
+            val reserved = if (messageWants == 0) 0 else minOf(messageWants, messageMin) + wideGap
+            // So viel bekommt die Meldung auf jeden Fall.
+            val messageLeast = if (low) minOf(messageWants, maxOf((LOW_MESSAGE + LOW_MESSAGE_LARGE_FONT * largeFont).roundToPx(), messageNeeds)) else messageNeeds
             val limit = when {
                 !low -> maxOf(space - reserved, 0)
                 messageWants == 0 -> maxOf(space - LOW_MAP.roundToPx(), LOW_PANEL.roundToPx()).coerceAtMost(space)
@@ -379,7 +377,7 @@ private fun MapScreenLayout(
             val mapPart = parts[1].map { it.measure(Constraints.fixed(width, maxOf(mapHeight, 0))) }
             val controlsPart = parts[2].map { it.measure(Constraints.fixed(width, space - panelHeight)) }
             val aboveGap = maxOf(space - panelHeight - gap - coveredTop.roundToPx(), 0)
-            val messageLimit = maxOf(aboveGap - MIN_MAP.roundToPx(), MIN_MESSAGE.roundToPx()).coerceAtMost(aboveGap)
+            val messageLimit = maxOf(aboveGap - MIN_MAP.roundToPx(), messageMin).coerceAtMost(aboveGap)
                 .coerceAtLeast(minOf(messageLeast, maxOf(height - panelHeight - gap, 0)))
             val messagePart = parts[4].map { it.measure(Constraints(minWidth = messageWidth, maxWidth = messageWidth, maxHeight = messageLimit)) }
             layout(width, height) {
@@ -471,12 +469,13 @@ private fun MapOverlay(
         MapSources(
             stringResource(if (state.openAndroMaps) R.string.map_attribution_oam else R.string.map_attribution),
             Modifier.align(Alignment.BottomStart).padding(start = MAP_EDGE, end = BESIDE_FOLLOW, bottom = lift),
+            state.fileSources,
         )
         MapScaleBar(metersPerPixel, Modifier.align(Alignment.BottomStart).padding(start = MAP_EDGE, bottom = ABOVE_SOURCE_TEXT + lift))
     }
 }
 
-/** Links unten zeichnet MapLibre Logo und (i), die frei bleiben müssen; Mapsforge zeichnet dort nichts. */
+/** Links unten zeichnet MapLibre sein Logo, das frei bleiben muss; Mapsforge zeichnet dort nichts. */
 private fun sourcesLift(state: MapScreenState): Dp = if (state.hasMap && !state.openAndroMaps) MAPLIBRE_LOGO else 0.dp
 
 /** Was das nächste Tippen auf die Karte bewirkt; wird vorgelesen, sobald es sich ändert. */

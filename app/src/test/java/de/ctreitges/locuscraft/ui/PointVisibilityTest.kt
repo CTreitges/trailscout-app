@@ -191,6 +191,22 @@ class PointVisibilityTest {
         assertEquals(listOf(id), runBlocking { lib.observeMapTrackIds().first() })
     }
 
+    /** Abnahme F7: „Tracks: 0 · Punkte: 1“ nannte, was es nicht gibt. */
+    @Test
+    fun theQuestionNamesNoEmptyCounts() {
+        val mosel = folder("Mosel", visible = false)
+        point("Bank", mosel)
+        track("Runde", mosel, visible = false)
+        track("Rückweg", mosel)
+        library.showOnMap.showTrack(runBlocking { lib.observeSavedTracks().first() }.single { it.name == "Runde" }.id)
+        showScreen()
+        rule.onNodeWithText("Tracks: 1 · Punkte: 1", substring = true).assertIsDisplayed()
+        no()
+        eye("Bank").performClick()
+        rule.onNodeWithText("außerdem: Tracks: 1", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Punkte: 0", substring = true).assertDoesNotExist()
+    }
+
     /** Im sichtbaren Ordner meint das Auge nur den Eintrag: sofort, ohne Frage. */
     @Test
     fun theEyeInAVisibleFolderWorksAtOnce() {
@@ -252,7 +268,7 @@ class PointVisibilityTest {
         open(point("Bank", mosel))
         val before = lib.data.value
         showOnMap()
-        val question = text(R.string.vis_ask_folder, "Mosel", "Bank", text(R.string.library_counts, 0, 1))
+        val question = text(R.string.vis_ask_folder, "Mosel", "Bank", "Punkte: 1")
         rule.onNodeWithText(question).assertIsDisplayed()
         no()
         assertEquals("Nein ändert nichts", before, lib.data.value)
@@ -338,7 +354,7 @@ class PointVisibilityTest {
         rule.onNodeWithText(text(R.string.vis_point_folder_hidden)).performScrollTo().assertFullyReadable()
         rule.onNodeWithText("Auf der Karte zeigen", useUnmergedTree = true).performScrollTo().assertFullyReadable()
         showOnMap()
-        rule.onNodeWithText(text(R.string.vis_ask_folder, "Mosel", "Bank", text(R.string.library_counts, 0, 1))).assertFullyReadable()
+        rule.onNodeWithText(text(R.string.vis_ask_folder, "Mosel", "Bank", "Punkte: 1")).assertFullyReadable()
         rule.onNodeWithText("Einblenden", useUnmergedTree = true).assertFullyReadable()
     }
 }

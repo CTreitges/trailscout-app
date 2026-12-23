@@ -5,7 +5,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -25,12 +24,22 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.ui.theme.TsDimens
@@ -60,7 +69,7 @@ const val SUCCESS_MESSAGE_MS = 10_000L
  * sofort, sonst nach dem laufenden Satz). [onDismiss] setzt die Meldung im Bildschirm auf null; [onAction] räumt sie
  * nicht selbst weg. Eine neue Meldung mit gleichem Text beginnt von vorn: volle Frist, wieder vorgelesen. [onTimeout]
  * unterscheidet das Verschwinden von selbst vom Tipp auf „Schließen“. Mit [textScroll] rollt bei wenig Platz nur der
- * Text, die Knöpfe bleiben stehen.
+ * Text, die Knöpfe bleiben stehen; die kleinste sinnvolle Höhe (`minIntrinsicHeight`) sind dann eine Zeile Text und alle Knöpfe.
  */
 @Composable
 fun TsMessageBar(
@@ -101,13 +110,60 @@ private fun MessageContent(
     }
     Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.medium, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 4.dp)) {
-            if (textScroll == null) MessageText(message) else Box(Modifier.weight(1f, fill = false).then(textScroll)) { MessageText(message) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.End)) {
+            if (textScroll == null) {
+                MessageText(message)
+            } else {
+                Box(Modifier.weight(1f, fill = false).then(OneLineElement(MaterialTheme.typography.bodyLarge.lineHeight)).then(textScroll)) { MessageText(message) }
+            }
+            MessageButtons(Modifier.align(Alignment.End)) {
                 MessageButton(stringResource(R.string.base_message_close), onDismiss)
                 if (message.actionLabel != null) MessageButton(message.actionLabel, onAction)
             }
         }
     }
+}
+
+/**
+ * Knöpfe nebeneinander, wenn alle Beschriftungen in eine Zeile passen, sonst untereinander. Kein FlowRow: Dessen kleinste Höhe
+ * rechnet mit dem längsten Wort statt mit der Zeile und wäre zu klein, dann fehlte dem unteren Knopf der Platz.
+ */
+@Composable
+private fun MessageButtons(modifier: Modifier, buttons: @Composable () -> Unit) {
+    Layout(buttons, modifier) { measurables, constraints ->
+        val space = 8.dp.roundToPx()
+        val wants = measurables.map { minOf(it.maxIntrinsicWidth(Constraints.Infinity), constraints.maxWidth) }
+        val inRow = wants.sum() + space * (wants.size - 1)
+        val sideBySide = inRow <= constraints.maxWidth
+        val parts = measurables.mapIndexed { i, button -> button.measure(Constraints(maxWidth = wants[i])) }
+        val height = if (sideBySide) parts.maxOf { it.height } else parts.sumOf { it.height }
+        layout(if (sideBySide) inRow else wants.max(), height) {
+            var x = 0
+            var y = 0
+            parts.forEachIndexed { i, part ->
+                part.placeRelative(x, y)
+                if (sideBySide) x += wants[i] + space else y += part.height
+            }
+        }
+    }
+}
+
+/** Meldet als kleinste Höhe eine Zeile statt des ganzen Texts: Der Rest rollt. */
+// Context7: Compose UI — LayoutModifierNode darf die Intrinsics unabhängig vom Messen angeben.
+private data class OneLineElement(val lineHeight: TextUnit) : ModifierNodeElement<OneLineNode>() {
+    override fun create() = OneLineNode(lineHeight)
+    override fun update(node: OneLineNode) {
+        node.lineHeight = lineHeight
+    }
+}
+
+private class OneLineNode(var lineHeight: TextUnit) : Modifier.Node(), LayoutModifierNode {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int =
+        minOf(measurable.minIntrinsicHeight(width), lineHeight.roundToPx())
 }
 
 @Composable
