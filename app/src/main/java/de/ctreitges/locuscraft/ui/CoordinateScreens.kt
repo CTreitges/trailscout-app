@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import de.ctreitges.locuscraft.ui.components.LocalHelp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.coordinates.CoordinateError
 import de.ctreitges.locuscraft.coordinates.CoordinateFormat
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.track.GeoPoint
 import de.ctreitges.locuscraft.ui.components.TsFormScaffold
 import de.ctreitges.locuscraft.ui.components.TsSecondaryButton
@@ -77,7 +79,9 @@ fun CoordinateEntryScreen(
     modifier: Modifier = Modifier,
 ) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    val help = LocalHelp.current
+    // Neu aufgebaut unter der offenen Hilfe: Die Tastatur bliebe sonst über ihr stehen.
+    LaunchedEffect(Unit) { if (help?.isOpen != true) focus.requestFocus() }
     TsFormScaffold(
         title = stringResource(R.string.coordinates_title),
         onCancel = onCancel,
@@ -85,6 +89,7 @@ fun CoordinateEntryScreen(
         modifier = modifier,
         saveLabel = stringResource(R.string.coordinates_show),
         cancelLabel = stringResource(R.string.coordinates_cancel),
+        help = HelpPlace.COORDINATES,
     ) {
         OutlinedTextField(
             value = input,
@@ -134,15 +139,14 @@ internal fun routeToTarget(coords: CoordinatesController, planner: PlannerContro
 }
 
 /**
- * „Route hierher“ an einem Treffer: Route vom Standort nach der Regel von [RouteFromHere]. Ohne Standort bekommt nur ein
- * einzelner Start im Planer sein Ziel; sonst bleibt alles, wie es ist, und der Treffer wird das markierte Ziel mit dem
- * Hinweis, dass ein Start fehlt. [then] folgt danach, mit false bei fehlendem Start, und gar nicht bei „Alte behalten“.
+ * „Route hierher“ an einem Treffer und in der Ziel-Leiste: Route vom Standort nach der Regel von [RouteFromHere]; ein
+ * einzelner Start im Planer bekommt sein Ziel. Ohne beides bleibt alles, wie es ist, und der Treffer wird das markierte
+ * Ziel mit dem Hinweis, dass ein Start fehlt. [then] folgt danach, mit false bei fehlendem Start, und gar nicht bei „Alte behalten“.
  */
 internal fun routeToPlace(
     point: GeoPoint,
     name: String?,
     coords: CoordinatesController,
-    planner: PlannerController,
     route: RouteFromHere,
     here: GeoPoint?,
     then: (routed: Boolean) -> Unit,
@@ -152,8 +156,8 @@ internal fun routeToPlace(
         then(true)
     }
     when {
-        here != null -> route.start(point, here, routed)
-        planner.active && planner.plan.points.size == 1 && planner.useAsDestination(point, here = null) -> routed()
+        route.completeLoneStart(point, here, routed) -> Unit
+        here != null -> route.start(point, here, then = routed)
         else -> {
             coords.showFound(point, name)
             coords.noStart()
@@ -165,30 +169,46 @@ internal fun routeToPlace(
 /**
  * „Route planen“ aus dem Menü: Ein markiertes Ziel kommt mit in den Plan, statt verloren zu gehen (Befund K8). Fehlt
  * der Standort, geht der Planer trotzdem auf und das Ziel wartet, bis ein Start gesetzt ist ([settleHeldTarget]).
+ * [hint] sagt, wenn der Plan an einem alten Standort beginnt.
  */
-internal fun planFromMenu(coords: CoordinatesController, planner: PlannerController, here: GeoPoint?) {
-    if (routeToTarget(coords, planner, here)) return
+internal fun planFromMenu(coords: CoordinatesController, planner: PlannerController, here: GeoPoint?, hint: StartHint) {
+    if (routeToTarget(coords, planner, here)) {
+        hint.showForKept(planner.plan.points.first(), here)
+        return
+    }
     coords.holdTarget()
     planner.open()
 }
 
 /**
  * Weggelegtes Ziel: Sobald der Planer einen Start hat, wird es sein Ziel. Nimmt „Rückgängig“ den Start zurück, wartet es
- * wieder; endet der Planer ohne Start, ist es wieder markiert.
+ * wieder; endet der Planer ohne Start, ist es wieder markiert. Wer Ziel und Start löscht, bekommt es nicht zurück.
  */
 internal fun settleHeldTarget(coords: CoordinatesController, planner: PlannerController) {
     val held = coords.held ?: return
+    val takenAt = coords.heldTakenAt
     when {
+        // Weggelegt für eine Navigation: Der Plan kommt samt „Rückgängig“ wieder.
+        planner.suspended -> Unit
         !planner.active -> coords.returnHeld()
-        planner.plan.points.isEmpty() -> coords.heldTaken = false
+        planner.plan.points.isEmpty() -> if (takenAt != null && planner.undoSteps <= takenAt) coords.heldTakenAt = null
         // Plan im Ganzen geladen: „Rückgängig“ führt nicht mehr zum leeren Plan.
         !planner.canUndo -> coords.dropHeld()
-        !coords.heldTaken -> {
+        takenAt == null -> {
             // Zwei Punkte: Der Plan hat schon ein anderes Ziel.
             if (planner.plan.points.size == 1) planner.completeStart(held)
-            coords.heldTaken = true
+            coords.heldTakenAt = planner.undoSteps - 1
         }
     }
+}
+
+/** Der Hinweis auf einen alten oder ungenauen Start geht und kommt mit der Route, die dort beginnt ([StartHint.settle]). */
+@Composable
+internal fun SettleStartHint(hint: StartHint, planner: PlannerController, round: RoundTripController) {
+    val waiting = planner.routeStart
+    val start = round.searchStart ?: waiting
+    val canUndo = planner.canUndo
+    LaunchedEffect(hint.current, start, waiting, canUndo) { hint.settle(start, waiting, canUndo) }
 }
 
 /** Ziel-Leiste mit Planer; null ohne markiertes Ziel. [onUsed] nach der Übernahme in den Planer. */
@@ -196,12 +216,13 @@ internal fun settleHeldTarget(coords: CoordinatesController, planner: PlannerCon
 fun targetWork(
     coords: CoordinatesController,
     planner: PlannerController,
+    route: RouteFromHere,
     navigating: Boolean,
     here: () -> GeoPoint?,
     onUsed: () -> Unit,
     onSavePoint: (GeoPoint, String?) -> Unit,
     onDirection: (GeoPoint, String?) -> Unit,
-    /** Wechsel zum Planer: beendet vorher Messen oder Rundtour, falls nötig mit Rückfrage ([WorkSwitch]). */
+    /** Wechsel zum Planer für „Als Start“: beendet vorher Messen oder Rundtour, falls nötig mit Rückfrage ([WorkSwitch]). */
     toPlanner: (then: () -> Unit) -> Unit = { it() },
 ): BarWork? {
     val point = coords.target ?: return null
@@ -219,7 +240,7 @@ fun targetWork(
                     planner.useAsStart(point)
                 }
             },
-            onDestination = { toPlanner { if (routeToTarget(coords, planner, here())) onUsed() } },
+            onDestination = { routeToPlace(point, label, coords, route, here()) { routed -> if (routed) onUsed() } },
             onClose = coords::clearTarget,
             // Das Ziel bleibt, bis der Punkt gespeichert ist ([newPointSaved]).
             onSavePoint = { onSavePoint(point, label) },

@@ -20,7 +20,7 @@ class MeasureStateTest {
     @Test
     fun withoutPointsNothingIsMeasured() {
         val state = MeasureState()
-        assertEquals("0 m", text(state))
+        assertEquals("0\u00A0m", text(state))
         assertEquals(emptyList<OffRoad>(), state.lines)
         assertFalse(state.canUndo)
         assertEquals(state, state.undo())
@@ -29,7 +29,7 @@ class MeasureStateTest {
     @Test
     fun onePointIsNoDistanceYet() {
         val state = MeasureState().tap(a)
-        assertEquals("0 m", text(state))
+        assertEquals("0\u00A0m", text(state))
         assertEquals(emptyList<OffRoad>(), state.lines)
         assertTrue(state.canUndo)
         assertEquals(MeasureState(), state.undo())
@@ -39,10 +39,10 @@ class MeasureStateTest {
     fun distanceIsTheSumOfAllLegs() {
         val two = MeasureState().tap(a).tap(b)
         assertEquals(1112, two.lengthM)
-        assertEquals("1,1 km", text(two))
+        assertEquals("1,1\u00A0km", text(two))
         val three = two.tap(c)
         assertEquals(3336, three.lengthM)
-        assertEquals("3,3 km", text(three))
+        assertEquals("3,3\u00A0km", text(three))
         assertEquals(listOf(OffRoad(a, b), OffRoad(b, c)), three.lines)
         // Hin und zurück zählt doppelt, nicht 0.
         assertEquals(2224, two.tap(a).lengthM)
@@ -52,6 +52,6 @@ class MeasureStateTest {
     fun undoTakesBackTheLastPoint() {
         val state = MeasureState().tap(a).tap(b).tap(c).undo()
         assertEquals(listOf(a, b), state.points)
-        assertEquals("1,1 km", text(state))
+        assertEquals("1,1\u00A0km", text(state))
     }
 }

@@ -7,12 +7,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -31,9 +33,9 @@ import de.ctreitges.locuscraft.location.LocationAccess
 import de.ctreitges.locuscraft.location.LocationBanner
 import de.ctreitges.locuscraft.location.LocationController
 import de.ctreitges.locuscraft.location.LocationState
-import de.ctreitges.locuscraft.location.PointHere
 import de.ctreitges.locuscraft.map.MapKind
-import de.ctreitges.locuscraft.map.MapRotation
+import de.ctreitges.locuscraft.map.MapSource
+import de.ctreitges.locuscraft.map.PmtilesSources
 import de.ctreitges.locuscraft.navigation.GuidanceTarget
 import de.ctreitges.locuscraft.recording.LiveFormat
 import de.ctreitges.locuscraft.recording.ProblemAction
@@ -60,10 +62,14 @@ import de.ctreitges.locuscraft.ui.NoticeConditions
 import de.ctreitges.locuscraft.ui.NoticeEffects
 import de.ctreitges.locuscraft.ui.PlannerDialogs
 import de.ctreitges.locuscraft.ui.ProfileDialog
+import de.ctreitges.locuscraft.ui.pointHere
 import de.ctreitges.locuscraft.ui.RecordingUi
 import de.ctreitges.locuscraft.ui.RouteFromHereDialog
+import de.ctreitges.locuscraft.ui.components.LocalHelp
+import de.ctreitges.locuscraft.ui.messagePlace
+import de.ctreitges.locuscraft.ui.rememberMessagePlace
 import de.ctreitges.locuscraft.ui.Screen
-import de.ctreitges.locuscraft.ui.UndoDeadline
+import de.ctreitges.locuscraft.ui.MessageTouch
 import de.ctreitges.locuscraft.ui.WorkSwitchDialog
 import de.ctreitges.locuscraft.ui.actions
 import de.ctreitges.locuscraft.ui.backTarget
@@ -73,6 +79,8 @@ import de.ctreitges.locuscraft.ui.library.LibraryDialogs
 import de.ctreitges.locuscraft.ui.library.PreparingDialog
 import de.ctreitges.locuscraft.ui.mapPointWork
 import de.ctreitges.locuscraft.ui.recordingUi
+import de.ctreitges.locuscraft.ui.SettleStartHint
+import de.ctreitges.locuscraft.ui.ShowWholeRoute
 import de.ctreitges.locuscraft.ui.settleHeldTarget
 import de.ctreitges.locuscraft.ui.targetWork
 import kotlin.math.roundToInt
@@ -87,15 +95,19 @@ import kotlinx.coroutines.withContext
  * Bildschirme darüber stehen in [MainOverlays], die Meldungen in [MapMessages].
  */
 @Composable
-internal fun MainActivity.MainScreen(padding: PaddingValues) {
+internal fun MainActivity.MainScreen(padding: PaddingValues) =
+    CompositionLocalProvider(LocalHelp provides help) { MainContent(padding) }
+
+@Composable
+private fun MainActivity.MainContent(padding: PaddingValues) {
     val activity = this
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        location.refreshAccess()
+        activity.refreshAccess()
         // Abgelehnt oder Dialog geschlossen: Hinweis mit Weg zu den Einstellungen. „Folgen“ fragt trotzdem wieder das
         // System — zeigt Android keinen Dialog mehr, bleibt es beim Hinweis.
         if (location.access == LocationAccess.NONE) {
             location.onDenied()
-        } else {
+        } else if (!mapPoint.active) {
             location.follow()
             // Ohne Karte folgt nichts, dann wäre die Meldung falsch.
             if (camera.shown != null) messages.sayFollow(followTap(allowed = true, FollowState.OFF, location.fix))
@@ -125,7 +137,7 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
     val recordingStatus by RecordingHub.status.collectAsState()
     // „Erlauben“ im Aufzeichnungsfeld: danach läuft eine unterbrochene Aufzeichnung von selbst weiter.
     val askResume = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        location.refreshAccess()
+        activity.refreshAccess()
         when {
             location.access == LocationAccess.PRECISE ->
                 if (finished.shown != null) finished.continueRecording() else resumeRecordingService()
@@ -144,7 +156,6 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
     // Wird gerade gemessen oder eine Rundtour gewählt, erst danach: nie zwei zugleich.
     val otherWork = measure.active || round.active
     LaunchedEffect(navigation == null, otherWork) { if (navigation == null && !otherWork) planner.resumeAfterNavigation() }
-    val pointEdit = library.pointEdit
     val trackEdit = library.trackEdit
     // Fehlten Routing-Daten für den Plan, nach dem Laden neu rechnen.
     LaunchedEffect(routing.loaded, routing.progress) {
@@ -162,7 +173,7 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
             search = search.open,
             mapPoint = mapPoint.active,
             target = coords.target != null,
-            pointForm = pointEdit != null,
+            pointForm = library.pointForm != null,
             trackForm = trackEdit != null,
             trackImage = library.trackImage != null,
             screen = library.screen != Screen.MAP,
@@ -181,7 +192,7 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
             BackTarget.SHARING -> coords.closeShare()
             BackTarget.NEARBY -> nearby.back()
             BackTarget.SEARCH -> search.close()
-            BackTarget.MAP_POINT -> mapPoint.close()
+            BackTarget.MAP_POINT -> mapPoint.cancel()
             BackTarget.TARGET -> coords.clearTarget()
             BackTarget.TRACK_IMAGE -> library.closeImage()
             BackTarget.TRACK_FORM -> library.trackEdit = null
@@ -195,15 +206,17 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
     }
     LaunchedEffect(coords.marked) { mapEngine.layers.showTarget(coords.marked) }
     LaunchedEffect(coords.held, planner.active, planner.plan.points) { settleHeldTarget(coords, planner) }
+    SettleStartHint(startHint, planner, round)
+    LaunchedEffect(works.active) { if (!works.active) coords.comeBack() }
     val pickFirstMap = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { maps.import(it) } }
-    val overlay = pointEdit != null || trackEdit != null || library.screen != Screen.MAP || planner.showsSaveScreen ||
-        coords.entering || coords.sharing || search.open || nearby.isOpen || compass.isOpen || ride.isOpen || help.isOpen ||
-        weather.isOpen || emergency.isOpen || parking.isOpen
+    val overlay = covers.covered
     // Die Karte bleibt immer eingehängt (sonst lädt sie nach jeder Rückkehr sichtbar neu). Punkt-,
     // Speichern-, Bibliotheks- und Einstellungen-Bildschirm liegen deckend darüber; Vorleser sehen nur die obere Ebene.
     val notStarted = if (track == null) RecordingRules.problem(null, recordingStatus.problem, precise = true, locationOn = true) else null
     val follow = followState(location.following, location.waitingForStartFix, location.fix, allowed = location.access != LocationAccess.NONE)
-    LaunchedEffect(follow, location.fix, location.access) { messages.onLocationChanged(follow, location.fix, location.access) }
+    LaunchedEffect(follow, location.fix, location.access, location.locationOn) {
+        messages.onLocationChanged(follow, location.fix, location.access, location.locationOn)
+    }
     var menu by rememberSaveable { mutableStateOf<OpenMenu?>(null) }
     val recording = recordingUi(
         track, points, now, recordingStatus,
@@ -236,22 +249,31 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
         allowLocation = requestLocation,
         openAppSettings = location::openAppSettings,
         openLocationSettings = location::openLocationSettings,
+        savePointAnyway = { saidM -> pointHere(location, messages, requestLocation, saidM, library.quickPoints::add) },
         dismissBanner = { location.bannerDismissed = true },
         clearNotStarted = RecordingHub::clear,
         problem = onRecordingProblem,
     )
-    UndoDeadline(notice, visible = !overlay && !library.showsNotice) {
+    val noticePlace = rememberMessagePlace()
+    MessageTouch(notice, noticePlace, uncovered = !overlay && !library.showsNotice) {
         messages.leave(it)
         library.forgetUndo(it)
+    }
+    val pmtiles = (camera.shown as? MapSource.Pmtiles)?.file
+    val fileSources by produceState<String?>(null, pmtiles) {
+        value = null
+        value = pmtiles?.let { withContext(Dispatchers.IO) { PmtilesSources.read(it) } }
     }
     MapScreen(
         mapView = mapEngine.view,
         state = MapScreenState(
             hasMap = camera.shown != null,
             openAndroMaps = camera.shown?.kind == MapKind.MAPSFORGE,
+            fileSources = fileSources,
             message = notice?.message,
             follow = follow,
             recording = recording,
+            needle = location.needle,
         ),
         actions = MapScreenActions(
             onFollow = {
@@ -263,9 +285,11 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
                 }
                 messages.sayFollow(tap)
             },
-            onNeedle = { location.chooseRotation(MapRotation.onNeedle()) },
+            onNeedle = { menu = OpenMenu.ROTATION },
             onMessageClose = { notice?.let { messages.close(it, conditions, effects) } },
             onMessageAction = { notice?.let { messages.act(it, conditions, effects) } },
+            onMessageTimeout = { notice?.let(messages::expire) },
+            messagePlace = Modifier.messagePlace(noticePlace),
             onRecord = {
                 messages.recordNeedsPrecise = false
                 RecordingHub.clear()
@@ -285,22 +309,15 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
             onRecordingProblem = onRecordingProblem,
             onMenu = { menu = OpenMenu.TOOLBOX },
             onZoom = mapEngine::zoomBy,
-            onQuickPoint = {
-                val noFix = { messages.say(getString(R.string.quick_point_no_fix)) }
-                when (LocationState.pointHere(location.access, location.fix)) {
-                    PointHere.ASK_PERMISSION -> requestLocation()
-                    PointHere.NEEDS_PRECISE -> messages.say(getString(R.string.quick_point_needs_precise), action = NoticeAction.APP_SETTINGS)
-                    PointHere.NO_FIX -> noFix()
-                    PointHere.SAVE -> location.lastPosition()?.let { library.quickPoints.add(it.lat, it.lon) } ?: noFix()
-                }
-            },
+            onQuickPoint = { pointHere(location, messages, requestLocation, save = library.quickPoints::add) },
         ),
         modifier = if (overlay) Modifier.clearAndSetSemantics {} else Modifier,
         insets = padding,
         // „Punkt auf der Karte“ liegt vor allem, das Ziel vor dem Planer; nach „Schließen“ ist er unverändert wieder da.
-        work = if (mapPoint.active) mapPointWork(mapPoint, planning = works.active) { mapEngine.position()?.center } else targetWork(
+        work = if (mapPoint.active) mapPointWork(mapPoint, planning = works.active, moving = library.mover.move != null) else targetWork(
             coords,
             planner,
+            routeFromHere,
             navigating = navigation?.view?.finished == false,
             here = location::lastPosition,
             onUsed = { messages.say(null) },
@@ -344,11 +361,19 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
         metersPerPixel = { metersPerPixel },
         onTop = !overlay,
         onOpenPanel = { closePanel = it },
+        onLineArea = { camera.lineArea = it },
+    )
+    ShowWholeRoute(
+        planner, mapPoint,
+        mapReady = camera.ready && library.trackEdit == null, // kein Sprung hinter dem Formular
+        navigating = navigation?.view?.finished == false,
+        pointForm = { library.pointEdit != null },
+        show = camera::showAll,
     )
     ParkingOverlay(padding, requestLocation) // unter dem Kompass, den sie öffnet
     MainOverlays(padding, navigation, requestLocation)
     RideOverlay(padding, recording, points, navigation, requestLocation, onRecordingProblem)
-    SafeOverlays(padding, requestLocation)
+    HelpOverlay(padding, navigating = navigation != null)
     MainMenus(menu, onOpen = { menu = it }, navigating = navigation != null, recording = track, requestLocation)
     PlannerDialogs(planner)
     LibraryDialogs(library, onStorage = ::openStorageSettings)
@@ -356,18 +381,19 @@ internal fun MainActivity.MainScreen(padding: PaddingValues) {
     WorkSwitchDialog(works)
     RouteFromHereDialog(routeFromHere)
     NavigationReplaceDialog(guidance.replace)
-    if (showProfileDialog) {
+    // Ein Dialog läge vor der Hilfe, die sein „?“ öffnet; nach Zurück ist er wieder da.
+    if (showProfileDialog && !help.isOpen) {
         ProfileDialog(
             onPick = { profile ->
                 showProfileDialog = false
                 RecordingService.send(activity, RecordingService.ACTION_START, profile)
-                location.follow()
+                mapPoint.holdStill(location::follow)
                 showNotificationHint()
             },
             onDismiss = { showProfileDialog = false },
         )
     }
-    FirstRunDialog(firstRun.steps)
+    if (!help.isOpen) FirstRunDialog(firstRun.steps)
     CrashDialogs()
 }
 
@@ -403,7 +429,7 @@ private fun MainActivity.CrashDialogs() {
 }
 
 private fun MainActivity.plannerActions() =
-    planner.actions({ location.lastPosition() }) { guidance.start(GuidanceTarget.FollowRoute(it)) }.copy(
+    planner.actions({ location.lastPosition() }, startHint) { guidance.start(GuidanceTarget.FollowRoute(it)) }.copy(
         onSearch = search::openSearch,
         onCoordinates = coords::openEntry,
         onAnotherRound = round::another,

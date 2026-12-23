@@ -120,9 +120,18 @@ class BRouterEngine(
             return if (result == RouteResult.Cancelled && alarm?.fired == true) RouteResult.Timeout else result
         }
         val track = engine.foundTrack
-        if (track.nodes.size < 2) return RouteResult.NoRoute("leere Route")
+        if (track.nodes.size < 2) {
+            return tileWithoutHead()?.let { RouteResult.BrokenTiles("$it too short") } ?: RouteResult.NoRoute("leere Route")
+        }
         return RouteResult.Success(toRoute(track, waypoints, profile))
     }
+
+    /**
+     * Leere oder winzige Kachel, der schon der Kopf fehlt. Die Engine bricht daran ohne Meldung ab (`EOFException` ohne
+     * Text aus `PhysicalFile`), übrig bleibt nur eine leere Route.
+     */
+    private fun tileWithoutHead(): String? =
+        segmentDir.listFiles { f -> f.name.endsWith(".rd5") && f.length() < TILE_HEAD_BYTES }?.firstOrNull()?.name
 
     /** Hält [engine] nach [limitMs] an, wenn sie bis dahin nicht fertig ist. */
     private class Alarm(engine: RoutingEngine, limitMs: Long) {
@@ -195,8 +204,15 @@ class BRouterEngine(
         /** BRouter speichert Koordinaten als Mikrograd mit Versatz 180°/90° (OsmNode.ilon/ilat). */
         private const val MICRO = 1_000_000.0
         private const val TURN_INSTRUCTIONS_OSMAND = 3
-        private val BROKEN_TILE_MESSAGES =
-            listOf("lookup version mismatch", "too short", "checksum error", "error reading datafile")
+
+        /** So viele Bytes liest `PhysicalFile` als Kopf einer Kachel. */
+        private const val TILE_HEAD_BYTES = 200L
+
+        /** „checkum error“ ist ein Tippfehler in BRouter (`OsmFile`, beschädigter Inhalt); eine neue Fassung kann ihn beheben. */
+        private val BROKEN_TILE_MESSAGES = listOf(
+            "lookup version mismatch", "too short", "checksum error", "checkum error", "old, unsupported data-format",
+            "error reading datafile",
+        )
 
         /**
          * Wegpunkte für die Engine: Namen „from“, „via<n>“, „to“ und Mikrograd mit Versatz, gerundet — wie
@@ -224,7 +240,8 @@ class BRouterEngine(
         /**
          * Fehlermeldung der Engine → Ergebnis. Meldungstexte aus BRouter 1.7.10 (RoutingEngine, NodesCache;
          * kaputte Kachel: `btools.mapaccess.PhysicalFile` „lookup version mismatch“, „file of size … too short“,
-         * „top index checksum error“ und NodesCache „error reading datafile …“).
+         * „top index checksum error“, `OsmFile` „checkum error“ und „old, unsupported data-format“, NodesCache
+         * „error reading datafile …“).
          */
         internal fun classify(message: String): RouteResult {
             TileName.fromMissingMessage(message)?.let { return RouteResult.MissingTiles(listOf(it)) }

@@ -23,6 +23,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.io.GeoDocument
 import de.ctreitges.locuscraft.io.GeoError
 import de.ctreitges.locuscraft.io.GeoFormat
@@ -95,7 +96,7 @@ fun ImportScreen(
 @Composable
 private fun StatusScreen(actions: ImportActions, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxSize()) {
-        TsTopBar(stringResource(R.string.import_title), onBack = actions.onCancel)
+        TsTopBar(stringResource(R.string.import_title), onBack = actions.onCancel, help = HelpPlace.IMPORT)
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = TsDimens.screenPadding, vertical = 12.dp),
@@ -136,6 +137,7 @@ private fun Preview(
         onSave = { actions.onImport(folder) },
         modifier = modifier,
         saveLabel = stringResource(R.string.import_button),
+        help = HelpPlace.IMPORT,
     ) {
         Text("${state.fileName} (${state.format.name})", style = MaterialTheme.typography.bodyLarge)
         Text(
@@ -168,6 +170,7 @@ private fun MapPreview(state: ImportState.MapPreview, actions: ImportActions, mo
     onSave = actions.onImportMap,
     modifier = modifier,
     saveLabel = stringResource(R.string.import_button),
+    help = HelpPlace.MAPS_AND_DATA,
 ) {
     // Der Name kommt vom fremden Dateianbieter: ohne Steuer- und Richtungszeichen und gekürzt zeigen.
     val name = PhotonParser.clean(state.fileName) ?: stringResource(R.string.import_map_no_name)

@@ -4,7 +4,7 @@ import de.ctreitges.locuscraft.navigation.GuidanceSession
 import de.ctreitges.locuscraft.track.GeoPoint
 
 /**
- * Wie die Karte gedreht ist (F12). Der Knopf wechselt reihum [NORTH_UP] → [COURSE_UP] → [COMPASS]; [FREE] entsteht nur
+ * Wie die Karte gedreht ist (F12). Gewählt wird im Blatt „Kartendrehung“ (Nadel oder Menü); [FREE] entsteht nur
  * durch die Zwei-Finger-Drehung und hält die Karte, wie der Nutzer sie gedreht hat.
  */
 enum class RotationMode {
@@ -17,7 +17,7 @@ enum class RotationMode {
     /** Blickrichtung oben: die Karte dreht mit dem Kompass-Sensor. */
     COMPASS,
 
-    /** Von Hand gedreht: bleibt so, bis Knopf oder Nadel einen Modus wählen. */
+    /** Von Hand gedreht: bleibt so, bis der Nutzer im Blatt einen Modus wählt. */
     FREE,
 }
 
@@ -37,22 +37,29 @@ enum class FollowCamera {
 enum class HeadingSource { SENSOR, COURSE }
 
 /**
+ * Was die Kompassnadel zeigt: [chosen] ist im Blatt markiert, [shown] ist gezeichnet. Beide unterscheiden sich nur, wenn
+ * „Gehrichtung oben“ ohne GPS-Kurs mit dem Kompass dreht. [resting]: Der Modus ist gewählt, aber die Karte folgt gerade
+ * nicht und dreht darum auch nicht von selbst.
+ */
+data class NeedleState(val chosen: RotationMode, val shown: RotationMode = chosen, val resting: Boolean = false) {
+    /** „Gehrichtung oben“ gewählt, aber mangels GPS-Kurs dreht der Kompass die Karte. */
+    val compassInstead: Boolean get() = shown != chosen
+}
+
+/**
  * Regeln für die Kartendrehung, ohne Android. Entscheidung (Entscheidungs-Log 02.12.): Die Karte dreht nur von selbst,
  * solange sie dem Standort folgt — verschiebt der Nutzer die Karte, bleibt die Drehung stehen, bis er wieder „Folgen“
  * tippt. Sonst drehte sich die Karte unter dem Finger weg, und MapLibre beendet bei jeder Kamerafahrt der App
  * (Track zeigen, Karte wechseln) ohnehin die Kamera-Verfolgung.
  */
 object MapRotation {
-    /** Dreh-Knopf: reihum; aus „frei gedreht“ zurück zu „Norden oben“. */
+    /** Reihum; aus „frei gedreht“ zurück zu „Norden oben“. */
     fun next(mode: RotationMode): RotationMode = when (mode) {
         RotationMode.NORTH_UP -> RotationMode.COURSE_UP
         RotationMode.COURSE_UP -> RotationMode.COMPASS
         RotationMode.COMPASS -> RotationMode.NORTH_UP
         RotationMode.FREE -> RotationMode.NORTH_UP
     }
-
-    /** Antippen der Nadel richtet immer nach Norden aus. */
-    fun onNeedle(): RotationMode = RotationMode.NORTH_UP
 
     /** Zwei-Finger-Drehung: Nutzer hat Vorrang, die Karte bleibt danach so gedreht. */
     fun onRotateGesture(): RotationMode = RotationMode.FREE
@@ -73,6 +80,14 @@ object MapRotation {
      */
     fun headingSource(mode: RotationMode, courseFeed: Boolean): HeadingSource =
         if (mode == RotationMode.COURSE_UP && courseFeed) HeadingSource.COURSE else HeadingSource.SENSOR
+
+    /** Was die Nadel zeigt; [courseFeed] wie bei [headingSource]. */
+    fun needle(mode: RotationMode, following: Boolean, courseFeed: Boolean): NeedleState = when {
+        !isAuto(mode) -> NeedleState(mode)
+        !following -> NeedleState(mode, resting = true)
+        headingSource(mode, courseFeed) == HeadingSource.SENSOR -> NeedleState(mode, shown = RotationMode.COMPASS)
+        else -> NeedleState(mode)
+    }
 
     /**
      * Modus beim Start: nach Neuaufbau der Activity der gesicherte Zustand ([instance], auch „frei gedreht“ — die Karte

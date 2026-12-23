@@ -1,7 +1,9 @@
 package de.ctreitges.locuscraft.backup
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -46,9 +48,23 @@ class BackupRunner internal constructor(
     var message by mutableStateOf<String?>(null)
         private set
 
+    /** Die eben angelegte Sicherung für „Sicherung verschicken“; null = kein Knopf. Übersteht das Drehen wie [message]. */
+    var saved by mutableStateOf<SavedBackup?>(null)
+        private set
+    private var checking = false
+
+    /**
+     * Beim Aufbau des Bildschirms. null = neu geöffnet, nicht gedreht: Die Erlaubnis für den Ordner endete mit dem vorigen
+     * Bildschirm, auch wenn der Prozess weiterlebt (Aufzeichnung). Die Datei ist noch da, verschicken ginge aber nicht mehr.
+     */
+    fun restoreState(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null) saved = null
+    }
+
     /** [tree] = gewählter Ordner aus der Dateiauswahl; null = abgebrochen. Eine zweite Sicherung startet nicht. */
     fun start(tree: Uri?) {
         if (running) return
+        saved = null
         if (tree == null) {
             message = context.getString(R.string.backup_cancelled)
             return
@@ -66,6 +82,44 @@ class BackupRunner internal constructor(
         }
     }
 
+    /**
+     * „Sicherung verschicken“: Ist die Datei noch da und ganz, öffnet [open] das Teilen-Blatt. Sonst sagt eine Meldung, dass
+     * sie fehlt, und der Knopf geht weg. Ein zweiter Tipp während der Prüfung öffnet kein zweites Blatt.
+     */
+    suspend fun send(open: (Intent) -> Unit) {
+        val backup = saved ?: return
+        if (checking) return
+        checking = true
+        val there = try {
+            withContext(io) { isThere(backup) }
+        } finally {
+            checking = false
+        }
+        if (saved != backup) return // inzwischen läuft eine neue Sicherung
+        if (!there) {
+            saved = null
+            message = context.getString(R.string.backupsend_gone)
+            return
+        }
+        try {
+            open(BackupSend.intent(context, backup))
+        } catch (e: RuntimeException) { // keine App zum Teilen, Freigabe abgelehnt
+            Log.w(TAG, "Sicherung nicht verschickt", e)
+            message = context.getString(R.string.share_failed)
+        }
+    }
+
+    private fun isThere(backup: SavedBackup): Boolean = try {
+        val folder = folderFor(backup.tree)
+        val id = backup.file.toString()
+        val size = folder.describe(id).second
+        // 0 oder unbekannt: Cloud-Ordner kennen die Größe oft nicht (SafeSave), dann zählt, ob sich etwas lesen lässt.
+        if (size == null || size == 0L) folder.hasContent(id) else size == backup.bytes
+    } catch (e: Exception) { // verschoben, gelöscht, Zugriff auf den Ordner erloschen
+        Log.w(TAG, "Sicherung nicht mehr da", e)
+        false
+    }
+
     /** Liefert die Meldung: gespeichert, Ordner-Problem (mit/ohne liegengebliebene Teil-Datei) oder Bau gescheitert. */
     private suspend fun backUp(tree: Uri): String {
         val started = SystemClock.elapsedRealtime()
@@ -77,7 +131,8 @@ class BackupRunner internal constructor(
             Log.w(TAG, "Sicherung nicht erstellt", e)
             return context.getString(R.string.backup_failed_build)
         }
-        val name = try {
+        val bytes = built.file.length()
+        val file = try {
             withContext(io) { SafeSave.save(folderFor(tree), built.file, built.file.name) }
         } catch (e: CancellationException) {
             throw e
@@ -88,10 +143,11 @@ class BackupRunner internal constructor(
         } finally {
             built.file.delete()
         }
+        saved = SavedBackup(tree, Uri.parse(file.id), file.name, bytes)
         val c = built.counts
-        Log.i(TAG, "Sicherung $name: Tracks ${c.tracks}, Trackpunkte ${c.trackPoints}, Punkte ${c.points}, " +
+        Log.i(TAG, "Sicherung ${file.name}: Tracks ${c.tracks}, Trackpunkte ${c.trackPoints}, Punkte ${c.points}, " +
             "Ordner ${c.folders}, ${SystemClock.elapsedRealtime() - started} ms")
-        return context.getString(R.string.backup_saved, name, c.tracks, c.points)
+        return context.getString(R.string.backup_saved, file.name, c.tracks, c.points)
     }
 
     companion object {

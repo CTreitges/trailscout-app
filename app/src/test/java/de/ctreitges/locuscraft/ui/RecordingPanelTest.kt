@@ -83,7 +83,6 @@ class RecordingPanelTest {
     fun interruptedWhilePausedLeavesOnlyTheBigResumeButton() {
         show(RecordingProblem.INTERRUPTED, paused = true)
         rule.onAllNodesWithText("Fortsetzen").assertCountEquals(1)
-        rule.onNodeWithText("Weiter").assertDoesNotExist()
     }
 
     @Test
@@ -97,9 +96,9 @@ class RecordingPanelTest {
     }
 
     @Test
-    fun ownPauseKeepsTheWordWeiter() {
+    fun ownPauseOffersToResume() {
         show(paused = true)
-        rule.onNodeWithText("Weiter").assertIsDisplayed()
+        rule.onNodeWithText("Fortsetzen").assertIsDisplayed()
     }
 
     @Test

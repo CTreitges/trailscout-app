@@ -137,13 +137,13 @@ class CompassScreenUiTest {
         rule.onNodeWithContentDescription("Tempo unbekannt").assertIsDisplayed()
         rule.onNodeWithText("Suche GPS-Signal …").assertIsDisplayed()
         // Zweites Review: auch am Ziel steht, dass die Luftlinie ab der alten Position gilt.
-        rule.onNodeWithText("Ab der letzten bekannten Position – das GPS-Signal fehlt gerade.").assertIsDisplayed()
+        rule.onNodeWithText("Ab deinem letzten bekannten Standort – das GPS-Signal fehlt gerade.").assertIsDisplayed()
     }
 
     @Test
     fun freshFixHasNoStaleNoteAtTarget() {
         show(ui())
-        rule.onNodeWithText("Ab der letzten bekannten Position", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Ab deinem letzten bekannten Standort", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -250,6 +250,14 @@ class CompassScreenUiTest {
         rule.onNodeWithText("Kein aktuelles Tempo.", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Genauen Standort erlauben").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(1, askedPrecise)
+    }
+
+    /** Ohne genaue Erlaubnis kommt nie GPS: Bei alter Position steht nur der Hinweis auf die Erlaubnis (Prüfer TF-SPEED). */
+    @Test
+    fun oldApproximatePositionDoesNotPromiseGps() {
+        show(ui(stale = true, approximate = true))
+        rule.onNodeWithText("Nur der ungefähre Standort ist erlaubt.", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Suche GPS-Signal", substring = true).assertDoesNotExist()
     }
 
     /** Reihenfolge wie auf der großen Anzeige: erst der ausgeschaltete Standort, dann die genaue Erlaubnis. */

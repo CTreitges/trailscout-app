@@ -68,7 +68,7 @@ class PointPhotoSectionTest {
     fun hintExplainsMissingCameraAndBusyLocksButtons() {
         show(photo = null, busy = true, hint = "Keine Kamera-App gefunden. Der Punkt geht auch ohne Foto.")
         rule.onNodeWithText("Keine Kamera-App gefunden", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("Foto wird übernommen …").assertIsDisplayed()
+        rule.onNodeWithText("Foto wird hinzugefügt …").assertIsDisplayed()
         rule.onNodeWithText("Foto aufnehmen").assertIsNotEnabled()
         rule.onNodeWithText("Foto wählen").assertIsNotEnabled()
     }

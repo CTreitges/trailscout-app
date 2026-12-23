@@ -76,7 +76,8 @@ object MapsforgeSnapshot {
             theme.run() // Stil hier lesen, nicht in einem eigenen Thread
             val labels = MapDataStoreLabelStore(store, theme, 1f, display, AndroidGraphicFactory.INSTANCE)
             val renderer = DatabaseRenderer(store, AndroidGraphicFactory.INSTANCE, null, labels, true, false, null)
-            val canvas = Canvas(bitmap)
+            // Wiederverwendete Kachelbilder tragen nach geänderter Anzeigegröße die alte Dichte (MapsforgeEngine.drawPixelByPixel).
+            val canvas = Canvas(bitmap).apply { density = Bitmap.DENSITY_NONE }
             for (t in frame.tiles()) {
                 coroutineContext.ensureActive()
                 val job = RendererJob(Tile(t.x, t.y, frame.zoom.toByte(), frame.tileSize), store, theme, display, 1f, false, false)

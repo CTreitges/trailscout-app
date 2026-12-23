@@ -94,6 +94,7 @@ class RouteFromHereTest {
         assertEquals(old, planner.plan.points)
     }
 
+    /** So geht „Zum Auto“; Treffer und Ziel-Leiste nehmen den einzelnen Start (RouteStartTest). */
     @Test
     fun aSingleStartElsewhereIsNotUsedSilently() {
         planner.open()

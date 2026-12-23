@@ -19,9 +19,15 @@ interface SaveFolder {
     /** Angezeigter Name und Größe in Byte (null = unbekannt). */
     fun describe(id: String): Pair<String, Long?>
 
+    /** Lässt sich die Datei öffnen und steht etwas darin? */
+    fun hasContent(id: String): Boolean
+
     /** Wirft, wenn die Datei nicht entfernt werden konnte. */
     fun delete(id: String)
 }
+
+/** Gespeicherte Datei: Kennung im Ordner und angezeigter Name. */
+data class SavedFile(val id: String, val name: String)
 
 /** Speichern im Ordner gescheitert; [partLeft] = eine unfertige Datei konnte nicht entfernt werden. */
 class SaveFailed(val partLeft: Boolean, cause: Throwable) : IOException(cause.message, cause)
@@ -33,8 +39,7 @@ class SaveFailed(val partLeft: Boolean, cause: Throwable) : IOException(cause.me
  * gerade geschriebene Datei wieder entfernt; gelingt das nicht, meldet [SaveFailed.partLeft] das.
  */
 object SafeSave {
-    /** Liefert den angezeigten Namen der gespeicherten Datei. */
-    fun save(folder: SaveFolder, source: File, fileName: String): String {
+    fun save(folder: SaveFolder, source: File, fileName: String): SavedFile {
         val part = writeChecked(folder, source, BackupLayout.partName(fileName))
         val canRename = runCatching { folder.canRename(part) }.getOrDefault(false)
         val renamed = if (canRename) runCatching { folder.rename(part, fileName) }.getOrNull() else null
@@ -43,7 +48,7 @@ object SafeSave {
             writeChecked(folder, source, fileName)
         }
         // Ab hier liegt die fertige Sicherung im Ordner; ein Fehler beim Nachlesen des Namens löscht sie nicht.
-        return runCatching { folder.describe(saved).first }.getOrDefault(fileName)
+        return SavedFile(saved, runCatching { folder.describe(saved).first }.getOrDefault(fileName))
     }
 
     private fun writeChecked(folder: SaveFolder, source: File, name: String): String {

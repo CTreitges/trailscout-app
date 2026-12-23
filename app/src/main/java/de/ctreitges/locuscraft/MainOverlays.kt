@@ -10,13 +10,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.lifecycle.lifecycleScope
 import de.ctreitges.locuscraft.backup.RestoreRunner
 import de.ctreitges.locuscraft.compass.CompassTarget
 import de.ctreitges.locuscraft.compass.CompassTargets
@@ -24,7 +25,6 @@ import de.ctreitges.locuscraft.compass.TargetKind
 import de.ctreitges.locuscraft.coordinates.CoordinateFormat
 import de.ctreitges.locuscraft.guide.NavState
 import de.ctreitges.locuscraft.guide.profileOf
-import de.ctreitges.locuscraft.io.ExportTarget
 import de.ctreitges.locuscraft.library.Library
 import de.ctreitges.locuscraft.library.LibraryView
 import de.ctreitges.locuscraft.library.TrackEntity
@@ -35,9 +35,8 @@ import de.ctreitges.locuscraft.points.PointRules
 import de.ctreitges.locuscraft.routing.TileName
 import de.ctreitges.locuscraft.routing.files.RoutingTiles
 import de.ctreitges.locuscraft.track.GeoPoint
-import de.ctreitges.locuscraft.ui.BackupUiState
 import de.ctreitges.locuscraft.ui.CoordinateEntryScreen
-import de.ctreitges.locuscraft.ui.HelpScreen
+import de.ctreitges.locuscraft.ui.LibraryMessageTouch
 import de.ctreitges.locuscraft.ui.LibraryScreen
 import de.ctreitges.locuscraft.ui.LiveCompassScreen
 import de.ctreitges.locuscraft.ui.LocationShareScreen
@@ -57,18 +56,25 @@ import de.ctreitges.locuscraft.ui.TrackEditScreen
 import de.ctreitges.locuscraft.ui.TrackImageScreen
 import de.ctreitges.locuscraft.ui.WeatherScreen
 import de.ctreitges.locuscraft.ui.WeatherSpot
-import de.ctreitges.locuscraft.ui.UndoDeadline
+import de.ctreitges.locuscraft.ui.messagePlace
+import de.ctreitges.locuscraft.ui.rememberMessagePlace
+import de.ctreitges.locuscraft.ui.uiState
 import de.ctreitges.locuscraft.ui.settings.AppNotice
 import de.ctreitges.locuscraft.ui.settings.RestoreUiActions
 import de.ctreitges.locuscraft.ui.settings.RestoreUiState
+import de.ctreitges.locuscraft.ui.closeLibraryMessage
+import de.ctreitges.locuscraft.ui.formKey
 import de.ctreitges.locuscraft.ui.newPointSaved
+import de.ctreitges.locuscraft.ui.pointShare
+import de.ctreitges.locuscraft.ui.rememberPointFormDrafts
 import de.ctreitges.locuscraft.weather.ApproxPlace
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
  * Deckende Bildschirme über der Karte (je einer: Punkt, Speichern, Planer-Speichern, Koordinaten, Mein Standort, Wetter,
- * Suche, Bibliothek, Einstellungen), darüber der Kompass und zuoberst die Hilfe.
+ * Suche, Bibliothek, Einstellungen), darüber der Kompass; die Hilfe ([HelpOverlay]) liegt über allem.
  * Aus MainActivity herausgelöst (Todo 01a23197-02b7).
  */
 @Composable
@@ -78,9 +84,6 @@ internal fun MainActivity.MainOverlays(
     requestLocation: () -> Unit,
 ) {
     val activity = this
-    val pickMap = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { maps.import(it) }
-    }
     val pickGeoFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { openImport(it) }
     }
@@ -99,23 +102,28 @@ internal fun MainActivity.MainOverlays(
     val readPoints by remember { lib.observePoints() }.collectAsState(initial = null)
     val folders = readFolders.orEmpty()
     val allPoints = readPoints.orEmpty()
-    val pointEdit = library.pointEdit
+    val pointEdit = library.pointForm
+    val drafts = rememberPointFormDrafts(library.pointEdit)
     val recent = messages.recent()
+    LaunchedEffect(readFolders, readPoints) {
+        messages.onLibraryChanged(readFolders ?: return@LaunchedEffect, readPoints ?: return@LaunchedEffect)
+    }
     // Der Kompass liegt über allem; was darunter eingehängt bleibt (Formulare behalten ihre Eingaben),
     // sehen Vorleser nicht (Review PR #29).
     Box(if (compass.isOpen || help.isOpen) Modifier.clearAndSetSemantics {} else Modifier) {
         if (pointEdit != null) {
-            // Schlüssel: wechselt der Punkt, beginnt das Formular neu (keine Werte des vorigen Punkts).
             ScreenOverlay {
-                key(pointEdit.point.id, pointEdit.isNew, pointEdit.point.createdAtMillis) {
+                drafts.SaveableStateProvider(pointEdit.formKey) {
                     PointEditScreen(
                         initial = PointRules.form(pointEdit.point, library.folderNameFor(pointEdit, folders, allPoints)),
                         isNew = pointEdit.isNew,
                         coordinates = CoordinateFormat.line(GeoPoint(pointEdit.point.lat, pointEdit.point.lon), settings.coordinates),
                         folders = folders.map { it.name },
                         onSave = { form ->
-                            library.savePoint(pointEdit, form)
-                            if (pointEdit.isNew) newPointSaved(GeoPoint(pointEdit.point.lat, pointEdit.point.lon), mapPoint, coords)
+                            // Erst wenn er wirklich gespeichert ist: Sonst wäre bei vollem Speicher das Kreuz weg und das Formular noch da.
+                            library.savePoint(pointEdit, form) {
+                                if (pointEdit.isNew) newPointSaved(GeoPoint(pointEdit.point.lat, pointEdit.point.lon), mapPoint, coords)
+                            }
                         },
                         // Review PR #33: während ein Foto übernommen wird, ginge es beim Speichern verloren.
                         saveEnabled = !library.photo.busy,
@@ -124,11 +132,15 @@ internal fun MainActivity.MainOverlays(
                         onCancel = library::cancelPointEdit,
                         onDelete = if (pointEdit.isNew) null else ({ library.deletePoint(pointEdit) }),
                         modifier = Modifier.padding(padding),
-                        onShare = if (pointEdit.isNew) {
+                        onShare = pointShare(pointEdit, readPoints, library::share),
+                        isHiddenFolder = { Library.isHiddenFolder(it, folders) },
+                        onShowOnMap = if (pointEdit.isNew) {
                             null
                         } else {
-                            { form, f -> library.share(ExportTarget.Point(PointRules.apply(pointEdit.point, form, null)), f) }
+                            { form -> if (form == null) library.showOnMap.goToPoint(pointEdit.point.id) else library.savePoint(pointEdit, form, show = true) }
                         },
+                        // Ohne Karte gibt es nichts zu verschieben.
+                        onMove = if (pointEdit.isNew || camera.shown == null) null else library.mover::start,
                         onCompass = { name ->
                             val p = pointEdit.point
                             compass.open(CompassTarget(GeoPoint(p.lat, p.lon), name.trim().ifEmpty { null }, TargetKind.POINT))
@@ -204,7 +216,12 @@ internal fun MainActivity.MainOverlays(
         } else if (weather.isOpen) {
             ScreenOverlay { WeatherScreen(weather, here = ::weatherSpot, visible = appVisible, modifier = Modifier.padding(padding)) }
         } else if (search.open || nearby.isOpen) {
-            FindOverlay(padding, requestLocation)
+            FindOverlay(
+                padding,
+                saved = messages.recent(aboveTheMap = true),
+                covered = compass.isOpen || help.isOpen || ride.isOpen,
+                requestLocation,
+            )
         } else if (library.screen == Screen.LIBRARY && library.trackImage != null) {
             ScreenOverlay {
                 library.trackImage?.let { state ->
@@ -222,13 +239,12 @@ internal fun MainActivity.MainOverlays(
                 if (readFolders == null || tracks == null || readPoints == null) null
                 else LibraryView.apply(Library.groups(folders, tracks, allPoints), summaries, query)
             }
-            UndoDeadline(
-                recent,
-                visible = !(compass.isOpen || help.isOpen || ride.isOpen || emergency.isOpen || library.showsNotice),
-            ) {
-                messages.leave(it)
-                library.forgetUndo(it)
-            }
+            // Die Meldung sitzt fest oben auf dem Bildschirm: Sie wechselt ihren Platz nur mit ihm.
+            val recentPlace = rememberMessagePlace()
+            LibraryMessageTouch(
+                library, messages, recent, recentPlace,
+                covered = compass.isOpen || help.isOpen || ride.isOpen,
+            )
             ScreenOverlay {
                 LibraryScreen(
                     groups = shown,
@@ -247,8 +263,9 @@ internal fun MainActivity.MainOverlays(
                         },
                         onOpenInPlanner = { openInPlanner(it, navigating = navigation != null) },
                         onUndo = { messages.undo(recent, library::undo) },
+                        onDismissStatus = { closeLibraryMessage(library, messages, recent) },
                     ),
-                    modifier = Modifier.padding(padding),
+                    modifier = Modifier.padding(padding).messagePlace(recentPlace),
                 )
             }
         } else if (library.screen == Screen.SETTINGS) {
@@ -260,7 +277,7 @@ internal fun MainActivity.MainOverlays(
                     state = SettingsState(
                         maps.maps, maps.active, maps.importing, recent?.takeIf { it.undo == null }?.text, routingState(),
                         AppInfo.greeting(BuildConfig.VERSION_NAME),
-                        BackupUiState(backup.running, backup.progress, backup.message),
+                        backup.uiState(),
                         app = settings,
                         voiceTest = voiceTest.status,
                         oamParts = maps.oamParts,
@@ -275,9 +292,10 @@ internal fun MainActivity.MainOverlays(
                     actions = SettingsActions(
                         onBack = { library.screen = Screen.MAP },
                         onSelectMap = maps::select,
-                        onAddMap = { pickMap.launch(arrayOf("*/*")) },
+                        onAddMap = ::addMap,
                         routing = RoutingDataActions(routing::download, routing::cancel, routing::delete),
                         onBackup = { pickBackupFolder.launch(null) },
+                        onSendBackup = { lifecycleScope.launch { backup.send(::startActivity) } },
                         onSettings = ::changeSettings,
                         onTestVoice = { voiceTest.test(getString(R.string.settings_voice_test_text)) }, // auch bei „Ansagen aus“: prüft die Stimme
                         onSelectOam = maps::selectOam,
@@ -326,15 +344,12 @@ internal fun MainActivity.MainOverlays(
             }
         }
     }
-    if (help.isOpen) {
-        ScreenOverlay { HelpScreen(help, navigating = navigation != null, modifier = Modifier.padding(padding)) }
-    }
 }
 
 /** Gespeicherten Track als Plan öffnen; während einer Navigation ist der Planer weggelegt. */
 private fun MainActivity.openInPlanner(track: TrackEntity, navigating: Boolean) {
     if (navigating) {
-        messages.say(getString(R.string.shell_blocked_navigating))
+        messages.say(getString(R.string.shell_blocked_navigating), whileGuided = true)
         return
     }
     library.loadPlannerPoints(track) { points ->

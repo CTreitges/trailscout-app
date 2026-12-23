@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.library.FolderEntity
 import de.ctreitges.locuscraft.planner.PlanFormat
 import de.ctreitges.locuscraft.planner.PlanState
@@ -34,6 +35,7 @@ fun PlannerSaveScreen(planner: PlannerController, folders: List<FolderEntity>, m
         onCancel = { planner.saving = false },
         modifier = modifier,
         discardText = stringResource(R.string.form_unsaved_route),
+        help = HelpPlace.PLANNER,
     )
 }
 

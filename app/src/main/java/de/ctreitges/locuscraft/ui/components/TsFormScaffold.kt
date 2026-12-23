@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.ui.theme.TsDimens
 
 /**
@@ -46,6 +47,7 @@ fun TsFormScaffold(
     saveLabel: String = stringResource(R.string.base_save),
     cancelLabel: String = stringResource(R.string.base_cancel),
     saveEnabled: Boolean = true,
+    help: HelpPlace? = null,
     action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -58,7 +60,7 @@ fun TsFormScaffold(
             fixedButtons = with(density) { size.height.toDp() } >= minHeightForFixedButtons(density.fontScale)
         },
     ) {
-        TsTopBar(title, onBack = onCancel, action = action)
+        TsTopBar(title, onBack = onCancel, help = help, action = action)
         // Der Inhalt bleibt in beiden Fällen an derselben Stelle: Sonst verlöre das Feld beim Öffnen der Tastatur den Fokus.
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             Column(

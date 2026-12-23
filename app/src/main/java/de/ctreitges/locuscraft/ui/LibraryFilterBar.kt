@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -129,13 +131,13 @@ private fun SortDialog(current: TrackSort, onPick: (TrackSort) -> Unit, onDismis
         icon = { Icon(painterResource(R.drawable.ic_sort), contentDescription = null) },
         title = { Text(stringResource(R.string.library_sort_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 TrackSort.entries.forEach { sort ->
                     val modifier = Modifier.fillMaxWidth().heightIn(min = TsDimens.buttonHeight)
                     val label = stringResource(sortLongLabel(sort))
                     if (sort == current) {
                         Button(onClick = { onPick(sort) }, modifier = modifier) {
-                            IconLabel(R.drawable.ic_check, label, LocalTextStyle.current.copy(fontSize = 18.sp))
+                            IconLabel(R.drawable.ic_check, label, LocalTextStyle.current.copy(fontSize = 18.sp), maxLines = Int.MAX_VALUE)
                         }
                     } else {
                         TsOutlinedButton(onClick = { onPick(sort) }, modifier = modifier) { Text(label, fontSize = 18.sp) }
@@ -157,7 +159,7 @@ private fun FilterDialog(query: LibraryQuery, onQuery: (LibraryQuery) -> Unit, o
         icon = { Icon(painterResource(R.drawable.ic_filter_list), contentDescription = null) },
         title = { Text(stringResource(R.string.library_filter_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.library_filter_activity), style = MaterialTheme.typography.titleMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     BigChip(stringResource(R.string.library_filter_all), query.activity == null) { onQuery(query.copy(activity = null)) }

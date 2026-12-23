@@ -51,8 +51,13 @@ object DemTile {
     fun file(dir: File, name: String): File = File(dir, name + SUFFIX)
 
     /** Geladene Gebiete in [dir] nach Namen; nur Dateien mit gültigem Namen und genauer Größe zählen. */
-    fun loaded(dir: File): List<String> =
-        dir.listFiles { f -> f.isFile && f.name.endsWith(SUFFIX) && f.length() == HGT_BYTES }.orEmpty()
+    fun loaded(dir: File): List<String> = names(dir) { it.length() == HGT_BYTES }
+
+    /** Gebiete, deren Datei da ist, aber die falsche Größe hat: kaputt, nicht nur „fehlt“. */
+    fun broken(dir: File): List<String> = names(dir) { it.length() != HGT_BYTES }
+
+    private fun names(dir: File, wanted: (File) -> Boolean): List<String> =
+        dir.listFiles { f -> f.isFile && f.name.endsWith(SUFFIX) && wanted(f) }.orEmpty()
             .map { it.name.removeSuffix(SUFFIX) }.filter(::isValid).sorted()
 
     /** Zwischendateien löschen, die ein beendeter App-Prozess zurückließ (nur aufrufen, wenn kein Download läuft). */

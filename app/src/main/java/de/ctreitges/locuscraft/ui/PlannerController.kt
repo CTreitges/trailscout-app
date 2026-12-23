@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import de.ctreitges.locuscraft.R
+import de.ctreitges.locuscraft.area.BrokenRouteNotes
 import de.ctreitges.locuscraft.io.ExportTarget
 import de.ctreitges.locuscraft.io.GeoFormat
 import de.ctreitges.locuscraft.library.TrackEntity
@@ -24,6 +25,7 @@ import de.ctreitges.locuscraft.routing.OtherRoute
 import de.ctreitges.locuscraft.routing.Route
 import de.ctreitges.locuscraft.routing.RouteResult
 import de.ctreitges.locuscraft.routing.RoutingProfile
+import de.ctreitges.locuscraft.routing.files.DownloadOwner
 import de.ctreitges.locuscraft.routing.files.RoutingData
 import de.ctreitges.locuscraft.routing.files.TileDownload
 import de.ctreitges.locuscraft.track.GeoPoint
@@ -52,8 +54,10 @@ class PlannerController(
     /** Zeigt Linie, Luftlinien und Planerpunkte auf der Karte (`MapLayers.showPlan`); Plan null = nichts. */
     private val showPlan: (route: List<GeoPoint>, offRoad: List<OffRoad>, plan: RoutePlan?) -> Unit,
     private val shareFile: (ExportTarget, GeoFormat) -> Unit,
-    private val calculator: RouteCalculator = BRouterCalculator(context),
+    calculator: RouteCalculator = BRouterCalculator(context),
     private val background: CoroutineDispatcher = Dispatchers.Default,
+    /** Merkt sich kaputte Offline-Routen für das Blatt „Daten für diese Gegend“. */
+    brokenRoutes: BrokenRouteNotes = brokenRouteNotes(context),
     private val onMessage: (String) -> Unit,
 ) {
     var active by mutableStateOf(false)
@@ -62,11 +66,38 @@ class PlannerController(
     /** Plan mit seinen früheren Ständen; jede Änderung läuft über `change`, sonst fehlt sie in „Rückgängig“. */
     private var history by mutableStateOf(PlanHistory())
     val plan: RoutePlan get() = history.plan
+
+    /** Wo die geplante Route beginnt, auch für eine Navigation weggelegt; null = kein Plan. */
+    val routeStart: GeoPoint? get() = plan.points.firstOrNull()
     val canUndo: Boolean get() = history.canUndo
+    val undoSteps: Int get() = history.steps
     var state by mutableStateOf<PlanState>(PlanState.Idle)
         private set
-    var saving by mutableStateOf(false)
-    var sharing by mutableStateOf(false)
+    private val savingState = mutableStateOf(false)
+    private val sharingState = mutableStateOf(false)
+
+    /** Speichern-Formular offen; gespeichert wird die Strecke, die beim Öffnen zu sehen war. */
+    var saving: Boolean
+        get() = savingState.value
+        set(open) {
+            if (open) keepShownRoute()
+            savingState.value = open
+        }
+
+    /** Formatwahl zum Teilen offen; auch hier gilt die gezeigte Strecke. */
+    var sharing: Boolean
+        get() = sharingState.value
+        set(open) {
+            if (open) keepShownRoute()
+            shareWhenReady = null
+            sharingState.value = open
+        }
+
+    /** Format, das gewählt wurde, während die Route nach dem Drehen noch einmal gerechnet wird; geteilt wird, sobald sie steht. */
+    private var shareWhenReady: GeoFormat? = null
+
+    /** Hält „Andere Runde“ an; setzt [RoundTripController]. */
+    internal var cancelOtherSearch: () -> Unit = {}
     var confirmClose by mutableStateOf(false)
         private set
 
@@ -81,6 +112,13 @@ class PlannerController(
     var notice by mutableStateOf<String?>(null)
         private set
 
+    /** „Route hierher“ rechnet noch; ihr Ergebnis soll ganz auf die Karte. */
+    private var showWhenReady = false
+
+    /** Angeforderte Route, die einmal ganz auf die Karte soll (Linie und Planerpunkte); [wholeRouteShown] hakt sie ab. */
+    var wholeRoute by mutableStateOf<List<GeoPoint>?>(null)
+        private set
+
     /** Speichern-Formular zeigen (nur mit fertiger Route). */
     val showsSaveScreen: Boolean get() = saving && state is PlanState.Ready
 
@@ -88,6 +126,7 @@ class PlannerController(
     var storing by mutableStateOf(false)
         private set
 
+    private val calculator: RouteCalculator = NotingCalculator(calculator, brokenRoutes)
     private val engineLock = Mutex()
     private var job: Job? = null
 
@@ -106,12 +145,17 @@ class PlannerController(
     /** Stand für die Planer-Leiste; Fortschritt und Meldung des Ladens kommen aus [routing]. */
     fun view(routing: RoutingData) = PlannerView(plan, state, canUndo, routing.progress, routing.message, notice, storing, searchingRoute)
 
-    /** Aktionen der Planer-Leiste; [location] = letzte bekannte Position für „Mein Standort als Start“. */
-    fun actions(location: () -> GeoPoint?, onNavigate: (Route) -> Unit = {}) = PlannerActions(
+    /** Aktionen der Planer-Leiste; [location] = letzte bekannte Position für „Mein Standort als Start“, [hint] sagt, wenn sie alt ist. */
+    fun actions(location: () -> GeoPoint?, hint: StartHint, onNavigate: (Route) -> Unit = {}) = PlannerActions(
         onProfile = ::setProfile,
         onUseLocation = {
             val here = location()
-            if (here != null) startAt(here) else notice = context.getString(R.string.planner_no_location)
+            if (here != null) {
+                startAt(here)
+                hint.show(here)
+            } else {
+                notice = context.getString(R.string.planner_no_location)
+            }
         },
         onDeleteSelected = ::deleteSelected,
         onDeselect = ::deselect,
@@ -130,11 +174,20 @@ class PlannerController(
 
     /**
      * „Beenden“ bzw. Zurück: mit Punkten erst fragen (ungespeicherte Planung ginge verloren). [then] folgt nur, wenn
-     * wirklich beendet wird.
+     * wirklich beendet wird. Ein Teilen, das noch auf die Route wartet, entfällt: Sonst läge sein Blatt über der Frage.
      */
     fun requestClose(then: (() -> Unit)? = null) {
         afterClose = then
-        if (plan.points.isEmpty()) close() else confirmClose = true
+        if (plan.points.isEmpty()) return close()
+        keepShownRoute()
+        sharing = false
+        confirmClose = true
+    }
+
+    /** Der Nutzer entscheidet über die gezeigte Strecke: Keine Suche darf sie noch austauschen. */
+    private fun keepShownRoute() {
+        cancelSearch()
+        cancelOtherSearch()
     }
 
     /** Rückfrage mit „Weiter planen“ beantwortet. */
@@ -162,10 +215,28 @@ class PlannerController(
         val next = afterClose
         afterClose = null
         loadQueue.clear()
+        forgetWholeRoute()
         history = PlanHistory(RoutePlan(profile = plan.profile))
         state = PlanState.Idle
         render()
         next?.invoke()
+    }
+
+    private fun offerWholeRoute() {
+        val ready = state as? PlanState.Ready ?: return
+        showWhenReady = false
+        wholeRoute = ready.route.points.map { GeoPoint(it.lat, it.lon) } + plan.points
+    }
+
+    /** Die Route ist gezeigt, oder die Navigation geht vor. */
+    fun wholeRouteShown() {
+        wholeRoute = null
+    }
+
+    /** Der Nutzer macht von Hand weiter: Die Karte bleibt, wo er sie hat. */
+    private fun forgetWholeRoute() {
+        showWhenReady = false
+        wholeRoute = null
     }
 
     /** Fertige Rundtour als normalen Plan übernehmen; gerechnet ist sie schon. Ersetzt den bisherigen Plan. */
@@ -180,6 +251,7 @@ class PlannerController(
         history = PlanHistory(plan)
         state = ready
         render()
+        offerWholeRoute()
     }
 
     /** Hinweis in der Planer-Leiste zeigen; null räumt ihn weg. */
@@ -193,6 +265,7 @@ class PlannerController(
         if (searchingRoute || storing) return
         notice = null
         searchingRoute = true
+        val chosen = plan.selected
         val gen = ++generation
         scope.launch {
             val result = calculate { it.otherRoute(shown.route, plan.alternative) { gen != generation } }
@@ -203,6 +276,8 @@ class PlannerController(
                     history = history.change(plan.copy(alternative = result.alternative))
                     Planner.stateOf(RouteResult.Success(result.route), plan)?.let { state = it }
                     render()
+                    // Punkt seitdem gewählt: Der nächste Tipp verschiebt ihn, also bleibt die Karte stehen.
+                    if (plan.selected == null || plan.selected == chosen) offerWholeRoute()
                 }
                 OtherRoute.None -> notice = context.getString(R.string.rtui_no_other_route)
                 is OtherRoute.Failed -> notice = context.getString(
@@ -219,11 +294,23 @@ class PlannerController(
         cancelCompute()
     }
 
-    /** Eine Berechnung im Hintergrund, nacheinander mit allen anderen. */
-    internal suspend fun <T> calculate(run: (RouteCalculator) -> T): T =
-        engineLock.withLock { withContext(background) { run(calculator) } }
+    /** Für wen die Engine gerade rechnet. */
+    private var calculatingFor: Any? = null
 
-    internal fun cancelCalculation() = calculator.cancel()
+    /** Eine Berechnung für [owner] im Hintergrund, nacheinander mit allen anderen. */
+    internal suspend fun <T> calculate(owner: Any = this, run: (RouteCalculator) -> T): T = engineLock.withLock {
+        calculatingFor = owner
+        try {
+            withContext(background) { run(calculator) }
+        } finally {
+            calculatingFor = null
+        }
+    }
+
+    /** Hält nur eine Berechnung für [owner] an. Wartet dessen Suche noch, läuft die des Planers weiter. */
+    internal fun cancelCalculation(owner: Any) {
+        if (calculatingFor === owner) calculator.cancel()
+    }
 
     /**
      * Tippen auf die Karte beim Planen; [index] = getroffener Planerpunkt. Ist in der Leiste etwas aufgeklappt
@@ -238,9 +325,10 @@ class PlannerController(
     /** Tippen auf die Karte (nicht auf einen Planerpunkt). */
     fun tap(point: GeoPoint) = update(plan.tap(point))
 
-    /** Tippen auf einen Planerpunkt: wählen bzw. Wahl aufheben. */
+    /** Tippen auf einen Planerpunkt: wählen bzw. Wahl aufheben. Von da an geht es von Hand weiter. */
     fun select(index: Int) {
         history = history.change(plan.select(index))
+        forgetWholeRoute()
         render()
     }
 
@@ -254,6 +342,7 @@ class PlannerController(
         if (!canUndo) return
         history = history.undo()
         notice = null
+        forgetWholeRoute()
         compute()
         render()
     }
@@ -278,20 +367,21 @@ class PlannerController(
      * Eingegebene Koordinaten als Ziel (Regel: [RoutePlan.destinationAt]); ohne Punkte wird [here] der Start. Liegt der
      * Plan für die laufende Navigation weggelegt da („Neues Ziel“), beginnt der neue Weg [here] und nicht am alten
      * Start; die alten Punkte bringt „Rückgängig“ zurück.
-     * false = kein Start möglich (kein Punkt, Standort unbekannt) — Planer bleibt, wie er war.
+     * false = kein Start möglich (kein Punkt, Standort unbekannt) — Planer bleibt, wie er war. [showWhole] = „Route
+     * hierher“: Das Ergebnis kommt ganz ins Bild.
      */
-    fun useAsDestination(point: GeoPoint, here: GeoPoint?): Boolean {
+    fun useAsDestination(point: GeoPoint, here: GeoPoint?, showWhole: Boolean = false): Boolean {
         val from = if (suspended && here != null) RoutePlan(profile = plan.profile) else plan
         val next = from.destinationAt(point, here) ?: return false
         if (!active) open()
-        update(next)
+        update(next, showWhole)
         return true
     }
 
-    /** Neuer Weg von [here] nach [point], egal was geplant war; das holt „Rückgängig“ zurück. Fragen muss der Aufrufer. */
+    /** Neuer Weg von [here] nach [point], fertig ganz im Bild, egal was geplant war; das holt „Rückgängig“ zurück. Fragen muss der Aufrufer. */
     fun routeFrom(here: GeoPoint, point: GeoPoint) {
         if (!active) open()
-        update(RoutePlan(listOf(here, point), plan.profile))
+        update(RoutePlan(listOf(here, point), plan.profile), showWhole = true)
     }
 
     /** Ziel zum eben gesetzten Start: Beide sind für „Rückgängig“ ein Schritt. */
@@ -302,7 +392,7 @@ class PlannerController(
     }
 
     fun setProfile(profile: RoutingProfile) {
-        if (profile != plan.profile) update(plan.withProfile(profile))
+        if (profile != plan.profile) update(plan.withProfile(profile), showWhole = showWhenReady || wholeRoute != null)
     }
 
     /** Gespeicherte Linie im Planer weiter bearbeiten; einen offenen Plan von vorher bringt „Rückgängig“ zurück. */
@@ -312,10 +402,12 @@ class PlannerController(
     }
 
     /** Ganzen Plan auf einmal setzen: nach dem Drehen und für den Debug-Einstieg (Mengentest). */
-    fun load(points: List<GeoPoint>, profile: RoutingProfile, alternative: Int = 0) {
+    fun load(points: List<GeoPoint>, profile: RoutingProfile, alternative: Int = 0, showWhole: Boolean = false) {
         suspended = false
         active = true
         notice = null
+        wholeRoute = null
+        showWhenReady = showWhole
         history = PlanHistory(RoutePlan(points, profile, alternative = alternative))
         compute()
         render()
@@ -336,7 +428,7 @@ class PlannerController(
 
     private fun loadNext(need: PlanState.NeedTiles) {
         val name = loadQueue.removeFirstOrNull() ?: return compute()
-        routing.download(name) { result ->
+        routing.download(name, DownloadOwner.PLANNER) { result ->
             if (result !is TileDownload.Done || !active || state !is PlanState.NeedTiles) {
                 loadQueue.clear()
                 return@download
@@ -350,6 +442,7 @@ class PlannerController(
         }
     }
 
+    /** „Abbrechen“ neben dem Fortschritt. */
     fun cancelLoad() {
         loadQueue.clear()
         routing.cancel()
@@ -395,7 +488,8 @@ class PlannerController(
     }
 
     /** Planer für eine Navigation weggelegt: Plan und Route bleiben, bis die Navigation endet. */
-    private var suspended = false
+    var suspended = false
+        private set
 
     /**
      * Eine Navigation startet, mit der geplanten Route oder einem Track: Planer zu, Plan bleibt (Review PR #23: vorher
@@ -405,8 +499,10 @@ class PlannerController(
     fun suspendForNavigation() {
         if (!active) return
         if (plan.points.isEmpty()) return close()
-        cancelLoad()
+        loadQueue.clear()
+        routing.cancelOwn(DownloadOwner.PLANNER)
         if (searchingRoute) cancelSearch()
+        forgetWholeRoute()
         active = false
         keepPlan()
         saving = false
@@ -430,7 +526,11 @@ class PlannerController(
     /** Geplante Route ohne Speichern teilen (GPX/KML/KMZ über den vorhandenen Teilen-Weg). */
     fun share(format: GeoFormat) {
         sharing = false
-        val ready = state as? PlanState.Ready ?: return
+        val ready = state as? PlanState.Ready
+        if (ready == null) {
+            if (state is PlanState.Computing) shareWhenReady = format
+            return
+        }
         val name = defaultName()
         val (track, points) = RouteSaving.track(ready, RouteSaving.form(ready, name, ""), name, System.currentTimeMillis())
         shareFile(ExportTarget.Draft(track, points), format)
@@ -438,26 +538,38 @@ class PlannerController(
 
     fun defaultName(): String = context.getString(R.string.planner_default_name, LiveFormat.dateTime(System.currentTimeMillis()))
 
-    private fun update(next: RoutePlan) {
+    /** Nach dem Rechnen: Gewähltes teilen. Gibt es die Route nicht mehr, geht die Formatwahl still zu. */
+    private fun settleSharing() {
+        if (state !is PlanState.Ready) sharing = false
+        shareWhenReady?.let(::share)
+    }
+
+    private fun update(next: RoutePlan, showWhole: Boolean = false) {
         val changed = next.points != plan.points || next.profile != plan.profile
         notice = null
+        wholeRoute = null
+        showWhenReady = showWhole
         // Eine Variante gilt nur für die Punkte, für die sie gesucht wurde.
         history = history.change(if (changed) next.copy(alternative = 0) else next)
         if (changed) compute()
         render()
+        if (!changed && showWhole) offerWholeRoute()
     }
 
     private fun compute() {
         cancelCompute()
+        shareWhenReady = null
         val current = plan
         val gen = ++generation
         if (!current.canRoute) {
             state = PlanState.Idle
+            settleSharing()
             return
         }
         val missing = Planner.missingTiles(current, routing.loaded.keys)
         if (missing.isNotEmpty()) {
             state = PlanState.NeedTiles(missing)
+            settleSharing()
             return
         }
         state = PlanState.Computing
@@ -467,6 +579,8 @@ class PlannerController(
             Planner.stateOf(result, current)?.let {
                 state = it
                 render()
+                if (showWhenReady) offerWholeRoute()
+                settleSharing()
             }
         }
     }
@@ -496,6 +610,11 @@ class PlannerController(
         out.putDoubleArray(KEY_LON, plan.points.map { it.lon }.toDoubleArray())
         out.putString(KEY_PROFILE, plan.profile.name)
         out.putInt(KEY_ALTERNATIVE, plan.alternative)
+        // Wohin es danach gehen sollte ([afterClose]), lässt sich nicht sichern: Dann fragt der Planer beim nächsten Antippen neu.
+        out.putBoolean(KEY_CONFIRM_CLOSE, confirmClose && afterClose == null)
+        // Schon gewählt, aber noch nicht geteilt: Dann fragt die Formatwahl nach dem Drehen noch einmal.
+        out.putBoolean(KEY_SHARING, sharing || shareWhenReady != null)
+        out.putBoolean(KEY_SHOW_WHOLE, showWhenReady || wholeRoute != null)
     }
 
     fun restoreState(saved: Bundle?) {
@@ -510,7 +629,9 @@ class PlannerController(
             history = PlanHistory(RoutePlan(points, profile, alternative = alternative))
             suspended = true
         } else {
-            load(points, profile, alternative)
+            sharingState.value = saved.getBoolean(KEY_SHARING) // vor dem Rechnen: Ohne Route geht die Formatwahl gleich wieder zu
+            load(points, profile, alternative, showWhole = saved.getBoolean(KEY_SHOW_WHOLE))
+            confirmClose = saved.getBoolean(KEY_CONFIRM_CLOSE)
         }
     }
 
@@ -522,5 +643,8 @@ class PlannerController(
         const val KEY_LON = "planner.lon"
         const val KEY_PROFILE = "planner.profile"
         const val KEY_ALTERNATIVE = "planner.alternative"
+        const val KEY_CONFIRM_CLOSE = "planner.confirmClose"
+        const val KEY_SHARING = "planner.sharing"
+        const val KEY_SHOW_WHOLE = "planner.showWhole"
     }
 }

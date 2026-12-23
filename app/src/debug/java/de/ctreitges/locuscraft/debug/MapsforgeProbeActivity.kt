@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import de.ctreitges.locuscraft.map.mapsforge.LoadedSymbols
 import org.mapsforge.core.model.LatLong
 import org.mapsforge.core.model.Rotation
 import org.mapsforge.map.android.graphics.AndroidGraphicFactory
@@ -114,7 +115,7 @@ class MapsforgeProbeActivity : ComponentActivity() {
 
     override fun onDestroy() {
         mapView?.destroyAll()
-        AndroidGraphicFactory.clearResourceMemoryCache()
+        LoadedSymbols.forget() // gibt keines frei, das ein Zeichen-Thread gerade malt
         super.onDestroy()
     }
 

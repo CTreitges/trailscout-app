@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.map
  * echten, nur die einzelnen Abfragen sind nachgebaut. Mit [writeError] schlägt jedes Schreiben fehl (Speicher voll).
  * Kein Ersatz für die Tests mit Room: Rollback, Kaskaden und SQL prüft nur die echte Datenbank.
  */
-class MemoryLibraryDao : LibraryDao() {
+open class MemoryLibraryDao : LibraryDao() {
     data class Data(
         val folders: List<FolderEntity> = emptyList(),
         val tracks: List<TrackEntity> = emptyList(),
@@ -54,7 +54,6 @@ class MemoryLibraryDao : LibraryDao() {
     override suspend fun point(pointId: Long) = data.value.points.firstOrNull { it.id == pointId }
     override suspend fun folder(folderId: Long) = data.value.folders.firstOrNull { it.id == folderId }
     override suspend fun track(trackId: Long) = data.value.tracks.firstOrNull { it.id == trackId }
-    override suspend fun lastPoint() = data.value.points.maxByOrNull { it.id }
     override suspend fun photosIn(folderId: Long) = data.value.points.filter { it.folderId == folderId }.mapNotNull { it.photo }
     override suspend fun allPhotos() = data.value.points.mapNotNull { it.photo }
     override suspend fun folderId(name: String) = data.value.folders.firstOrNull { it.name.equals(name, ignoreCase = true) }?.id
@@ -68,6 +67,7 @@ class MemoryLibraryDao : LibraryDao() {
     override suspend fun setTrackVisible(trackId: Long, visible: Boolean) = tracks { if (it.id == trackId) it.copy(visible = visible) else it }
     override suspend fun setPointVisible(pointId: Long, visible: Boolean) = points { if (it.id == pointId) it.copy(visible = visible) else it }
     override suspend fun showFolderOfTrack(trackId: Long) = setFolderVisible(track(trackId)?.folderId ?: -1, true)
+    override suspend fun showFolderOfPoint(pointId: Long) = setFolderVisible(point(pointId)?.folderId ?: -1, true)
     override suspend fun updatePoint(point: PointEntity) = points { if (it.id == point.id) point else it }
     override suspend fun setFolderName(folderId: Long, name: String): Int {
         folders { if (it.id == folderId) it.copy(name = name) else it }

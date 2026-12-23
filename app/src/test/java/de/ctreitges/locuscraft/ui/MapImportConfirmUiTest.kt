@@ -40,12 +40,12 @@ class MapImportConfirmUiTest {
     @Test
     fun showsNameSizeAndTheMapThatIsReplacedAndImportsOnlyOnTap() {
         show("Eifel Süd.pmtiles", 250_845_782, MapImportPreview(MapFileKind.PMTILES, replacedMap = "Eifel Sued"))
-        rule.onNodeWithText("Karte übernehmen?").assertExists()
+        rule.onNodeWithText("Karte hinzufügen?").assertExists()
         rule.onNodeWithText("Eifel Süd.pmtiles · 251 MB").assertExists()
-        rule.onNodeWithText("Das ist eine Kartendatei (PMTiles).").assertExists()
+        rule.onNodeWithText("Das ist eine Kartendatei.").assertExists()
         rule.onNodeWithText("Sie ersetzt die vorhandene Karte „Eifel Sued“.").assertExists()
         assertEquals(0, imported)
-        rule.onNodeWithText("Übernehmen").performClick()
+        rule.onNodeWithText("Hinzufügen").performClick()
         assertEquals(1, imported)
         assertEquals(0, cancelled)
     }

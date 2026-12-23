@@ -57,11 +57,13 @@ import de.ctreitges.locuscraft.compass.HeadingOrigin
 import de.ctreitges.locuscraft.compass.TargetDirection
 import de.ctreitges.locuscraft.compass.TargetKind
 import de.ctreitges.locuscraft.coordinates.CoordinateFormat
+import de.ctreitges.locuscraft.help.HelpPlace
 import de.ctreitges.locuscraft.location.CompassSensor
 import de.ctreitges.locuscraft.location.FixState
 import de.ctreitges.locuscraft.location.LocationState
 import de.ctreitges.locuscraft.location.MapLocation.Companion.toCourseFix
 import de.ctreitges.locuscraft.recording.GpsSample
+import de.ctreitges.locuscraft.ui.components.TsHelpIcon
 import de.ctreitges.locuscraft.ui.theme.TsDimens
 import de.ctreitges.locuscraft.ui.theme.TsOutlinedButton
 import de.ctreitges.locuscraft.ui.theme.ts
@@ -195,7 +197,10 @@ fun CompassScreen(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = TsDimens.screenPadding, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(stringResource(R.string.compass_title), style = MaterialTheme.typography.headlineMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.compass_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            TsHelpIcon(HelpPlace.COMPASS)
+        }
         val headingText = ui.heading.degrees?.let { Compass.degrees(it) }
         // Vorleser: auf 10° gerundet, sonst sagte TalkBack bei jedem Zittern des Sensors die Richtung neu an (Review PR #29).
         val roseState = ui.heading.degrees?.let { stringResource(R.string.compass_rose_state, Compass.spokenDegrees(it)) }
@@ -296,7 +301,7 @@ private fun FixValues(
         else -> {
             Text(stringResource(R.string.compass_coordinates), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(CoordinateFormat.line(fix.point, LocalAppSettings.current.coordinates), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            if (ui.stale && !switchedOff) {
+            if (ui.stale && !switchedOff && !approximate) {
                 Text(
                     stringResource(R.string.location_searching),
                     fontSize = 19.sp,

@@ -17,7 +17,7 @@ OpenAndroMaps-Karten und der Elevate-Stil sind nicht Teil der App: der Nutzer l�
 
 Offline-Routing: BRouter 1.7.10 (github.com/abrensch/brouter), MIT (siehe brouter-MIT.txt).
   Routing-Profile (brouter/profiles2/hiking-mountain.brf, trekking.brf) und lookups.dat aus demselben Release, MIT.
-Routing-Daten (rd5-Kacheln von brouter.de): © OpenStreetMap-Mitwirkende, ODbL 1.0.
+Offline-Routen (rd5-Kacheln von brouter.de): © OpenStreetMap-Mitwirkende, ODbL 1.0.
 Höhendaten (lädt der Nutzer selbst): Mapzen Terrain Tiles, von TrailScout verändert (Bergschatten, gemittelte Höhen).
   Produced using Copernicus data and information funded by the European Union - EU-DEM layers.
   Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration.

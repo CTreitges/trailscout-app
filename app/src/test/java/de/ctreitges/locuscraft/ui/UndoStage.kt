@@ -4,10 +4,14 @@ import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -32,12 +36,16 @@ class UndoStage(val lib: MemoryLibraryDao) {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val undo = UndoDelete()
     private var activity = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-    private var messages by mutableStateOf(MapMessages(context.resources, undo))
+    val messages = MapMessages(context.resources, undo)
+    private val quickUndo = QuickUndo()
     var library by mutableStateOf(newLibrary())
         private set
 
     /** Ein anderer Bildschirm liegt über der Meldung. */
     var covered by mutableStateOf(false)
+
+    /** Die Suche liegt über der Karte; ihre Meldung steht unter der Trefferliste. */
+    var searching by mutableStateOf(false)
 
     /** false = ein Menü, Dialog oder eine andere App liegt davor (Robolectric nimmt dem Fenster den Fokus nicht selbst). */
     var focused by mutableStateOf(true)
@@ -56,10 +64,8 @@ class UndoStage(val lib: MemoryLibraryDao) {
     val waiting: List<String> get() = undo.waiting.map { it.name }
     val failed: List<String> get() = undo.failed.map { it.name }
 
-    private fun newLibrary(): LibraryController {
-        val messages = messages
-        return LibraryController(context, activity, lib, undoDelete = undo, onUndoable = messages::say) { messages.say(it) }
-    }
+    private fun newLibrary() =
+        LibraryController(context, activity, lib, undoDelete = undo, quickUndo = quickUndo, onUndoable = messages::say) { messages.say(it) }
 
     fun say(text: String?) = messages.say(text)
 
@@ -74,6 +80,7 @@ class UndoStage(val lib: MemoryLibraryDao) {
             MapNotice.EXPLAIN -> conditions.copy(banner = LocationBanner.EXPLAIN)
             MapNotice.DENIED -> conditions.copy(banner = LocationBanner.DENIED)
             MapNotice.LOCATION_OFF -> conditions.copy(banner = LocationBanner.OFF)
+            MapNotice.HIDDEN -> error("entsteht nur beim Speichern in einen ausgeblendeten Ordner")
             MapNotice.SEARCHING -> conditions.copy(status = LocationStatus.SEARCHING)
             MapNotice.APPROXIMATE -> conditions.copy(status = LocationStatus.APPROXIMATE)
         }
@@ -85,11 +92,10 @@ class UndoStage(val lib: MemoryLibraryDao) {
         messages.recordNeedsPrecise = false
     }
 
-    /** Neue Activity, etwa beim Wechsel der Kartenart. */
+    /** Neue Activity, etwa beim Drehen: Meldungen und Schnellpunkt bleiben wie in KeptMessages. */
     fun recreate() {
         activity.cancel()
         activity = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        messages = MapMessages(context.resources, undo)
         library = newLibrary()
         library.sweepPhotos()
     }
@@ -103,9 +109,12 @@ class UndoStage(val lib: MemoryLibraryDao) {
         val window = object : WindowInfo {
             override val isWindowFocused get() = focused
         }
+        val folders by remember { lib.observeFolders() }.collectAsState(null)
+        val points by remember { lib.observePoints() }.collectAsState(null)
+        LaunchedEffect(folders, points) { messages.onLibraryChanged(folders ?: return@LaunchedEffect, points ?: return@LaunchedEffect) }
         CompositionLocalProvider(LocalWindowInfo provides window) {
             Box {
-                if (map) Map() else Library()
+                if (searching) Search() else if (map) Map() else Library()
                 LibraryDialogs(library, onStorage = {})
             }
         }
@@ -114,9 +123,24 @@ class UndoStage(val lib: MemoryLibraryDao) {
     @Composable
     private fun Library() {
         val recent = messages.recent()
-        UndoDeadline(recent, visible = !covered && !library.showsNotice, onOver = ::over)
-        val actions = library.actions({}, {}, onUndo = { messages.undo(recent, library::undo) })
-        LibraryScreen(emptyList(), emptyMap(), recent?.text, actions, ui = library.ui, undo = recent?.undo)
+        val place = rememberMessagePlace()
+        MessageTouch(recent, place, uncovered = !covered && !library.showsNotice, onUndoOver = ::over)
+        val actions = library.actions(
+            {}, {},
+            onUndo = { messages.undo(recent, library::undo) },
+            onDismissStatus = { closeLibraryMessage(library, messages, recent) },
+        )
+        LibraryScreen(emptyList(), emptyMap(), recent?.text, actions, Modifier.messagePlace(place), ui = library.ui, undo = recent?.undo)
+    }
+
+    @Composable
+    private fun Search() {
+        val saved = messages.recent(aboveTheMap = true)
+        FindFrame(
+            saved,
+            onDismiss = { closeLibraryMessage(library, messages, saved) },
+            onAction = { messages.undo(saved, library::undo) },
+        ) {}
     }
 
     @Composable
@@ -134,11 +158,14 @@ class UndoStage(val lib: MemoryLibraryDao) {
         )
         val notice = messages.shown(conditions)
         SideEffect { if (seen.isEmpty() || seen.last() !== notice?.message) seen += notice?.message }
-        UndoDeadline(notice, visible = !covered && !library.showsNotice, onOver = ::over)
+        val place = rememberMessagePlace()
+        MessageTouch(notice, place, uncovered = !covered && !library.showsNotice, onUndoOver = ::over)
         TsMessageBar(
             notice?.message,
             onDismiss = { notice?.let { messages.close(it, conditions, effects) } },
             onAction = { notice?.let { messages.act(it, conditions, effects) } },
+            onTimeout = { notice?.let(messages::expire) },
+            modifier = Modifier.messagePlace(place),
         )
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
@@ -44,15 +46,17 @@ class ToolboxTest {
         onRoundTrip = { called += "Rundtour" },
         onMeasure = { called += "Strecke messen" },
         onWeather = { called += "Wetter" },
+        onRide = { called += "Große Anzeige" },
         onParking = { called += "Parkplatz" },
         onMapPoint = { called += "Punkt auf der Karte" },
         onCompass = { called += "GPS & Kompass" },
         onChooseMap = { called += "Karte wählen" },
+        onAreaData = { called += "Daten für diese Gegend" },
         onMode = { called += "Wandern oder Rad" },
         onShade = { called += "Berge schattieren" },
         onRotation = { called += "Kartendrehung" },
         onLibrary = { called += "Bibliothek" },
-        onImportFile = { called += "Datei übernehmen" },
+        onImportFile = { called += "Datei hinzufügen" },
         onShareLocation = { called += "Standort teilen" },
         onHelp = { called += "Hilfe" },
         onSettings = { called += "Einstellungen" },
@@ -62,14 +66,14 @@ class ToolboxTest {
     private val places = listOf(
         "Finden" to listOf("Ort suchen", "In der Nähe", "Koordinaten"),
         "Planen" to listOf("Route planen", "Rundtour", "Strecke messen", "Wetter"),
-        "Unterwegs" to listOf("Parkplatz", "Zurück zum Start", "Punkt auf der Karte", "GPS & Kompass"),
-        "Karte" to listOf("Karte wählen", "Wandern oder Rad", "Berge schattieren", "Kartendrehung"),
-        "Touren" to listOf("Bibliothek", "Datei übernehmen"),
+        "Unterwegs" to listOf("Parkplatz", "Zurück zum Start", "Punkt auf der Karte", "Große Anzeige", "GPS & Kompass"),
+        "Karte" to listOf("Karte wählen", "Daten für diese Gegend", "Wandern oder Rad", "Berge schattieren", "Kartendrehung"),
+        "Touren" to listOf("Bibliothek", "Datei hinzufügen"),
         "Hilfe" to listOf("Standort teilen", "Hilfe", "Einstellungen"),
     )
 
     private fun showContent(fontScale: Float = 1f, blocked: Map<MenuEntry, Int> = emptyMap()) =
-        rule.show(fontScale) { ToolboxContent(blocked, onPick = { it.run(actions) }, onEmergency = { called += "Notfall" }, onClose = { closed++ }) }
+        rule.show(fontScale) { ToolboxContent(blocked, onPick = { it.run(actions) }, onClose = { closed++ }) }
 
     private fun entry(text: String) = rule.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(hasTestTag(MENU_ENTRIES_TAG)))
 
@@ -95,20 +99,43 @@ class ToolboxTest {
         tapEverything()
     }
 
-    private fun emergencyInEveryGroup(fontScale: Float) {
+    /** Wunsch des Besitzers, 22.12.2026: Die App hat keine Notfall-Seite mehr. */
+    private fun noGroupLeadsToAnAlarmPage(fontScale: Float) {
         showContent(fontScale)
-        places.forEach { (group, _) ->
-            rule.onNode(hasText(group) and isSelectable()).performScrollTo().performClick()
-            rule.onNodeWithText("Notfall").assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
+        places.forEach { (group, entries) ->
+            rule.onNode(hasText(group) and isSelectable()).performScrollTo().performClick().assertIsSelected()
+            entry(entries.first()).assertIsDisplayed()
+            rule.onAllNodesWithText("Notfall", substring = true, ignoreCase = true, useUnmergedTree = true).assertCountEquals(0)
         }
-        assertEquals(places.map { "Notfall" }, called)
     }
 
     @Test
-    fun emergencyIsVisibleInEveryGroup() = emergencyInEveryGroup(1f)
+    fun noGroupLeadsToAnAlarmPage() = noGroupLeadsToAnAlarmPage(1f)
 
     @Test
-    fun emergencyIsVisibleInEveryGroupAtLargeFont() = emergencyInEveryGroup(2f)
+    fun noGroupLeadsToAnAlarmPageAtLargeFont() = noGroupLeadsToAnAlarmPage(2f)
+
+    /** Kopf: „Menü“ links, „Schließen“ rechts in einer Zeile, gleich darunter die Gruppen. */
+    private fun headerIsOneTidyRow(fontScale: Float) {
+        showContent(fontScale)
+        val title = rule.onNodeWithText("Menü").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val button = rule.onNodeWithText("Schließen").assertIsDisplayed().assertHeightIsAtLeast(48.dp).getUnclippedBoundsInRoot()
+        val root = rule.onRoot().getUnclippedBoundsInRoot()
+        assertTrue("nebeneinander: $title, $button", title.right <= button.left && title.top < button.bottom && button.top < title.bottom)
+        assertTrue("ganz im Bild: $button in $root", button.right <= root.right && title.left >= root.left)
+        val groups = rule.onNode(hasText("Finden") and isSelectable()).getUnclippedBoundsInRoot()
+        val header = maxOf(title.bottom, button.bottom)
+        assertTrue("Lücke unter dem Kopf: ${groups.top - header}", groups.top - header in (-1).dp..8.dp)
+        rule.onNodeWithText("Schließen").performClick()
+        assertEquals(1, closed)
+        assertTrue(called.isEmpty())
+    }
+
+    @Test
+    fun headerIsOneTidyRow() = headerIsOneTidyRow(1f)
+
+    @Test
+    fun headerIsOneTidyRowAtLargeFont() = headerIsOneTidyRow(2f)
 
     @Test
     fun startsWithOnTheWayWhereThePointOnTheMapIs() {

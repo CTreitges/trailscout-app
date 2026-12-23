@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.help.HelpController
@@ -49,6 +51,12 @@ import de.ctreitges.locuscraft.help.page
 import de.ctreitges.locuscraft.ui.components.TsSecondaryButton
 import de.ctreitges.locuscraft.ui.components.TsTopBar
 import de.ctreitges.locuscraft.ui.theme.TsDimens
+
+/**
+ * Fließtext: Ein Wort, das allein in eine Zeile passt, wird nie getrennt, nur ein zu langes bekommt den Trennstrich.
+ * [LineBreak.Paragraph] gleicht dagegen den ganzen Absatz aus und trennt dafür auch passende Wörter („Ver-schiebst“).
+ */
+internal fun TextStyle.wholeWords() = hyphenated().copy(lineBreak = LineBreak.Simple)
 
 /**
  * Hilfe: Übersicht oder eine Seite. [navigating]: Während der Führung wird nicht vorgelesen, sonst müssten Ansagen
@@ -88,7 +96,7 @@ private fun HelpOverview(scroll: ScrollState, onChoose: (HelpTopic) -> Unit, onB
                         .padding(horizontal = TsDimens.screenPadding, vertical = 8.dp),
                 ) {
                     Icon(painterResource(topic.icon()), contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(32.dp))
-                    Text(stringResource(topic.page().title), style = MaterialTheme.typography.titleLarge.hyphenated(), modifier = Modifier.weight(1f))
+                    Text(stringResource(topic.page().title), style = MaterialTheme.typography.titleLarge.wholeWords(), modifier = Modifier.weight(1f))
                 }
                 HorizontalDivider()
             }
@@ -119,7 +127,7 @@ private fun HelpPageContent(page: HelpPage, reader: HelpReader, navigating: Bool
 
 @Composable
 private fun SectionTitle(@StringRes text: Int) {
-    Text(stringResource(text), style = MaterialTheme.typography.titleLarge.hyphenated(), modifier = Modifier.semantics { heading() })
+    Text(stringResource(text), style = MaterialTheme.typography.titleLarge.wholeWords(), modifier = Modifier.semantics { heading() })
 }
 
 @Composable
@@ -164,7 +172,7 @@ private fun HelpLineRow(line: HelpLine, number: Int?) {
                 line.icon?.let { ButtonSign(it, line.tinted) }
             }
         }
-        Text(line.resolve(LocalResources.current), style = MaterialTheme.typography.bodyLarge.hyphenated(), modifier = Modifier.weight(1f))
+        Text(line.resolve(LocalResources.current), style = MaterialTheme.typography.bodyLarge.wholeWords(), modifier = Modifier.weight(1f))
     }
 }
 

@@ -1,6 +1,7 @@
 package de.ctreitges.locuscraft.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,13 +18,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -31,12 +35,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.guide.NavState
 import de.ctreitges.locuscraft.recording.LiveFormat
 import de.ctreitges.locuscraft.ui.components.TsPrimaryButton
 import de.ctreitges.locuscraft.ui.components.TsSecondaryButton
+import de.ctreitges.locuscraft.ui.components.leastHeight
 import de.ctreitges.locuscraft.ui.theme.TsDimens
 import de.ctreitges.locuscraft.ui.theme.ts
 
@@ -145,11 +152,22 @@ internal fun FootRow(recordingIdle: Boolean, actions: MapBarActions) {
     }
 }
 
-/** Rollt bei wenig Platz und zeigt das mit einer Rolleiste. */
+/** Womit ein aufgeklappter Bereich rollt; [state] = null: Die ganze Leiste rollt. Ein zweiter Rollbereich darin hielte den Vorleser auf. */
+internal data class PanelScroll(val state: ScrollState?)
+
+/** Der Kartenbildschirm stellt die Rollstelle bereit; ohne ihn hat der Bereich seine eigene. */
+internal val LocalPanelScroll = compositionLocalOf<PanelScroll?> { null }
+
+/** Rollt bei wenig Platz und zeigt das mit einer Rolleiste. Seine kleinste Höhe (`minIntrinsicHeight`) ist ein ganzer Knopf mit zwei Zeilen. */
 @Composable
 internal fun Modifier.panelScroll(): Modifier {
-    val scroll = rememberScrollState()
-    return scrollbar(scroll).verticalScroll(scroll)
+    val own = rememberScrollState()
+    val given = LocalPanelScroll.current
+    val scroll = if (given == null) own else given.state
+    // Gemessen mit der höchsten Knopfschrift: Bei 130 % ist ein Knopf mit zwei Zeilen höher als `buttonHeight` mal 1,3.
+    val twoLines = rememberTextMeasurer(cacheSize = 1).measure("A\nA", MaterialTheme.typography.titleMedium).size.height
+    val edge = with(LocalDensity.current) { ButtonDefaults.ContentPadding.calculateTopPadding().roundToPx() }
+    return then(leastHeight(twoLines + 2 * edge)).then(if (scroll == null) Modifier else Modifier.scrollbar(scroll).verticalScroll(scroll))
 }
 
 /** Aufgeklappter Bereich mit einheitlichem Rand; der Inhalt darin steht untereinander. */
@@ -161,18 +179,38 @@ internal fun DetailsColumn(content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/** Zwei Knöpfe nebeneinander, ab Schrift 150 % untereinander, damit kein Wort zerbricht. */
+/**
+ * Zwei Knöpfe nebeneinander, gleich breit. Passt eine Beschriftung nicht in eine Zeile ihrer Hälfte, bekommt ihr Knopf mehr
+ * Breite; reicht auch das nicht, und immer ab Schrift 150 %, stehen beide untereinander. So zerbricht kein Wort.
+ */
+// Context7: Jetpack Compose — eigenes Layout, maxIntrinsicWidth = Breite ohne Zeilenumbruch.
 @Composable
 internal fun ButtonPair(gap: Int = 12, first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
-    if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
-        Column(verticalArrangement = Arrangement.spacedBy(gap.dp)) {
-            first(Modifier.fillMaxWidth())
-            second(Modifier.fillMaxWidth())
+    val largeFont = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
+    Layout(contents = listOf({ first(Modifier.fillMaxWidth()) }, { second(Modifier.fillMaxWidth()) }), modifier = Modifier.fillMaxWidth()) { parts, constraints ->
+        val (one, two) = parts.map { it.single() }
+        val space = gap.dp.roundToPx()
+        val (wantsOne, wantsTwo) = listOf(one, two).map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else wantsOne + space + wantsTwo
+        val half = (width - space) / 2
+        val firstWidth = when {
+            largeFont || wantsOne + space + wantsTwo > width -> null
+            wantsOne > half -> wantsOne
+            wantsTwo > half -> width - space - wantsTwo
+            else -> half
         }
-    } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
-            first(Modifier.weight(1f))
-            second(Modifier.weight(1f))
+        val a = one.measure(Constraints(maxWidth = firstWidth ?: width))
+        val b = two.measure(Constraints(maxWidth = if (firstWidth == null) width else width - space - firstWidth))
+        if (firstWidth == null) {
+            layout(width, a.height + space + b.height) {
+                a.placeRelative(0, 0)
+                b.placeRelative(0, a.height + space)
+            }
+        } else {
+            layout(width, maxOf(a.height, b.height)) {
+                a.placeRelative(0, 0)
+                b.placeRelative(a.width + space, 0)
+            }
         }
     }
 }

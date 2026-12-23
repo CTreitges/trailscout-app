@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Bundle
 import android.view.View
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,6 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.test.core.app.ApplicationProvider
+import de.ctreitges.locuscraft.io.ExportTarget
+import de.ctreitges.locuscraft.io.GeoFormat
+import de.ctreitges.locuscraft.map.MapArea
 import de.ctreitges.locuscraft.offline.MapPlace
 import de.ctreitges.locuscraft.offline.NearbyAccess
 import de.ctreitges.locuscraft.offline.NearbyCoverage
@@ -37,8 +41,10 @@ import de.ctreitges.locuscraft.routing.files.RoutingData
 import de.ctreitges.locuscraft.routing.files.TileDownloader
 import de.ctreitges.locuscraft.search.Place
 import de.ctreitges.locuscraft.search.SearchResult
+import de.ctreitges.locuscraft.share.LocationFix
 import de.ctreitges.locuscraft.track.GeoPoint
 import de.ctreitges.locuscraft.track.TrackStats
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -96,6 +102,9 @@ internal fun sampleRound(start: GeoPoint, lengthM: Int, direction: Int): RoundRe
     return RoundResult.Found(plan, PlanState.Ready(sampleRoute(plan, lengthM), emptyList()), repeatedShare = 0.0, directionDeg = direction)
 }
 
+/** Der Standort ist immer frisch. */
+internal fun noHint() = StartHint(ApplicationProvider.getApplicationContext<Context>().resources, { null }, { null }, { false }, StartNotes()) {}
+
 /** Was zuletzt auf der Ebene des Planers gezeichnet wurde. */
 internal data class Drawn(val route: List<GeoPoint>, val offRoad: List<OffRoad>, val plan: RoutePlan?) {
     val marks: List<GeoPoint> get() = plan?.points.orEmpty()
@@ -112,35 +121,64 @@ internal class WorkBench(
     private val tileDir: File = tileDir("E5_N50"),
     private val downloader: (File) -> TileDownloader = { dir -> TileDownloader(dir, urlFor = { error("kein Netz im Test") }) },
     saved: Bundle? = null,
+    private val io: CoroutineDispatcher = Dispatchers.Unconfined,
+    /** Meldungen und Start-Hinweise überstehen das Drehen wie in [KeptMessages]. */
+    val messages: MapMessages = MapMessages(ApplicationProvider.getApplicationContext<Context>().resources),
+    private val startNotes: StartNotes = StartNotes(),
 ) {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val scheduler = TestCoroutineScheduler()
     private val scope = CoroutineScope(UnconfinedTestDispatcher(scheduler))
 
     var here by mutableStateOf<GeoPoint?>(HERE)
+    /** Genauigkeit und Uhrzeit von [here]. */
+    var accuracyM = 8f
+    var fixTime = FIX_TIME
+    /** Die Position von [FIX_TIME] ist inzwischen alt; eine spätere ist frisch. */
+    var old = false
+    /** Meldung, die gerade auf der Karte steht. */
+    var shown: ShownNotice? = null
+        private set
+    val startHint = StartHint(context.resources, { here?.let { LocationFix(it, accuracyM, fixTime) } }, { fixTime }, { old && it == FIX_TIME }, startNotes, messages::sayStart)
     var recording by mutableStateOf<RecordingUi>(RecordingUi.Idle)
     var closePanel: (() -> Unit)? = null
     var drawn = Drawn(emptyList(), emptyList(), null)
         private set
     val called = mutableListOf<String>()
 
-    val routing = RoutingData(context, scope, io = Dispatchers.Unconfined, dir = tileDir, newDownloader = { downloader(tileDir) }, online = { true })
+    /** Was die Karte ganz ins Bild holen sollte, in der Reihenfolge der Aufrufe. */
+    val shownWhole = mutableListOf<List<GeoPoint>>()
+
+    /** Freier Teil der Karte im Augenblick des letzten Aufrufs. */
+    var wholeArea: MapArea? = null
+        private set
+    private var lineArea: MapArea? = null
+    var mapReady by mutableStateOf(true)
+    var navigating by mutableStateOf(false)
+
+    /** Das Punkt-Formular steht offen. */
+    var pointForm = false
+    val shared = mutableListOf<ExportTarget>()
+    val sharedAs = mutableListOf<GeoFormat>()
+
+    val routing = RoutingData(context, scope, io = io, dir = tileDir, newDownloader = { downloader(tileDir) }, online = { true })
         .apply { load() }
     private val draw = { route: List<GeoPoint>, offRoad: List<OffRoad>, plan: RoutePlan? -> drawn = Drawn(route, offRoad, plan) }
     val planner = PlannerController(
         context, scope, routing,
-        saveRoute = { _, _, _ -> 1L }, showPlan = draw, shareFile = { _, _ -> },
+        saveRoute = { _, _, _ -> 1L }, showPlan = draw, shareFile = { target, format -> shared += target; sharedAs += format },
         calculator = calculator, background = StandardTestDispatcher(scheduler), onMessage = { called += it },
     )
-    val round = RoundTripController(context, scope, planner, routing, { here }, draw)
+    val round = RoundTripController(context, scope, planner, routing, { here }, startHint, draw)
     val measure = MeasureController(draw)
     /** Stellen, für die sich das Punkt-Formular geöffnet hätte. */
     val placed = mutableListOf<GeoPoint>()
-    val mapPoint = MapPointController(onPlace = { placed += it })
+    val crossMap = FakePlacingMap(HERE)
+    val mapPoint = MapPointController(crossMap, clock = crossMap::now, onPlace = { placed += it })
     val coords = CoordinatesController(onMarked = { mapPoint.close() })
-    val works = WorkSwitch(planner, round, measure, mapPoint)
-    val routeFromHere = RouteFromHere(planner, works)
-    val parking = ParkingController(context.resources, CoroutineScope(Dispatchers.Unconfined), ParkingSpot(context), FakeParkingPoints())
+    val works = WorkSwitch(planner, round, measure, mapPoint, coords)
+    val routeFromHere = RouteFromHere(planner, works, startHint)
+    val parking = ParkingController(context.resources, CoroutineScope(Dispatchers.Unconfined), ParkingSpot(context), FakeParkingPoints(), onHidden = {})
     private val direct = CoroutineScope(Dispatchers.Unconfined)
     val search = SearchController(
         direct, { SearchResult.Hits(emptyList()) }, io = Dispatchers.Unconfined,
@@ -164,7 +202,7 @@ internal class WorkBench(
     /** Alles Angestoßene zu Ende rechnen. */
     fun finish() = scheduler.advanceUntilIdle()
 
-    /** Drehen: die alte Activity sichert und hört auf, die neue stellt her. */
+    /** Drehen oder andere Kartenart: die alte Activity sichert und hört auf, die neue stellt her; Meldungen und Standort bleiben. */
     fun rotated(): WorkBench {
         val out = Bundle()
         planner.saveState(out)
@@ -172,11 +210,26 @@ internal class WorkBench(
         measure.saveState(out)
         round.stop()
         planner.stop()
-        return WorkBench(calculator, tileDir, downloader, out)
+        return WorkBench(calculator, tileDir, downloader, out, io, messages, startNotes).also {
+            it.here = here
+            it.accuracyM = accuracyM
+            it.fixTime = fixTime
+            it.old = old
+        }
     }
 
+    /** Navigation beginnt wie in `MainActivity` (GuidanceStarter). */
+    fun startNavigation() {
+        planner.suspendForNavigation()
+        coords.startNavigation()
+        mapPoint.close()
+    }
+
+    /** Navigation zu Ende wie in `MainScreen`. */
+    fun endNavigation() = planner.resumeAfterNavigation()
+
     /** Menü „Route planen“ wie in `MainMenus`. */
-    fun planRoute() = works.toPlanner { planFromMenu(coords, planner, here) }
+    fun planRoute() = works.toPlanner { planFromMenu(coords, planner, here, startHint) }
 
     /** „Im Planer öffnen“ in der Bibliothek wie in `MainOverlays.openInPlanner`. */
     fun openInPlanner(points: List<GeoPoint>) = works.toPlanner {
@@ -190,7 +243,10 @@ internal class WorkBench(
     }
 
     /** „Route hierher“ an einem Treffer wie in `FindOverlay`. */
-    private fun routeToFound(place: Place) = routeToPlace(place.point, place.name, coords, planner, routeFromHere, here) { closeFind() }
+    private fun routeToFound(place: Place) = routeToPlace(place.point, place.name, coords, routeFromHere, here) {
+        closeFind()
+        messages.say(null)
+    }
 
     /** Langes Tippen wie in `MainActivity.listenForPointTaps`. */
     fun longPress(point: GeoPoint) = mapPoint.longPress(point, planning = works.active)
@@ -209,7 +265,7 @@ internal class WorkBench(
             when (back) {
                 BackTarget.NEARBY -> nearby.back()
                 BackTarget.SEARCH -> search.close()
-                BackTarget.MAP_POINT -> mapPoint.close()
+                BackTarget.MAP_POINT -> mapPoint.cancel()
                 BackTarget.TARGET -> coords.clearTarget()
                 BackTarget.OTHER_WORK -> works.backFromOther()
                 BackTarget.PLANNER_FORM -> planner.saving = false
@@ -242,23 +298,25 @@ internal class WorkBench(
     }
 
     @Composable
-    fun Screen() {
+    fun Screen(insets: PaddingValues = PaddingValues()) {
         val context = LocalContext.current
         val overlay = search.open || nearby.isOpen
         BackKeys()
         LaunchedEffect(coords.held, planner.active, planner.plan.points) { settleHeldTarget(coords, planner) }
+        SettleStartHint(startHint, planner, round)
+        LaunchedEffect(works.active) { if (!works.active) coords.comeBack() }
         MapScreen(
             mapView = remember { View(context) },
-            state = MapScreenState(hasMap = true, follow = FollowState.OFF, recording = recording),
+            state = MapScreenState(hasMap = true, message = messages.shown(NoticeConditions()).also { shown = it }?.message, follow = FollowState.OFF, recording = recording),
             actions = MapScreenActions({}, {}, {}, {}, onPauseResume = { called += "Pause" }, onStop = { called += "Stopp" }),
             modifier = if (overlay) Modifier.clearAndSetSemantics {} else Modifier,
             onTop = !overlay,
-            work = if (mapPoint.active) mapPointWork(mapPoint, planning = works.active) { HERE } else targetWork(
-                coords, planner, navigating = false, here = { here }, onUsed = {}, onSavePoint = { _, _ -> }, onDirection = { _, _ -> },
+            work = if (mapPoint.active) mapPointWork(mapPoint, planning = works.active) else targetWork(
+                coords, planner, routeFromHere, navigating = navigating, here = { here }, onUsed = { messages.say(null) }, onSavePoint = { _, _ -> }, onDirection = { _, _ -> },
                 toPlanner = works::toPlanner,
             ) ?: works.openWork(
                 routing,
-                planner.actions({ here }).copy(
+                planner.actions({ here }, startHint).copy(
                     onAnotherRound = round::another,
                     onCancelSearch = {
                         planner.cancelSearch()
@@ -267,7 +325,13 @@ internal class WorkBench(
                 ),
             ),
             onOpenPanel = { closePanel = it },
+            onLineArea = { lineArea = it },
+            insets = insets,
         )
+        ShowWholeRoute(planner, mapPoint, mapReady, navigating, pointForm = { pointForm }) {
+            shownWhole += it
+            wholeArea = lineArea
+        }
         if (overlay) Find()
         PlannerDialogs(planner)
         WorkSwitchDialog(works)
@@ -276,6 +340,7 @@ internal class WorkBench(
 
     companion object {
         val HERE = GeoPoint(50.3434, 6.9524)
+        const val FIX_TIME = 1_764_610_330_000L
         const val PLACE_NAME = "Adenau"
         val PLACE = GeoPoint(50.352, 6.97)
 

@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -21,17 +23,22 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.ctreitges.locuscraft.R
 import de.ctreitges.locuscraft.guide.NavState
+import de.ctreitges.locuscraft.navigation.Beeline
 import de.ctreitges.locuscraft.navigation.GuidanceView
 import de.ctreitges.locuscraft.navigation.UpcomingTurn
 import de.ctreitges.locuscraft.recording.LiveValues
@@ -52,7 +59,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.nio.file.Files
 
 /**
- * „Punkt auf der Karte“ (map-screen.md §2.8): Menü → Fadenkreuz → „Hier setzen“; dazu, was mit einem markierten Ziel
+ * „Punkt auf der Karte“ (map-screen.md §2.8): Menü → Fadenkreuz → „Liegt richtig“; dazu, was mit einem markierten Ziel
  * geschieht, bis der Punkt gespeichert bzw. der Start gesetzt ist. 923 dp Höhe, 52 davon Statusleiste, 20 unten.
  */
 @RunWith(AndroidJUnit4::class)
@@ -64,12 +71,12 @@ class MapPointTest {
 
     private val a = GeoPoint(50.3434, 6.9524)
     private val b = GeoPoint(50.352, 6.97)
-    private var center = a
+    private val map = FakePlacingMap(a)
 
     /** Stellen, mit denen das Punkt-Formular aufging. */
     private val placed = mutableListOf<GeoPoint>()
     private val called = mutableListOf<String>()
-    private val mapPoint = MapPointController(onPlace = { placed += it })
+    private val mapPoint = MapPointController(map, clock = map::now, onPlace = { placed += it })
     private val coords = CoordinatesController(onMarked = mapPoint::close)
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val scope = TestScope()
@@ -78,17 +85,18 @@ class MapPointTest {
         context, scope, routing,
         saveRoute = { _, _, _ -> error("hier wird nichts gespeichert") }, showPlan = { _, _, _ -> }, shareFile = { _, _ -> }, onMessage = {},
     )
-    private val round = RoundTripController(context, scope, planner, routing, { null }, { _, _, _ -> })
-    private val route = RouteFromHere(planner, WorkSwitch(planner, round, MeasureController { _, _, _ -> }, mapPoint))
+    private val round = RoundTripController(context, scope, planner, routing, { null }, noHint(), { _, _, _ -> })
+    private val route = RouteFromHere(planner, WorkSwitch(planner, round, MeasureController { _, _, _ -> }, mapPoint, coords), noHint())
 
     private fun routeToFound(here: GeoPoint?, routed: Boolean) {
         var result: Boolean? = null
-        routeToPlace(b, "Nürburg", coords, planner, route, here) { result = it }
+        routeToPlace(b, "Nürburg", coords, route, here) { result = it }
         assertEquals(routed, result)
     }
     private var recording by mutableStateOf<RecordingUi>(RecordingUi.Idle)
     private var navigation by mutableStateOf<NavState?>(null)
     private var menu by mutableStateOf(false)
+    private var font by mutableFloatStateOf(1f)
     private var closePanel: (() -> Unit)? = null
 
     private val running = RecordingUi.Active(LiveValues(durationMillis = 754_000, distanceM = 1_200.0), paused = false, waitingForGps = false)
@@ -106,16 +114,17 @@ class MapPointTest {
     /** Wie in der Activity: Fadenkreuz vor Ziel vor Planer. */
     @Composable
     private fun work(): BarWork? = if (mapPoint.active) {
-        mapPointWork(mapPoint, planning = planner.active) { center }
+        mapPointWork(mapPoint, planning = planner.active)
     } else {
         targetWork(
-            coords, planner, navigating = false, here = { null }, onUsed = {},
+            coords, planner, route, navigating = false, here = { null }, onUsed = {},
             onSavePoint = { point, _ -> placed += point }, onDirection = { _, _ -> },
         )
     }
 
     private fun show(fontScale: Float = 1f) = rule.setContent {
-        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+        remember { font = fontScale }
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, font)) {
             MapScreen(
                 mapView = remember { View(ApplicationProvider.getApplicationContext()) },
                 state = MapScreenState(hasMap = true, follow = FollowState.OFF, recording = recording),
@@ -128,12 +137,12 @@ class MapPointTest {
                 navigation = navigation?.let { NavigationUi(it, call("Navigation beenden"), {}, {}) },
                 onOpenPanel = { closePanel = it },
             )
-            if (menu) ToolboxContent(emptyMap(), onPick = { entry -> entry.run(menuActions); menu = false }, onEmergency = {}, onClose = { menu = false })
+            if (menu) ToolboxContent(emptyMap(), onPick = { entry -> entry.run(menuActions); menu = false }, onClose = { menu = false })
         }
     }
 
     private val menuActions = MenuActions(
-        {}, {}, {}, onPlanRoute = { planFromMenu(coords, planner, here = null) }, onRoundTrip = {}, onMeasure = {}, onWeather = {}, onParking = {}, onMapPoint = mapPoint::open, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+        {}, {}, {}, onPlanRoute = { planFromMenu(coords, planner, here = null, noHint()) }, onRoundTrip = {}, onMeasure = {}, onWeather = {}, onRide = {}, onParking = {}, onMapPoint = mapPoint::open, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
     )
 
     private fun place(name: String) =
@@ -158,9 +167,9 @@ class MapPointTest {
         place("Menü").performClick()
         rule.onNode(hasText("Punkt auf der Karte") and hasClickAction()).performClick()
         crosshair().assertIsDisplayed()
-        rule.onNodeWithText("Schieb die Karte unter das Kreuz").assertIsDisplayed()
-        center = GeoPoint(50.123456789, 7.987654321) // Karte verschoben
-        place("Hier setzen").performClick()
+        rule.onNodeWithText("Zieh den Ort ins Kreuz.").assertIsDisplayed()
+        map.drag(GeoPoint(50.123456789, 7.987654321))
+        place("Liegt richtig").performClick()
         assertEquals(listOf(GeoPoint(50.123456789, 7.987654321)), placed)
     }
 
@@ -168,7 +177,7 @@ class MapPointTest {
     fun endingPlacesNothing() {
         mapPoint.open()
         show()
-        place("Punkt setzen beenden").performClick()
+        place("Abbrechen").performClick()
         crosshair().assertDoesNotExist()
         place("Menü").assertIsDisplayed()
         assertEquals(emptyList<GeoPoint>(), placed)
@@ -178,7 +187,7 @@ class MapPointTest {
     fun cancelledFormKeepsTheCrosshairSavedFormEndsIt() {
         mapPoint.open()
         show()
-        place("Hier setzen").performClick()
+        place("Liegt richtig").performClick()
         crosshair().assertIsDisplayed()
         rule.runOnIdle { newPointSaved(placed.single(), mapPoint, coords) }
         crosshair().assertDoesNotExist()
@@ -186,8 +195,9 @@ class MapPointTest {
 
     @Test
     fun withoutAMapPositionNothingHappens() {
+        map.at = null
         mapPoint.open()
-        mapPoint.place(null)
+        mapPoint.place()
         assertEquals(emptyList<GeoPoint>(), placed)
         assertTrue(mapPoint.active)
     }
@@ -196,8 +206,8 @@ class MapPointTest {
     fun crosshairSurvivesRotating() {
         mapPoint.open()
         val saved = Bundle().also(mapPoint::saveState)
-        assertTrue(MapPointController {}.apply { restoreState(saved) }.active)
-        assertFalse(MapPointController {}.apply { restoreState(null) }.active)
+        assertTrue(MapPointController(map) {}.apply { restoreState(saved) }.active)
+        assertFalse(MapPointController(map) {}.apply { restoreState(null) }.active)
     }
 
     // --- Lage und Leiste ---
@@ -234,6 +244,30 @@ class MapPointTest {
         check("Navigieren", 588f)
     }
 
+    /** Sollwerte gemessen in CI-Lauf 51068617242. Wie in [PlannerBarTest] zählt bei 200 % nur die Untergrenze: Ohne Umbruch bleibt mehr Karte. */
+    @Test
+    fun mapStaysLargeAtDoubleFont() {
+        mapPoint.open()
+        show(fontScale = 2f)
+        val paused = running.copy(paused = true)
+        val deviations = mutableListOf<String>()
+        fun check(name: String, record: RecordingUi, nav: NavState?, spec: Float) {
+            recording = record
+            navigation = nav
+            rule.waitForIdle()
+            val line = "Punkt auf der Karte 200 % $name: Soll $spec, Ist ${mapHeight().value} dp Karte"
+            println("MESSWERT $line (map-screen.md §2.5)")
+            if (mapHeight().value < spec * 0.95f) deviations += line
+        }
+        check("nichts", RecordingUi.Idle, null, 703f)
+        check("Aufzeichnen", running, null, 647f)
+        check("Pausiert", paused, null, 612f)
+        check("Navigieren", RecordingUi.Idle, guiding, 551f)
+        check("Navigieren+Aufzeichnen", running, guiding, 516f)
+        check("Navigieren+Pausiert", paused, guiding, 516f)
+        assertTrue("map-screen.md §2.5:\n" + deviations.joinToString("\n"), deviations.isEmpty())
+    }
+
     @Test
     fun pauseAndStopStayReachable() {
         recording = running
@@ -244,7 +278,7 @@ class MapPointTest {
         button("Stopp").assertIsDisplayed().performClick()
         assertTrue("Pause ausgelöst: $called", "Pause" in called)
         assertTrue("das Fadenkreuz bleibt", mapPoint.active)
-        place("Hier setzen").assertIsDisplayed()
+        place("Liegt richtig").assertIsDisplayed()
     }
 
     @Test
@@ -266,12 +300,111 @@ class MapPointTest {
         println("MESSWERT 200 %, Navigieren + Aufzeichnen: ${mapHeight()}")
         assertTrue("nur ${mapHeight()} Karte", mapHeight() >= 480.dp * 0.95f)
         crosshair().assertIsDisplayed()
-        rule.onNodeWithText("Schieb die Karte unter das Kreuz").assertIsDisplayed()
+        rule.onNodeWithText("Zieh den Ort ins Kreuz.").assertIsDisplayed()
         rule.onNodeWithTag(RUNNING_LINE_TAG).performClick()
         listOf("Pause", "Stopp", "Navigation beenden").forEach { button(it).performScrollTo().assertIsDisplayed() }
-        listOf("Hier setzen", "Punkt setzen beenden").forEach { place(it).assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp) }
-        place("Hier setzen").performClick()
+        listOf("Liegt richtig", "Abbrechen").forEach { place(it).assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp) }
+        place("Liegt richtig").performClick()
         assertEquals(listOf(a), placed)
+    }
+
+    /** Größte Anzeige und größte Schrift: Der Rat, näher heranzugehen, lag mit einem längeren Satz auf dem Fadenkreuz. */
+    @Test
+    @Config(qualifiers = "w320dp-h718dp")
+    fun adviceToZoomInLeavesTheCrosshairFreeOnANarrowScreen() {
+        map.level = 13.0
+        mapPoint.open()
+        show(fontScale = 2f)
+        for ((name, record) in listOf("nichts" to RecordingUi.Idle, "Aufzeichnen" to running)) {
+            recording = record
+            rule.waitForIdle()
+            val advice = rule.onNodeWithText(context.getString(R.string.pointplace_closer)).assertIsDisplayed().getUnclippedBoundsInRoot()
+            val free = bounds(CROSSHAIR_TAG).top - (advice.bottom + 8.dp)
+            println("MESSWERT 320 dp, 200 %, $name: zwischen Rat und Kreuz $free")
+            assertTrue("$name: Der Rat verdeckt das Kreuz um ${-free}", free >= 0.dp)
+        }
+    }
+
+    private val offTrack = NavState(guiding.view.copy(off = true, offsetM = 60.0, beeline = Beeline(120.0, 40.0)))
+
+    /**
+     * Alle Zustände bei jeder Schriftgröße, mit den mehrzeiligen Abbiege-Karten und Laufzeilen der echten Schrift. Liefert die Zustände, in
+     * denen der Rat zu sehen ist; in keinem davon darf seine Fläche das Kreuz berühren.
+     */
+    private fun adviceSeen(): List<String> {
+        val long = running.copy(values = LiveValues(durationMillis = 45_296_000, distanceM = 123_400.0))
+        val records = mapOf("nichts" to RecordingUi.Idle, "Aufzeichnen" to running, "lange Aufzeichnung" to long, "Pausiert" to running.copy(paused = true))
+        val ways = mapOf("" to null, "Navigieren" to guiding, "abseits" to offTrack)
+        val seen = mutableListOf<String>()
+        val covered = mutableListOf<String>()
+        map.level = 13.0
+        mapPoint.open()
+        show()
+        for (scale in listOf(1f, 1.3f, 2f)) for ((way, nav) in ways) for ((ride, record) in records) {
+            font = scale
+            recording = record
+            navigation = nav
+            rule.waitForIdle()
+            val state = "${(scale * 100).toInt()} % $ride $way".trim()
+            val advice = rule.onNodeWithText(context.getString(R.string.pointplace_closer))
+            if (!advice.isDisplayed()) {
+                println("MESSWERT $state: ohne Rat, Karte ${mapHeight()}")
+                continue
+            }
+            seen += state
+            // 16 seitlich und 8 unten: So weit reicht die Fläche des Rats über seinen Text hinaus.
+            val (text, cross) = advice.getUnclippedBoundsInRoot() to bounds(CROSSHAIR_TAG)
+            val (below, beside) = cross.top - (text.bottom + 8.dp) to cross.left - (text.right + 16.dp)
+            println("MESSWERT $state: Rat $below über und $beside neben dem Kreuz, Karte ${mapHeight()}")
+            if (below < 0.dp && beside < 0.dp) covered += "$state: ${-below}"
+        }
+        assertEquals("Der Rat verdeckt das Fadenkreuz", emptyList<String>(), covered)
+        return seen
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h718dp")
+    fun adviceNeverCoversTheCrosshairOnANarrowScreen() {
+        val seen = adviceSeen()
+        assertTrue("mit Platz ist der Rat da: $seen", seen.containsAll(listOf("100 % nichts", "100 % Aufzeichnen Navigieren", "200 % nichts", "200 % Aufzeichnen")))
+    }
+
+    @Test
+    fun adviceIsAlwaysThereOnANormalScreen() {
+        assertEquals("411 dp: in jedem Zustand", 36, adviceSeen().size)
+    }
+
+    /** Quer ist über dem Kreuz nie Platz. Der Rat steht links davon, bis er bei 200 % auch dafür zu breit ist. */
+    @Test
+    @Config(qualifiers = "w923dp-h411dp-land")
+    fun adviceStaysBesideTheCrosshairInLandscape() {
+        assertEquals("quer: in jedem Zustand bis 130 %", mapOf("100 %" to 12, "130 %" to 12), adviceSeen().groupingBy { it.substringBefore(" %") + " %" }.eachCount())
+    }
+
+    /** Zeilen einer Beschriftung in der Leiste; nichts davon darf fehlen. Ein Trennstrich am Zeilenende zählt nicht als Verlust. */
+    private fun barLabel(text: String): List<String> {
+        val results = mutableListOf<TextLayoutResult>()
+        rule.onNode(hasText(text) and hasAnyAncestor(hasTestTag(MAP_BAR_TAG)), useUnmergedTree = true)
+            .assertIsDisplayed().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        val layout = results.single()
+        val lines = List(layout.lineCount) { text.substring(layout.getLineStart(it), layout.getLineEnd(it)).trim() }
+        println("MESSWERT ${(font * 100).toInt()} %: $lines, abgeschnitten ${layout.didOverflowHeight}, Karte ${mapHeight()}")
+        assertFalse("${(font * 100).toInt()} %: „$text“ ist abgeschnitten, zu sehen ist $lines", layout.didOverflowHeight)
+        return lines
+    }
+
+    /** Kleine Anzeige und große Schrift: „Abbrechen“ brauchte drei Zeilen, gezeigt wurden zwei. */
+    @Test
+    @Config(qualifiers = "w320dp-h718dp")
+    fun bothLabelsAreReadableInFullOnANarrowScreen() {
+        mapPoint.open()
+        show()
+        for (scale in listOf(1f, 1.15f, 1.3f, 1.5f, 1.8f, 2f)) {
+            font = scale
+            rule.waitForIdle()
+            assertEquals("höchstens einmal getrennt", "Abbrechen", barLabel("Abbrechen").also { assertTrue("$it", it.size <= 2) }.joinToString(""))
+            assertEquals("nur zwischen den Wörtern getrennt", "Liegt richtig", barLabel("Liegt richtig").joinToString(" "))
+        }
     }
 
     // --- Tippen auf die Karte ---
@@ -279,11 +412,11 @@ class MapPointTest {
     /** Befund K12: Langes Tippen öffnete auch beim Planen das Punkt-Formular. */
     @Test
     fun longPressSetsNoPointWhilePlanning() {
-        mapPoint.longPress(b, planning = planner.active)
-        assertEquals("ohne Planer wie bisher", listOf(b), placed)
         planner.open()
-        mapPoint.longPress(a, planning = planner.active)
-        assertEquals("beim Planen kein Punkt", listOf(b), placed)
+        mapPoint.longPress(b, planning = planner.active)
+        assertFalse("beim Planen kein Kreuz", mapPoint.active)
+        assertEquals("die Karte bleibt stehen", a, map.at)
+        assertEquals(emptyList<GeoPoint>(), placed)
     }
 
     @Test
@@ -297,7 +430,7 @@ class MapPointTest {
         rule.runOnIdle { assertTrue(mapPoint.tapMap(closePanel)) }
         rule.runOnIdle { assertNull("Tippen klappt zu", closePanel) }
         assertTrue(planner.plan.points.isEmpty())
-        place("Punkt setzen beenden").performClick()
+        place("Abbrechen").performClick()
         assertTrue("der Planer ist unverändert da", planner.active)
     }
 
@@ -323,7 +456,7 @@ class MapPointTest {
     fun planningWithoutALocationKeepsTheTargetUntilTheStartIsSet() {
         coords.showFound(b, "Nürburg")
         show()
-        rule.runOnIdle { planFromMenu(coords, planner, here = null) }
+        rule.runOnIdle { planFromMenu(coords, planner, here = null, noHint()) }
         rule.runOnIdle { settleHeldTarget(coords, planner) }
         assertTrue("der Planer ist offen", planner.active)
         assertNull("die Leiste gehört dem Planer", coords.target)
@@ -337,7 +470,7 @@ class MapPointTest {
     @Test
     fun endingThePlannerWithoutAStartBringsTheTargetBack() {
         coords.showFound(b, "Nürburg")
-        planFromMenu(coords, planner, here = null)
+        planFromMenu(coords, planner, here = null, noHint())
         val restored = CoordinatesController().apply { restoreState(Bundle().also(coords::saveState)) }
         assertEquals("übersteht das Drehen", b, restored.marked)
         planner.requestClose()
@@ -349,7 +482,7 @@ class MapPointTest {
     @Test
     fun aRouteToAnotherPlaceReplacesTheHeldTarget() {
         coords.showFound(b, "Nürburg")
-        planFromMenu(coords, planner, here = null)
+        planFromMenu(coords, planner, here = null, noHint())
         val other = GeoPoint(50.4, 7.0)
         coords.showFound(other, "Adenau")
         assertTrue(routeToTarget(coords, planner, here = a))
@@ -360,7 +493,7 @@ class MapPointTest {
 
     // --- Neue Arbeit bei offenem Fadenkreuz (Review 1 und 2) ---
 
-    /** Der Planer ging unter dem Fadenkreuz auf: Leiste „Hier setzen“, Tippen auf die Karte ohne Wirkung. */
+    /** Der Planer ging unter dem Fadenkreuz auf: Leiste „Liegt richtig“, Tippen auf die Karte ohne Wirkung. */
     @Test
     fun routeToAFoundPlaceEndsTheCrosshair() {
         mapPoint.open()
@@ -389,7 +522,7 @@ class MapPointTest {
         mapPoint.open()
         show()
         crosshair().assertIsDisplayed()
-        place("Punkt setzen beenden").performClick()
+        place("Abbrechen").performClick()
         rule.onNodeWithText("Nürburg").assertIsDisplayed()
     }
 
@@ -397,7 +530,7 @@ class MapPointTest {
 
     private fun holdTargetAndTapStart() {
         coords.showFound(b, "Nürburg")
-        planFromMenu(coords, planner, here = null)
+        planFromMenu(coords, planner, here = null, noHint())
         settleHeldTarget(coords, planner)
         planner.tap(a)
         settleHeldTarget(coords, planner)
@@ -444,7 +577,7 @@ class MapPointTest {
     @Test
     fun theCompassPointsToTheWaitingTargetByName() {
         coords.showFound(b, "Nürburg")
-        planFromMenu(coords, planner, here = null)
+        planFromMenu(coords, planner, here = null, noHint())
         assertEquals("Nürburg", coords.markedLabel)
         coords.showFound(a, "Adenau")
         assertEquals("ein neues Ziel geht vor", "Adenau", coords.markedLabel)

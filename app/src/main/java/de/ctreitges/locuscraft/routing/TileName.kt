@@ -17,10 +17,14 @@ data class TileArea(val west: Int, val south: Int)
 object TileName {
     private val pattern = Regex("([EW])(\\d{1,3})_([NS])(\\d{1,2})")
     private val missingDatafile = Regex("datafile (\\S+)\\.rd5 not found")
+    private val brokenDatafile = Regex("(?<![A-Za-z0-9])(${pattern.pattern})\\.rd5")
     private const val SIZE = 5
 
     /** Schrittweite beim Abtasten der Luftlinie zwischen zwei Punkten (Grad); klein gegen die Kachelgröße. */
     private const val STEP_DEG = 0.05
+
+    /** So weit um einen Punkt sucht die Engine den nächsten Weg (0,0625°, `NodesCache.matchWaypointsToNodes`), aufgerundet. */
+    private const val NEAR_DEG = 0.07
 
     /** Nord-/Ostrand eines Gebiets liegt knapp innerhalb (≈ 1 cm), damit ein Rand auf der 5°-Linie keine Kachel mehr braucht. */
     private const val EDGE_DEG = 1e-7
@@ -36,6 +40,16 @@ object TileName {
         val name = message?.let { missingDatafile.find(it)?.groupValues?.get(1) } ?: return null
         return name.takeIf(::isValid)
     }
+
+    /**
+     * Kachelname aus der Meldung zu einer kaputten Kachel, z. B. „lookup version mismatch (old rd5?) lookups.dat=11
+     * E5_N45.rd5=10“; `null`, wenn sie keine nennt. „file of size … too short“ und die „… checksum error“ tragen keinen
+     * Namen (gemessen: `BrokenTileMessagesTest`), dann hilft [TileCheck]. „error reading datafile …“ trägt einen, kommt
+     * bei einem Lesefehler aber nicht: Dann gibt die Engine nur den Text der IOException weiter.
+     * Quelle: BRouter 1.7.10, `btools.mapaccess.PhysicalFile` und `NodesCache.getSegmentFor`.
+     */
+    fun fromBrokenMessage(message: String): String? =
+        brokenDatafile.find(message)?.groupValues?.get(1)?.takeIf { area(it) != null }
 
     /**
      * Kachel, in der ein Punkt liegt: Südwest-Ecke auf 5° abgerundet, Westen/Süden mit „W“/„S“. Die Ränder 180° O und
@@ -68,6 +82,16 @@ object TileName {
             tiles += forPoint(p.lat, p.lon)
         }
         return tiles.toList()
+    }
+
+    /** Wie [tilesFor], danach die Kacheln im Umkreis der Luftlinie, die die Engine beim Suchen des nächsten Wegs öffnet. */
+    fun tilesNear(points: List<GeoPoint>): List<String> {
+        val shifts = listOf(0.0, -NEAR_DEG, NEAR_DEG)
+        return shifts.flatMap { lat ->
+            shifts.flatMap { lon ->
+                tilesFor(points.map { GeoPoint((it.lat + lat).coerceIn(-90.0, 90.0), (it.lon + lon).coerceIn(-180.0, 180.0)) })
+            }
+        }.distinct()
     }
 
     /**

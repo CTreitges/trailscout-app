@@ -81,7 +81,7 @@ class RoundTripScreenTest {
         showRound()
         place("Suchen").performClick()
         finish()
-        assertShown("9,4 km")
+        assertShown("9,4\u00A0km")
     }
 
     /** Eine geplante Strecke von 2 km steht im Planer. */
@@ -91,7 +91,7 @@ class RoundTripScreenTest {
         bench.tapMap(goal)
         bench.finish()
         show()
-        assertShown("2,0 km")
+        assertShown("2,0\u00A0km")
     }
 
     private fun finish() {
@@ -114,20 +114,30 @@ class RoundTripScreenTest {
     fun wishIsSearchedAndTheRoundBecomesANormalPlan() {
         fake.rounds += sampleRound(here, 14_600, 90)
         showRound()
-        assertShown("10 km · Wandern · Richtung egal")
+        assertShown("10\u00A0km · Wandern · Richtung egal")
         assertShown("Start: dein Standort")
         openWork()
-        button("15 km").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        button("15\u00A0km").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
         button("Osten").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
-        assertShown("15 km · Wandern · nach Osten")
+        assertShown("15\u00A0km · Wandern · nach Osten")
         place("Suchen").performClick()
         finish()
         assertEquals(listOf(RoundWish(here, RoutingProfile.HIKING, 15_000, RoundDirection.EAST)), fake.wishes)
-        assertShown("14,6 km")
+        assertShown("14,6\u00A0km")
         place("Starten").assertIsEnabled()
         assertFalse("die Rundtour ist in den Planer übergegangen", bench.round.active)
         assertEquals("Start und Ziel sind dieselbe Stelle", here, bench.planner.plan.points.last())
         assertEquals("die Runde ist gezeichnet", listOf(here, here), bench.drawn.route.let { listOf(it.first(), it.last()) })
+    }
+
+    /** Die Trefferhöhe darf nicht an der Schrift hängen: bei der kleinsten Systemschrift ist der Text am niedrigsten. */
+    @Test
+    fun choicesStayTallEnoughWithSmallFont() {
+        showRound(fontScale = 0.85f)
+        openWork()
+        listOf("Wandern", "Rad", "5\u00A0km", "15\u00A0km", "Egal", "Osten").forEach {
+            button(it).performScrollTo().assertHeightIsAtLeast(48.dp)
+        }
     }
 
     @Test
@@ -135,11 +145,11 @@ class RoundTripScreenTest {
         showRound()
         openWork()
         button("Rad").performScrollTo().performClick()
-        assertShown("30 km · Rad · Richtung egal")
-        listOf("15 km", "50 km").forEach { button(it).performScrollTo().assertIsDisplayed() }
-        button("5 km").assertDoesNotExist()
+        assertShown("30\u00A0km · Rad · Richtung egal")
+        listOf("15\u00A0km", "50\u00A0km").forEach { button(it).performScrollTo().assertIsDisplayed() }
+        button("5\u00A0km").assertDoesNotExist()
         button("Wandern").performScrollTo().performClick()
-        assertShown("10 km · Wandern")
+        assertShown("10\u00A0km · Wandern")
     }
 
     @Test
@@ -189,7 +199,7 @@ class RoundTripScreenTest {
         fake.rounds += sampleRound(here, 9_400, 0)
         showRound()
         openWork()
-        button("20 km").performScrollTo().performClick()
+        button("20\u00A0km").performScrollTo().performClick()
         openWork()
         rule.waitForIdle()
         place("Suchen").performClick()
@@ -200,7 +210,7 @@ class RoundTripScreenTest {
         val before = fake.cancels
         place("Abbrechen").performClick()
         assertTrue("die Engine wurde angehalten", fake.cancels > before)
-        assertShown("20 km · Wandern · Richtung egal")
+        assertShown("20\u00A0km · Wandern · Richtung egal")
         finish()
         assertFalse("ein spätes Ergebnis öffnet den Planer nicht", bench.planner.active)
         place("Suchen").assertIsEnabled()
@@ -210,8 +220,8 @@ class RoundTripScreenTest {
     fun everyFailureNamesTheReason() {
         showRound()
         listOf(
-            RoundResult.NoFit to "Hier gibt es keine Runde in dieser Länge.",
-            RoundResult.StartTooFar(4_300) to "Der Start ist 4,3 km vom nächsten Weg entfernt.",
+            RoundResult.NoFit to "Hier gibt es keine Runde mit dieser Strecke.",
+            RoundResult.StartTooFar(4_300) to "Der Start ist 4,3\u00A0km vom nächsten Weg entfernt.",
             RoundResult.Failed(RouteResult.Timeout) to "Die Suche dauerte zu lange.",
             RoundResult.Failed(RouteResult.Failed("kaputt")) to "Die Runde ließ sich nicht berechnen.",
         ).forEach { (result, text) ->
@@ -221,7 +231,7 @@ class RoundTripScreenTest {
             assertShown(text)
         }
         openWork()
-        button("5 km").performScrollTo().performClick()
+        button("5\u00A0km").performScrollTo().performClick()
         assertAbsent("Die Runde ließ sich nicht berechnen.")
     }
 
@@ -245,12 +255,12 @@ class RoundTripScreenTest {
             showRound()
             place("Suchen").performClick()
             finish()
-            assertShown("Routing-Daten fehlen")
+            assertShown("Offline-Routen fehlen")
             place("Laden").performClick()
             finish()
             assertTrue("geladen: ${bench.routing.loaded.keys}", "E0_N50" in bench.routing.loaded)
             assertEquals("nach dem Laden gleich gesucht", 2, fake.wishes.size)
-            assertShown("9,4 km")
+            assertShown("9,4\u00A0km")
         } finally {
             http.stop(0)
         }
@@ -278,7 +288,7 @@ class RoundTripScreenTest {
         place("Andere Runde").performClick()
         assertShown("Andere Runde wird gesucht …")
         finish()
-        assertShown("10,7 km")
+        assertShown("10,7\u00A0km")
         assertEquals("die gesehene Runde kommt nicht noch einmal", setOf(0), fake.wishes.last().shown)
         place("Andere Runde").assertIsEnabled()
     }
@@ -289,18 +299,18 @@ class RoundTripScreenTest {
         listOf(
             RoundResult.NoFit to "Keine andere Runde gefunden.",
             RoundResult.Failed(RouteResult.Timeout) to "Die Suche dauerte zu lange.",
-            RoundResult.Failed(RouteResult.MissingTiles(listOf("E0_N50"))) to "fehlen Routing-Daten.",
+            RoundResult.Failed(RouteResult.MissingTiles(listOf("E0_N50"))) to "fehlen Offline-Routen.",
         ).forEach { (result, text) ->
             fake.rounds += result
             place("Andere Runde").performClick()
             finish()
             assertShown(text)
-            assertShown("9,4 km")
+            assertShown("9,4\u00A0km")
         }
         place("Andere Runde").performClick()
         place("Abbrechen").performClick()
         finish()
-        assertShown("9,4 km")
+        assertShown("9,4\u00A0km")
         place("Starten").assertIsEnabled()
         place("Andere Runde").assertIsEnabled()
     }
@@ -322,7 +332,7 @@ class RoundTripScreenTest {
         fake.rounds += sampleRound(here, 10_700, 45)
         place("Andere Runde").performClick()
         finish()
-        assertShown("10,7 km")
+        assertShown("10,7\u00A0km")
         assertEquals(setOf(0), fake.wishes.last().shown)
     }
 
@@ -330,13 +340,13 @@ class RoundTripScreenTest {
     fun wishSurvivesRotating() {
         showRound()
         openWork()
-        button("20 km").performScrollTo().performClick()
+        button("20\u00A0km").performScrollTo().performClick()
         button("Norden").performScrollTo().performClick()
         openWork()
         rule.waitForIdle()
         bench.tapMap(spot)
         bench = bench.rotated()
-        assertShown("20 km · Wandern · nach Norden")
+        assertShown("20\u00A0km · Wandern · nach Norden")
         assertShown("Start: Stelle auf der Karte")
         assertEquals(listOf(spot), bench.drawn.marks)
     }
@@ -351,7 +361,7 @@ class RoundTripScreenTest {
         fake.rounds += RoundResult.NoFit
         place("Suchen").performClick()
         finish()
-        assertShown("Hier gibt es keine Runde in dieser Länge.")
+        assertShown("Hier gibt es keine Runde mit dieser Strecke.")
         bench.works.toPlanner(bench.planner::open)
         assertAbsent("Andere Runde wird gesucht …")
         assertShown("Start antippen")
@@ -374,10 +384,10 @@ class RoundTripScreenTest {
         findOther(otherRoute)
         assertShown("Andere Strecke wird gesucht …")
         finish()
-        assertShown("3,0 km")
+        assertShown("3,0\u00A0km")
         place("Rückgängig").performClick()
         finish()
-        assertShown("2,0 km")
+        assertShown("2,0\u00A0km")
     }
 
     @Test
@@ -391,12 +401,12 @@ class RoundTripScreenTest {
             findOther(result)
             finish()
             assertShown(text)
-            assertShown("2,0 km")
+            assertShown("2,0\u00A0km")
         }
         findOther(otherRoute)
         place("Abbrechen").performClick()
         finish()
-        assertShown("2,0 km")
+        assertShown("2,0\u00A0km")
         place("Starten").assertIsEnabled()
     }
 
@@ -407,11 +417,11 @@ class RoundTripScreenTest {
         finish()
         bench = bench.rotated()
         finish()
-        assertShown("3,0 km")
+        assertShown("3,0\u00A0km")
         bench.tapMap(between)
         finish()
         assertEquals("neue Punkte: wieder die beste Strecke", 0, fake.planned.last().alternative)
-        assertShown("2,0 km")
+        assertShown("2,0\u00A0km")
     }
 
     // --- Was läuft, bleibt bedienbar; Wechsel ---
@@ -433,11 +443,11 @@ class RoundTripScreenTest {
         showPlanned()
         bench.works.toRound()
         button("Weiter planen").performClick()
-        assertShown("2,0 km")
+        assertShown("2,0\u00A0km")
         assertFalse(bench.round.active)
         bench.works.toRound()
         button("Verwerfen").performClick()
-        assertShown("10 km · Wandern")
+        assertShown("10\u00A0km · Wandern")
         assertFalse("nie zwei zugleich", bench.planner.active)
     }
 
@@ -448,7 +458,7 @@ class RoundTripScreenTest {
         place("Rundtour beenden").performClick()
         assertFalse(bench.round.active)
         assertNull("der Start ist von der Karte verschwunden", bench.drawn.plan)
-        assertAbsent("10 km · Wandern")
+        assertAbsent("10\u00A0km · Wandern")
     }
 
     @Test

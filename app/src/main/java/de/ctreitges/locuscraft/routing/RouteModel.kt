@@ -80,10 +80,10 @@ sealed interface RouteResult {
     data class MissingTiles(val tiles: List<String>) : RouteResult
 
     /**
-     * Routing-Daten kaputt oder veraltet (abgeschnitten, falsche Version); die Engine nennt die Kachel nicht immer,
-     * deshalb bietet die App die Kacheln der Route zum Neuladen an.
+     * Routing-Daten kaputt oder veraltet (abgeschnitten, falsche Version). [tiles] = was neu zu laden ist; das bestimmt
+     * nur `BrokenRouteNotes.Attempt`, damit Vermerk und Angebot nie auseinanderlaufen. Von der Engine kommt es leer.
      */
-    data class BrokenTiles(val detail: String) : RouteResult
+    data class BrokenTiles(val detail: String, val tiles: List<String> = emptyList()) : RouteResult
 
     /** Zeitlimit überschritten (Bedrohungsmodell R6). */
     data object Timeout : RouteResult

@@ -55,7 +55,7 @@ class IconResourcesTest {
     fun ownSymbolsUseThePaletteAndLoad() {
         // Eigene Zeichen ic_ts_* (docs/design/map-screen.md §5.1): Palettenfarben statt Tint; Form und Pfade prüft tools/test_ts_icons.py.
         val files = drawables.listFiles { f -> f.name.startsWith("ic_ts_") }!!.sortedBy { it.name }
-        assertEquals(33, files.size)
+        assertEquals(32, files.size)
         files.forEach { f ->
             val text = f.readText()
             assertFalse("${f.name}: feste Farbwerte", text.contains("Color=\"#"))

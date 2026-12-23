@@ -1,11 +1,12 @@
 package de.ctreitges.locuscraft.ui
 
+import android.content.Context
 import android.os.Bundle
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.ctreitges.locuscraft.library.FolderEntity
 import de.ctreitges.locuscraft.library.TrackEntity
@@ -27,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.IOException
 
 /**
@@ -35,6 +37,7 @@ import java.io.IOException
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "w411dp-h914dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class FinishedRecordingTest {
     @get:Rule
     val rule = createComposeRule()
@@ -196,7 +199,37 @@ class FinishedRecordingTest {
         val finished = controller()
         panel(finished.shown!!)
         rule.onNodeWithText("Aufzeichnung gespeichert", substring = true).assertIsDisplayed()
-        listOf("Name ändern", "Weiter aufzeichnen", "Verwerfen").forEach { rule.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
+        listOf("Name ändern", "Weiter aufzeichnen", "Verwerfen").forEach { rule.onNodeWithText(it).assertIsDisplayed() }
+    }
+
+    /** In der Benachrichtigung gestoppt, danach beendet Android die App: Der gesicherte Zustand ist älter als „Stopp“. */
+    @Test
+    fun stoppedUnseenShowsTheFieldAfterTheProcessEnded() {
+        val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("test-finished", Context.MODE_PRIVATE)
+        var visible = true
+        fun opened(state: Bundle?) = FinishedRecordingController(
+            CoroutineScope(Dispatchers.Unconfined), store, onContinue = {}, unseen = UnseenFinish(prefs), visible = { visible },
+        ).apply {
+            restoreState(state)
+            start()
+        }
+        val first = opened(null)
+        val beforeStop = Bundle().also(first::saveState)
+        visible = false
+        stop()
+        val second = opened(beforeStop)
+        assertEquals("Aufzeichnung 22.12.", second.shown?.track?.name)
+        second.onSeen()
+        assertNull("einmal gesehen, kommt es nach einem Neustart nicht wieder", opened(null).shown)
+    }
+
+    @Test
+    fun stoppedInTheVisibleAppIsNotRemembered() {
+        val prefs = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("test-finished", Context.MODE_PRIVATE)
+        val memory = UnseenFinish(prefs)
+        FinishedRecordingController(CoroutineScope(Dispatchers.Unconfined), store, onContinue = {}, unseen = memory).start()
+        stop()
+        assertNull(memory.trackId)
     }
 
     private val taps = mutableListOf<String>()
@@ -229,7 +262,7 @@ class FinishedRecordingTest {
     fun panelOffersTheRemedyForEachProblem() {
         panel(FinishedRecording(savedTrack, 0.0, 0, problem = FinishProblem.NO_PERMISSION))
         rule.onNodeWithText("genauen Standort", substring = true).assertExists()
-        rule.onNodeWithText("Erlauben").performScrollTo().performClick()
+        rule.onNodeWithText("Erlauben").assertIsDisplayed().performClick()
         assertEquals(listOf("allow"), taps)
     }
 
@@ -238,8 +271,8 @@ class FinishedRecordingTest {
         panel(FinishedRecording(running.copy(state = TrackState.STOPPED), 0.0, 0, problem = FinishProblem.NOT_SAVED))
         rule.onNodeWithText("Nicht gespeichert", substring = true).assertExists()
         rule.onNodeWithText("Deine Aufzeichnung ist noch da. Schaffe Platz auf dem Handy", substring = true).assertExists()
-        rule.onNodeWithText("Speicher ansehen").performScrollTo().performClick()
-        rule.onNodeWithText("Noch einmal versuchen").performScrollTo().performClick()
+        rule.onNodeWithText("Speicher ansehen").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Noch einmal versuchen").assertIsDisplayed().performClick()
         assertEquals(listOf("storage", "retry"), taps)
         rule.onNodeWithText("Schließen").assertDoesNotExist()
     }
@@ -248,7 +281,7 @@ class FinishedRecordingTest {
     fun panelIsReadableAtDoubleFontSize() {
         panel(FinishedRecording(savedTrack, 4_200.0, 3_600_000), fontScale = 2f)
         listOf("Name ändern", "Weiter aufzeichnen", "Verwerfen", "Schließen").forEach {
-            rule.onNodeWithText(it, useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertFullyReadable()
+            rule.onNodeWithText(it, useUnmergedTree = true).assertIsDisplayed().assertFullyReadable()
         }
     }
 }

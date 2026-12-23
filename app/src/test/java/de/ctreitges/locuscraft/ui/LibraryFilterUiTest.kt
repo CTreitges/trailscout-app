@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -27,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Bedienung der Bibliothek (M3a Teil 2): Sortieren und Filtern über je einen Dialog, Suche mit klarer Meldung ohne
- * Treffer und „Alle zeigen“, im Track-Dialog „Bearbeiten“ und „Kopieren“, Bearbeiten-Formular vorbelegt.
+ * Treffer und „Alle zeigen“, auf der Track-Seite „Bearbeiten“ und „Kopieren“, Bearbeiten-Formular vorbelegt.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], qualifiers = "w411dp-h914dp")
@@ -96,11 +97,14 @@ class LibraryFilterUiTest {
     }
 
     @Test
-    fun trackDialogOffersEditAndCopy() {
+    fun trackPageOffersEditAndCopy() {
         show()
         rule.onNodeWithText("Ahrsteig").performClick()
+        rule.onNodeWithContentDescription("Mehr").performClick()
         rule.onNodeWithText("Bearbeiten").performClick()
+        rule.onNodeWithContentDescription("Zurück").performClick()
         rule.onNodeWithText("Zollweg").performClick()
+        rule.onNodeWithContentDescription("Mehr").performClick()
         rule.onNodeWithText("Kopieren").performClick()
         assertEquals(listOf(2L), edited.map { it.id })
         assertEquals(listOf(1L), copied.map { it.id })

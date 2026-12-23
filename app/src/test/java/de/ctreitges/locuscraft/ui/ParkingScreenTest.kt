@@ -51,7 +51,7 @@ class ParkingScreenTest {
     private val library = FakeParkingPoints()
     private val scope = CoroutineScope(Dispatchers.Unconfined + Job())
     private val parking = ApplicationProvider.getApplicationContext<Context>().let {
-        ParkingController(it.resources, scope, ParkingSpot(it), library, now = { 1_764_610_330_000L })
+        ParkingController(it.resources, scope, ParkingSpot(it), library, onHidden = {}, now = { 1_764_610_330_000L })
     }
     private val actions = ParkingActions(
         onGo = { car, from -> called += "Route ${from.lat} → ${car.lat}" },
@@ -106,6 +106,43 @@ class ParkingScreenTest {
         assertEquals(1, library.stored.value.size)
     }
 
+    /** Ein Grad Breite sind rund 111 195 m. */
+    private fun walkTo(meters: Double, accuracyM: Float?, block: ParkingBlock? = null) {
+        place = ParkingHere(LocationFix(GeoPoint(here.lat + meters / 111_195, here.lon), accuracyM, 1_764_610_330_000L), block)
+        rule.waitForIdle()
+    }
+
+    private fun says(text: String, not: String) {
+        sees(text)
+        assertEquals("$text, nicht $not", 0, rule.onAllNodesWithText(not, substring = true).fetchSemanticsNodes().size)
+    }
+
+    /** Abnahme F14: „0 m von dir aus Richtung Nord“, wenn man daneben steht. Näher als die Genauigkeit des Standorts gibt es keine Richtung. */
+    @Test
+    fun besideTheCarThereIsNoDirection() {
+        show()
+        tap("Hier parke ich")
+        says("Du stehst am Auto.", not = "von dir aus")
+        walkTo(12.0, accuracyM = 15f)
+        says("Du stehst am Auto.", not = "von dir aus")
+        walkTo(12.0, accuracyM = 6f)
+        says("12 m von dir aus Richtung Süd", not = "Du stehst am Auto")
+        walkTo(4.0, accuracyM = null)
+        says("Du stehst am Auto.", not = "von dir aus")
+        button("Zum Auto").assertIsEnabled()
+    }
+
+    /** Ein ungenauer Standort darf nicht behaupten, man sei schon da. */
+    @Test
+    fun farFromTheCarAnInexactPositionDoesNotClaimToBeThere() {
+        show()
+        tap("Hier parke ich")
+        walkTo(40.0, accuracyM = 48f)
+        says("40 m von dir aus Richtung Süd", not = "Du stehst am Auto")
+        walkTo(3.0, accuracyM = 120f, block = ParkingBlock.TOO_INEXACT)
+        says("3 m von dir aus Richtung Süd", not = "Du stehst am Auto")
+    }
+
     @Test
     fun parkingWithoutAGoodPositionNamesTheReason() {
         blocked(ParkingBlock.NO_FIX)
@@ -145,6 +182,20 @@ class ParkingScreenTest {
         button("Zum Auto").assertIsNotEnabled()
         tap("Richtung im Kompass")
         assertEquals(listOf("Kompass 50.36"), called)
+    }
+
+    /** Fürs Merken zu grob, für den Weg zurück nicht: „Zum Auto“ geht und sagt, wie ungenau der Start ist. */
+    @Test
+    fun anInexactPositionStillLeadsToTheCarAndSaysSo() {
+        show()
+        tap("Hier parke ich")
+        place = ParkingHere(LocationFix(GeoPoint(here.lat + 0.01, here.lon), 120f, 1_764_610_330_000L), ParkingBlock.TOO_INEXACT)
+        rule.waitForIdle()
+        sees("nur auf ± 120 m genau. Die Route zum Auto beginnt vielleicht etwas daneben")
+        missing("Das reicht hier nicht")
+        sees("1,1 km von dir aus Richtung Süd")
+        tap("Zum Auto")
+        assertEquals(listOf("Route 50.37 → 50.36"), called)
     }
 
     /** Ohne Karte ist auch „Route planen“ gesperrt; merken und der Kompass gehen trotzdem. */

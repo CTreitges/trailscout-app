@@ -55,6 +55,7 @@ fun LibraryDialogs(library: LibraryController, onStorage: () -> Unit) {
             },
         )
     }
+    ShowOnMapDialog(library.showOnMap)
     // „Rückgängig“ ist gescheitert; auch hier entscheiden nur die Knöpfe, sonst wäre das Gelöschte aus Versehen weg.
     library.undoFailed?.let { item ->
         MessageDialog(

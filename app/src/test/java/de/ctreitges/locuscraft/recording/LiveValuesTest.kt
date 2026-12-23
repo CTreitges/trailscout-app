@@ -55,9 +55,9 @@ class LiveValuesTest {
     fun germanDisplayFormats() {
         assertEquals("0:05:07", LiveFormat.duration(307_000))
         assertEquals("2:00:00", LiveFormat.duration(7_200_000))
-        assertEquals("850 m", LiveFormat.distance(850.4))
-        assertEquals("2,35 km", LiveFormat.distance(2_349.0))
-        assertEquals("4,8 km/h", LiveFormat.speed(4.8))
+        assertEquals("850\u00A0m", LiveFormat.distance(850.4))
+        assertEquals("2,35\u00A0km", LiveFormat.distance(2_349.0))
+        assertEquals("4,8\u00A0km/h", LiveFormat.speed(4.8))
     }
 
     /**

@@ -26,10 +26,13 @@ class QuickPointController(
     private val scope: CoroutineScope,
     private val lib: LibraryDao,
     private val onUndoable: (QuickPoint) -> Unit,
+    private val undo: QuickUndo = QuickUndo(),
+    /** Der neue Punkt steht in der Datenbank. */
+    private val onSaved: (pointId: Long) -> Unit = {},
     private val onMessage: (String) -> Unit,
 ) {
     /** Zuletzt gesetzter Schnellpunkt, solange er rückgängig zu machen ist. */
-    var last by mutableStateOf<QuickPoint?>(null)
+    var last by undo::last
         private set
 
     /** Nicht gespeicherter Schnellpunkt (Speicher voll): Stelle und Uhrzeit bleiben für [retry]. */
@@ -75,23 +78,20 @@ class QuickPointController(
     private suspend fun insert(spot: UnsavedQuickPoint) {
         val (lat, lon, now) = spot
         val point = PointRules.newPoint(lat, lon, context.getString(R.string.quick_point_name, LiveFormat.time(now)), now)
+        val folders = lib.observeFolders().first()
         val folderName = PointRules.defaultFolder(
             point = point,
             isNew = true,
-            lastPoint = lib.lastPoint(),
-            folders = lib.observeFolders().first(),
+            lastPoint = PointRules.lastOwnPoint(lib.allPoints(), folders, context.getString(R.string.parking_folder)),
+            folders = folders,
             fallback = context.getString(R.string.point_folder_default),
         )
-        val folderId = lib.folderFor(folderName)
+        // Gerade eben ausgeblendet: lieber ohne Ordner und auf der Karte. Den Ordner hat hier niemand gewählt, und an der
+        // Meldung bleibt so immer Platz für „Rückgängig“.
+        val folderId = lib.folderFor(folderName)?.takeIf { lib.folder(it)?.visible != false }
         val saved = point.copy(folderId = folderId).let { it.copy(id = lib.insertPoint(it)) }
-        // Review PR #33: landet er in einem ausgeblendeten Ordner, sagt die Meldung das (wie beim Punkt-Bildschirm).
-        val folder = folderId?.let { lib.folder(it) }
-        val message = if (folder != null && !folder.visible) {
-            context.getString(R.string.point_saved_hidden, point.name, folder.name)
-        } else {
-            context.getString(R.string.quick_point_saved, point.name)
-        }
-        last = QuickPoint(saved, message).also(onUndoable)
+        onSaved(saved.id)
+        last = QuickPoint(saved, context.getString(R.string.quick_point_saved, point.name)).also(onUndoable)
     }
 
     /** Punkt [pointId] wurde bearbeitet und gespeichert: Er gehört jetzt dem Nutzer, „Rückgängig“ ist vorbei. */
@@ -135,6 +135,11 @@ class QuickPointController(
 /** Gerade gesetzter Schnellpunkt, so wie er gespeichert wurde. */
 class QuickPoint(val saved: PointEntity, override val message: String) : Undoable {
     val id get() = saved.id
+}
+
+/** Merkt sich den Schnellpunkt, den „Rückgängig“ noch entfernen kann; übersteht mit [KeptMessages] das Drehen. */
+class QuickUndo {
+    var last by mutableStateOf<QuickPoint?>(null)
 }
 
 /** Stelle und Zeitpunkt eines Schnellpunkts, der noch nicht gespeichert ist. */
